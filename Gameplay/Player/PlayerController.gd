@@ -106,3 +106,58 @@ func move(delta: float) -> void:
 	var direction: Vector3 = Basis(Vector3.UP, camera_yaw) * Vector3(input_dir.x, 0.0, input_dir.y)
 	direction.y = 0.0
 	direction = direction.normalized() if direction.length() > 0.001 else Vector3.ZERO
+
+	is_crouching = mobile_crouch_pressed or Input.is_action_pressed("crouch") or Input.is_key_pressed(KEY_CTRL)
+	is_running = (mobile_run_pressed or Input.is_action_pressed("sprint") or Input.is_key_pressed(KEY_SHIFT)) and not is_crouching
+
+	var target_speed: float = walk_speed
+	if is_crouching:
+		target_speed = crouch_speed
+	elif is_running:
+		target_speed = run_speed
+
+	var target_velocity: Vector3 = direction * target_speed
+	var blend: float = friction if direction == Vector3.ZERO else acceleration
+	velocity.x = move_toward(velocity.x, target_velocity.x, blend * delta)
+	velocity.z = move_toward(velocity.z, target_velocity.z, blend * delta)
+
+	if model != null and direction != Vector3.ZERO:
+		var target_angle: float = atan2(-direction.x, -direction.z)
+		model.rotation.y = lerp_angle(model.rotation.y, target_angle, 1.0 - exp(-rotation_speed * delta))
+
+func update_camera() -> void:
+	if camera_pivot == null:
+		return
+	camera_pivot.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
+
+func update_animation() -> void:
+	if animation_player == null:
+		return
+
+	var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()
+	var animation_name: String = "idle"
+
+	if not is_on_floor():
+		animation_name = "jump"
+	elif is_crouching:
+		animation_name = "crouch"
+	elif is_running and horizontal_speed > 0.5:
+		animation_name = "run"
+	elif horizontal_speed > 0.1:
+		animation_name = "walk"
+
+	if animation_player.has_animation(animation_name):
+		if animation_player.current_animation != animation_name:
+			animation_player.play(animation_name)
+
+func set_mobile_move_input(value: Vector2) -> void:
+	mobile_move_input = value.limit_length(1.0)
+
+func set_mobile_run_pressed(value: bool) -> void:
+	mobile_run_pressed = value
+
+func set_mobile_jump_pressed(value: bool) -> void:
+	mobile_jump_pressed = value
+
+func set_mobile_crouch_pressed(value: bool) -> void:
+	mobile_crouch_pressed = value
