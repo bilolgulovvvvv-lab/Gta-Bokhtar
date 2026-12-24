@@ -1,6 +1,11 @@
 extends CharacterBody3D
 class_name PlayerController
 
+const MOBILE_HUD_SCENE: PackedScene = preload("res://Gameplay/UI/MobileHUD.tscn")
+
+signal shot_fired(target)
+signal interaction_completed(target)
+
 # GTA-BOKHTAR
 # Gameplay/Player/PlayerController.gd
 # Godot 4.x
@@ -14,6 +19,9 @@ class_name PlayerController
 @export var rotation_speed: float = 12.0
 @export var mouse_sensitivity: float = 0.0028
 @export var touch_sensitivity: float = 0.0045
+@export var fire_range: float = 100.0
+@export var fire_cooldown: float = 0.2
+@export var interaction_range: float = 3.0
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_yaw: float = 0.0
@@ -22,6 +30,9 @@ var is_running: bool = false
 var is_crouching: bool = false
 var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
+var fire_cooldown_timer: float = 0.0
+var fire_queued: bool = false
+var interaction_queued: bool = false
 
 # Аз MobileControls меояд
 var mobile_move_input: Vector2 = Vector2.ZERO
@@ -35,6 +46,9 @@ var mobile_crouch_pressed: bool = false
 
 func _ready() -> void:
 	add_to_group("player")
+	if not OS.has_feature("pc") and get_tree().get_first_node_in_group("mobile_hud") == null:
+		var mobile_hud: CanvasLayer = MOBILE_HUD_SCENE.instantiate() as CanvasLayer
+		get_tree().root.add_child(mobile_hud)
 	if OS.has_feature("pc"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -46,12 +60,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if event.is_action_pressed("ui_accept"):
 		jump_buffer_timer = 0.12
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		interact()
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		fire()
 
 func _physics_process(delta: float) -> void:
+	fire_cooldown_timer = maxf(fire_cooldown_timer - delta, 0.0)
 	update_timers(delta)
 	apply_gravity(delta)
 	jump()
 	move(delta)
+	process_queued_actions()
 	update_camera()
 	update_animation()
 	move_and_slide()
@@ -85,11 +105,13 @@ func apply_gravity(delta: float) -> void:
 		velocity.y = -0.5
 
 func jump() -> void:
-	if (jump_buffer_timer > 0.0 or mobile_jump_pressed) and coyote_timer > 0.0 and not is_crouching:
+	if mobile_jump_pressed:
+		jump_buffer_timer = 0.12
+		mobile_jump_pressed = false
+	if jump_buffer_timer > 0.0 and coyote_timer > 0.0 and not is_crouching:
 		velocity.y = jump_velocity
 		coyote_timer = 0.0
 		jump_buffer_timer = 0.0
-		mobile_jump_pressed = false
 
 func get_move_input() -> Vector2:
 	var input_dir: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -107,8 +129,8 @@ func move(delta: float) -> void:
 	direction.y = 0.0
 	direction = direction.normalized() if direction.length() > 0.001 else Vector3.ZERO
 
-	is_crouching = mobile_crouch_pressed or Input.is_action_pressed("crouch") or Input.is_key_pressed(KEY_CTRL)
-	is_running = (mobile_run_pressed or Input.is_action_pressed("sprint") or Input.is_key_pressed(KEY_SHIFT)) and not is_crouching
+	is_crouching = mobile_crouch_pressed or Input.is_key_pressed(KEY_CTRL)
+	is_running = (mobile_run_pressed or Input.is_key_pressed(KEY_SHIFT)) and not is_crouching
 
 	var target_speed: float = walk_speed
 	if is_crouching:
@@ -161,3 +183,55 @@ func set_mobile_jump_pressed(value: bool) -> void:
 
 func set_mobile_crouch_pressed(value: bool) -> void:
 	mobile_crouch_pressed = value
+
+func queue_jump() -> void:
+	jump_buffer_timer = 0.12
+
+func fire() -> void:
+	fire_queued = true
+
+func interact() -> void:
+	interaction_queued = true
+
+func process_queued_actions() -> void:
+	if fire_queued and fire_cooldown_timer <= 0.0:
+		fire_queued = false
+		fire_cooldown_timer = fire_cooldown
+		_fire_in_camera_direction()
+	if interaction_queued:
+		interaction_queued = false
+		_interact_in_camera_direction()
+
+func _fire_in_camera_direction() -> void:
+	var camera: Camera3D = _get_player_camera()
+	if camera == null:
+		return
+
+	var ray_end: Vector3 = camera.global_position - camera.global_transform.basis.z * fire_range
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(camera.global_position, ray_end)
+	query.exclude = [get_rid()]
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var target: Object = hit.get("collider") as Object
+	if target != null and target.has_method("take_damage"):
+		target.call("take_damage", 25.0)
+	shot_fired.emit(target)
+
+func _interact_in_camera_direction() -> void:
+	var camera: Camera3D = _get_player_camera()
+	if camera == null:
+		return
+
+	var ray_end: Vector3 = camera.global_position - camera.global_transform.basis.z * interaction_range
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(camera.global_position, ray_end)
+	query.exclude = [get_rid()]
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var target: Object = hit.get("collider") as Object
+	if target != null:
+		if target.has_method("interact"):
+			target.call("interact", self)
+		interaction_completed.emit(target)
+
+func _get_player_camera() -> Camera3D:
+	if camera_pivot == null:
+		return null
+	return camera_pivot.get_node_or_null("Camera3D") as Camera3D
