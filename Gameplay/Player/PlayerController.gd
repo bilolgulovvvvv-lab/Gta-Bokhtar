@@ -1,7 +1,7 @@
 extends CharacterBody3D
 class_name PlayerController
 
-const MOBILE_HUD_SCENE: PackedScene = preload("res://Gameplay/UI/MobileHUD.tscn")
+const MOBILE_HUD_SCENE: PackedScene = preload("res://UI/MobileControls/MobileHUD.tscn")
 
 signal shot_fired(target)
 signal interaction_completed(target)
