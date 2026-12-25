@@ -24,7 +24,6 @@ func _ready() -> void:
 	_load_bokhtar_map()
 	_create_player()
 	_create_vehicles()
-	_create_fallback_world()
 
 func _load_bokhtar_map() -> void:
 	var map_path: String = map_scene_path
@@ -65,81 +64,6 @@ func _create_lighting() -> void:
 	sun.light_energy = 1.3
 	sun.shadow_enabled = true
 	add_child(sun)
-
-func _create_fallback_world() -> void:
-	if get_node_or_null("BokhtarMap") != null:
-		return
-
-	var ground: StaticBody3D = StaticBody3D.new()
-	ground.name = "Ground"
-	add_child(ground)
-
-	var ground_collision: CollisionShape3D = CollisionShape3D.new()
-	var ground_shape: BoxShape3D = BoxShape3D.new()
-	ground_shape.size = Vector3(220.0, 1.0, 220.0)
-	ground_collision.shape = ground_shape
-	ground_collision.position.y = -0.5
-	ground.add_child(ground_collision)
-
-	var ground_mesh: MeshInstance3D = MeshInstance3D.new()
-	var ground_box: BoxMesh = BoxMesh.new()
-	ground_box.size = Vector3(220.0, 1.0, 220.0)
-	ground_mesh.mesh = ground_box
-	ground_mesh.position.y = -0.5
-	ground_mesh.material_override = _standard_material(Color(0.22, 0.31, 0.24), 0.9, 0.0)
-	ground.add_child(ground_mesh)
-
-	var road_material: StandardMaterial3D = _standard_material(Color(0.15, 0.16, 0.18), 0.85, 0.0)
-	for road_x in [-60.0, -30.0, 0.0, 30.0, 60.0]:
-		var road: MeshInstance3D = MeshInstance3D.new()
-		var road_mesh: BoxMesh = BoxMesh.new()
-		road_mesh.size = Vector3(7.5, 0.08, 220.0)
-		road.mesh = road_mesh
-		road.position = Vector3(road_x, 0.02, 0.0)
-		road.material_override = road_material
-		add_child(road)
-
-	for road_z in [-60.0, -30.0, 0.0, 30.0, 60.0]:
-		var road: MeshInstance3D = MeshInstance3D.new()
-		var road_mesh: BoxMesh = BoxMesh.new()
-		road_mesh.size = Vector3(220.0, 0.08, 7.5)
-		road.mesh = road_mesh
-		road.position = Vector3(0.0, 0.025, road_z)
-		road.material_override = road_material
-		add_child(road)
-
-	var building_materials: Array[StandardMaterial3D] = [
-		_standard_material(Color(0.62, 0.58, 0.50), 0.82, 0.08),
-		_standard_material(Color(0.48, 0.55, 0.58), 0.78, 0.12),
-		_standard_material(Color(0.52, 0.42, 0.34), 0.84, 0.06),
-	]
-	for block_x in [-78.0, -45.0, -15.0, 15.0, 45.0, 78.0]:
-		for block_z in [-78.0, -45.0, -15.0, 15.0, 45.0, 78.0]:
-			var building: StaticBody3D = StaticBody3D.new()
-			building.name = "Building_%d_%d" % [int(block_x), int(block_z)]
-			building.position = Vector3(block_x, 0.0, block_z)
-			add_child(building)
-
-			var width: float = 16.0
-			var depth: float = 16.0
-			var height: float = 7.0 + float((int(abs(block_x)) + int(abs(block_z))) % 16)
-
-			var building_collision: CollisionShape3D = CollisionShape3D.new()
-			var building_shape: BoxShape3D = BoxShape3D.new()
-			building_shape.size = Vector3(width, height, depth)
-			building_collision.shape = building_shape
-			building_collision.position.y = height * 0.5
-			building.add_child(building_collision)
-
-			var building_mesh: MeshInstance3D = MeshInstance3D.new()
-			var building_box: BoxMesh = BoxMesh.new()
-			building_box.size = Vector3(width, height, depth)
-			building_mesh.mesh = building_box
-			building_mesh.position.y = height * 0.5
-			building_mesh.material_override = building_materials[
-				(int(abs(block_x)) + int(abs(block_z))) % building_materials.size()
-			]
-			building.add_child(building_mesh)
 
 func _create_player() -> void:
 	var player: CharacterBody3D = CharacterBody3D.new()
