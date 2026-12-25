@@ -12,6 +12,7 @@ var is_controlled: bool = false
 var current_player: PlayerController
 var mobile_move_input: Vector2 = Vector2.ZERO
 var mobile_run_pressed: bool = false
+var mobile_brake_pressed: bool = false
 
 var model_resource_path: String = ""
 
@@ -62,7 +63,8 @@ func _physics_process(delta: float) -> void:
 	var target_steering: float = clampf(steering_input * steering_limit * speed_scale, -steering_limit, steering_limit)
 	steering = move_toward(steering, target_steering, 2.2 * delta)
 
-	if Input.is_key_pressed(KEY_SPACE):
+	if Input.is_key_pressed(KEY_SPACE) or mobile_brake_pressed:
+		engine_force = 0.0
 		brake = handbrake_power
 	else:
 		brake = maxf(brake, 0.0)
@@ -72,6 +74,9 @@ func set_mobile_move_input(value: Vector2) -> void:
 
 func set_mobile_run_pressed(value: bool) -> void:
 	mobile_run_pressed = value
+
+func set_mobile_brake_pressed(value: bool) -> void:
+	mobile_brake_pressed = value
 
 func set_mobile_jump_pressed(value: bool) -> void:
 	if value and is_controlled:
@@ -93,7 +98,7 @@ func enter_vehicle(player: PlayerController) -> void:
 	player.set_collision_layer_value(1, false)
 	player.set_collision_mask_value(1, false)
 
-	var camera_pivot: Node3D = player.get_node_or_null("CameraPivot") as Node3D
+	var camera_pivot: Node3D = player.camera_pivot
 	if camera_pivot != null:
 		var pivot_transform: Transform3D = camera_pivot.global_transform
 		camera_pivot.reparent(self)
@@ -105,7 +110,7 @@ func exit_vehicle() -> void:
 		return
 
 	var player: PlayerController = current_player
-	var camera_pivot: Node3D = player.get_node_or_null("CameraPivot") as Node3D
+	var camera_pivot: Node3D = player.camera_pivot
 	if camera_pivot != null:
 		camera_pivot.reparent(player)
 		camera_pivot.position = Vector3(0.0, 1.7, 0.0)

@@ -5,7 +5,7 @@ signal fire_requested
 signal interact_requested
 
 const LAYOUT_PATH: String = "user://hud_layout.cfg"
-const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact"]
+const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake"]
 const DEFAULT_POSITIONS: Dictionary = {
 	"joystick": Vector2(0.035, 0.66),
 	"run": Vector2(0.81, 0.68),
@@ -13,6 +13,7 @@ const DEFAULT_POSITIONS: Dictionary = {
 	"crouch": Vector2(0.81, 0.82),
 	"fire": Vector2(0.905, 0.82),
 	"interact": Vector2(0.71, 0.82),
+	"brake": Vector2(0.71, 0.68),
 }
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
@@ -146,6 +147,7 @@ func _build_hud() -> void:
 	_add_game_control("joystick", joystick)
 
 	_add_action_button("run", "RUN", Color(0.08, 0.37, 0.55), _on_run_down, _on_run_up)
+	_add_action_button("brake", "BRAKE", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
 	_add_action_button("jump", "JUMP", Color(0.10, 0.50, 0.76), _on_jump)
 	_add_action_button("crouch", "CROUCH", Color(0.20, 0.27, 0.39), _on_crouch_down, _on_crouch_up)
 	_add_action_button("fire", "FIRE", Color(0.73, 0.22, 0.18), _on_fire)
@@ -245,6 +247,14 @@ func _on_run_down() -> void:
 func _on_run_up() -> void:
 	if is_instance_valid(player):
 		player.set_mobile_run_pressed(false)
+
+func _on_brake_down() -> void:
+	if is_instance_valid(player):
+		player.set_mobile_brake_pressed(true)
+
+func _on_brake_up() -> void:
+	if is_instance_valid(player):
+		player.set_mobile_brake_pressed(false)
 
 func _on_jump() -> void:
 	if is_instance_valid(player):

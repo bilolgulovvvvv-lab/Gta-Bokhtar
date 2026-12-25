@@ -38,6 +38,7 @@ var current_vehicle: VehicleController
 # Аз MobileControls меояд
 var mobile_move_input: Vector2 = Vector2.ZERO
 var mobile_run_pressed: bool = false
+var mobile_brake_pressed: bool = false
 var mobile_jump_pressed: bool = false
 var mobile_crouch_pressed: bool = false
 
@@ -68,14 +69,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	fire_cooldown_timer = maxf(fire_cooldown_timer - delta, 0.0)
-	update_timers(delta)
-	apply_gravity(delta)
 	if is_instance_valid(current_vehicle):
 		current_vehicle.set_mobile_move_input(mobile_move_input)
 		current_vehicle.set_mobile_run_pressed(mobile_run_pressed)
+		current_vehicle.set_mobile_brake_pressed(mobile_brake_pressed)
+		process_queued_actions()
 		update_camera()
-		move_and_slide()
 		return
+	update_timers(delta)
+	apply_gravity(delta)
 	jump()
 	move(delta)
 	process_queued_actions()
@@ -185,6 +187,9 @@ func set_mobile_move_input(value: Vector2) -> void:
 func set_mobile_run_pressed(value: bool) -> void:
 	mobile_run_pressed = value
 
+func set_mobile_brake_pressed(value: bool) -> void:
+	mobile_brake_pressed = value
+
 func set_mobile_jump_pressed(value: bool) -> void:
 	mobile_jump_pressed = value
 	if value and is_instance_valid(current_vehicle):
@@ -212,7 +217,10 @@ func process_queued_actions() -> void:
 		_fire_in_camera_direction()
 	if interaction_queued:
 		interaction_queued = false
-		_interact_in_camera_direction()
+		if is_instance_valid(current_vehicle):
+			current_vehicle.exit_vehicle()
+		else:
+			_interact_in_camera_direction()
 
 func _fire_in_camera_direction() -> void:
 	var camera: Camera3D = _get_player_camera()
