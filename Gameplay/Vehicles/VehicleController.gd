@@ -7,6 +7,8 @@ class_name VehicleController
 @export var handbrake_power: float = 80.0
 @export var steering_limit: float = 0.42
 @export var model_scale: float = 1.0
+@export var start_sound_path: String = ""
+@export var acceleration_sound_path: String = ""
 
 var is_controlled: bool = false
 var current_player: PlayerController
@@ -15,6 +17,8 @@ var mobile_run_pressed: bool = false
 var mobile_brake_pressed: bool = false
 
 var model_resource_path: String = ""
+var start_sound_player: AudioStreamPlayer3D
+var acceleration_sound_player: AudioStreamPlayer3D
 
 func _ready() -> void:
 	add_to_group("drivable")
@@ -24,6 +28,7 @@ func _ready() -> void:
 	_create_chassis_collision()
 	_create_wheels()
 	_create_model()
+	_create_audio()
 
 func _physics_process(delta: float) -> void:
 	if not is_controlled:
@@ -52,12 +57,15 @@ func _physics_process(delta: float) -> void:
 	if forward > 0.05:
 		engine_force = engine_power * forward * (1.15 if mobile_run_pressed else 1.0)
 		brake = 0.0
+		_play_acceleration_sound()
 	elif forward < -0.05:
 		engine_force = reverse_power * forward
 		brake = 0.0
+		_stop_acceleration_sound()
 	else:
 		engine_force = move_toward(engine_force, 0.0, engine_power * 0.8 * delta)
 		brake = 2.0
+		_stop_acceleration_sound()
 
 	var steering_input: float = input.x
 	var target_steering: float = clampf(steering_input * steering_limit * speed_scale, -steering_limit, steering_limit)
@@ -97,6 +105,8 @@ func enter_vehicle(player: PlayerController) -> void:
 	player.visible = false
 	player.set_collision_layer_value(1, false)
 	player.set_collision_mask_value(1, false)
+	if start_sound_player != null and not start_sound_player.playing:
+		start_sound_player.play()
 
 	var camera_pivot: Node3D = player.camera_pivot
 	if camera_pivot != null:
@@ -108,6 +118,8 @@ func enter_vehicle(player: PlayerController) -> void:
 func exit_vehicle() -> void:
 	if not is_controlled or not is_instance_valid(current_player):
 		return
+
+	_stop_acceleration_sound()
 
 	var player: PlayerController = current_player
 	var camera_pivot: Node3D = player.camera_pivot
@@ -222,3 +234,31 @@ func _sanitize_loaded_meshes(node: Node) -> void:
 			var fallback_mesh: BoxMesh = BoxMesh.new()
 			fallback_mesh.size = Vector3(1.5, 0.5, 3.5)
 			mesh_instance.mesh = fallback_mesh
+
+func _create_audio() -> void:
+	start_sound_player = _create_audio_player("StartSound", start_sound_path)
+	acceleration_sound_player = _create_audio_player("AccelerationSound", acceleration_sound_path)
+	if acceleration_sound_player != null:
+		acceleration_sound_player.stream_paused = true
+
+func _create_audio_player(player_name: String, resource_path: String) -> AudioStreamPlayer3D:
+	if resource_path.is_empty() or not ResourceLoader.exists(resource_path):
+		return null
+
+	var audio_player: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	audio_player.name = player_name
+	audio_player.stream = load(resource_path)
+	audio_player.volume_db = -4.0
+	audio_player.max_distance = 30.0
+	audio_player.unit_size = 3.0
+	add_child(audio_player)
+	return audio_player
+
+func _play_acceleration_sound() -> void:
+	if acceleration_sound_player != null and not acceleration_sound_player.playing:
+		acceleration_sound_player.stream_paused = false
+		acceleration_sound_player.play()
+
+func _stop_acceleration_sound() -> void:
+	if acceleration_sound_player != null and acceleration_sound_player.playing:
+		acceleration_sound_player.stop()

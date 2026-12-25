@@ -159,6 +159,9 @@ func _create_vehicles() -> void:
 		vehicle.name = "DrivableCar%d" % i
 		vehicle.model_resource_path = VEHICLE_MODELS[i % VEHICLE_MODELS.size()]
 		vehicle.model_scale = 1.0
+		if i < 2:
+			vehicle.start_sound_path = "res://Audio/Vehicles/car-starting-and-accelerating.mp3"
+			vehicle.acceleration_sound_path = "res://Audio/Vehicles/car-acceleration.mp3"
 		vehicle.position = spawn_positions[i]
 		vehicle.rotation.y = PI if i % 2 == 0 else 0.0
 		add_child(vehicle)
