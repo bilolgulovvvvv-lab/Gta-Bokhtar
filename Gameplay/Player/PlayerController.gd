@@ -33,6 +33,7 @@ var jump_buffer_timer: float = 0.0
 var fire_cooldown_timer: float = 0.0
 var fire_queued: bool = false
 var interaction_queued: bool = false
+var current_vehicle: VehicleController
 
 # Аз MobileControls меояд
 var mobile_move_input: Vector2 = Vector2.ZERO
@@ -69,6 +70,12 @@ func _physics_process(delta: float) -> void:
 	fire_cooldown_timer = maxf(fire_cooldown_timer - delta, 0.0)
 	update_timers(delta)
 	apply_gravity(delta)
+	if is_instance_valid(current_vehicle):
+		current_vehicle.set_mobile_move_input(mobile_move_input)
+		current_vehicle.set_mobile_run_pressed(mobile_run_pressed)
+		update_camera()
+		move_and_slide()
+		return
 	jump()
 	move(delta)
 	process_queued_actions()
@@ -180,11 +187,16 @@ func set_mobile_run_pressed(value: bool) -> void:
 
 func set_mobile_jump_pressed(value: bool) -> void:
 	mobile_jump_pressed = value
+	if value and is_instance_valid(current_vehicle):
+		current_vehicle.set_mobile_jump_pressed(true)
 
 func set_mobile_crouch_pressed(value: bool) -> void:
 	mobile_crouch_pressed = value
 
 func queue_jump() -> void:
+	if is_instance_valid(current_vehicle):
+		current_vehicle.exit_vehicle()
+		return
 	jump_buffer_timer = 0.12
 
 func fire() -> void:
