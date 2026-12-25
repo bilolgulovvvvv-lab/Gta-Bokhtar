@@ -1,0 +1,6 @@
+.godot/
+*.uid
+*.import
+*_diffuse.jpg
+*_normal.jpg
+*_orm.jpg

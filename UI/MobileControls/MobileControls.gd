@@ -18,7 +18,7 @@ const DEFAULT_POSITIONS: Dictionary = {
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
 
-class VirtualJoystick extends Control:
+class CustomVirtualJoystick extends Control:
 	signal value_changed(value: Vector2)
 
 	var finger_index: int = -1
@@ -140,7 +140,7 @@ func _build_hud() -> void:
 	status.add_theme_font_size_override("font_size", 12)
 	hud_root.add_child(status)
 
-	var joystick: VirtualJoystick = VirtualJoystick.new()
+	var joystick: CustomVirtualJoystick = CustomVirtualJoystick.new()
 	joystick.name = "MoveJoystick"
 	joystick.custom_minimum_size = JOYSTICK_SIZE
 	joystick.value_changed.connect(_on_move_input)
