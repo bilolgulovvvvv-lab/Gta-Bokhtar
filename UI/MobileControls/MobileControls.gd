@@ -29,17 +29,18 @@ class CustomVirtualJoystick extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventScreenTouch:
-			if event.pressed and finger_index == -1:
-				finger_index = event.index
-				_update_value(event.position)
+		var local_event: InputEvent = make_input_local(event)
+		if local_event is InputEventScreenTouch:
+			if local_event.pressed and finger_index == -1:
+				finger_index = local_event.index
+				_update_value(local_event.position)
 				accept_event()
-			elif not event.pressed and event.index == finger_index:
+			elif not local_event.pressed and local_event.index == finger_index:
 				finger_index = -1
 				_set_value(Vector2.ZERO)
 				accept_event()
-		elif event is InputEventScreenDrag and event.index == finger_index:
-			_update_value(event.position)
+		elif local_event is InputEventScreenDrag and local_event.index == finger_index:
+			_update_value(local_event.position)
 			accept_event()
 
 	func _draw() -> void:

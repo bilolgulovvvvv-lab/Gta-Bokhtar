@@ -18,12 +18,16 @@ const VEHICLE_MODELS: Array[String] = [
 
 @export var player_spawn: Vector3 = Vector3(0.0, 1.0, 8.0)
 @export var map_scene_path: String = ""
+@export var test_floor_enabled: bool = true
+@export var test_floor_size: float = 40.0
 
 func _ready() -> void:
 	_create_lighting()
 	_load_bokhtar_map()
 	_create_player()
 	_create_vehicles()
+	if test_floor_enabled:
+		_create_test_floor()
 
 func _load_bokhtar_map() -> void:
 	var map_path: String = map_scene_path
@@ -64,6 +68,25 @@ func _create_lighting() -> void:
 	sun.light_energy = 1.3
 	sun.shadow_enabled = true
 	add_child(sun)
+
+func _create_test_floor() -> void:
+	var floor_body: StaticBody3D = StaticBody3D.new()
+	floor_body.name = "CharacterTestFloor"
+	add_child(floor_body)
+
+	var floor_collision: CollisionShape3D = CollisionShape3D.new()
+	var floor_shape: BoxShape3D = BoxShape3D.new()
+	floor_shape.size = Vector3(test_floor_size, 0.2, test_floor_size)
+	floor_collision.shape = floor_shape
+	floor_body.add_child(floor_collision)
+
+	var floor_mesh: MeshInstance3D = MeshInstance3D.new()
+	var floor_box: BoxMesh = BoxMesh.new()
+	floor_box.size = Vector3(test_floor_size, 0.2, test_floor_size)
+	floor_mesh.mesh = floor_box
+	floor_mesh.position.y = -0.1
+	floor_mesh.material_override = _standard_material(Color(0.22, 0.27, 0.25), 0.9, 0.0)
+	floor_body.add_child(floor_mesh)
 
 func _create_player() -> void:
 	var player: CharacterBody3D = CharacterBody3D.new()
