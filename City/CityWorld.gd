@@ -18,14 +18,11 @@ const VEHICLE_MODELS: Array[String] = [
 
 @export var player_spawn: Vector3 = Vector3(0.0, 1.0, 8.0)
 @export var map_scene_path: String = ""
-var has_loaded_map: bool = false
 
 func _ready() -> void:
 	_create_lighting()
 	_load_bokhtar_map()
 	_create_player()
-	if not has_loaded_map:
-		_create_fallback_world()
 	_create_vehicles()
 
 func _load_bokhtar_map() -> void:
@@ -48,7 +45,6 @@ func _load_bokhtar_map() -> void:
 		var map_instance: Node = (resource as PackedScene).instantiate()
 		map_instance.name = "BokhtarMap"
 		add_child(map_instance)
-		has_loaded_map = true
 	else:
 		push_error("Unsupported Bokhtar map resource: " + map_path)
 
@@ -128,43 +124,6 @@ func _standard_material(color: Color, roughness: float, metallic: float) -> Stan
 	material.roughness = roughness
 	material.metallic = metallic
 	return material
-
-func _create_fallback_world() -> void:
-	var ground: StaticBody3D = StaticBody3D.new()
-	ground.name = "FallbackGround"
-	add_child(ground)
-
-	var ground_collision: CollisionShape3D = CollisionShape3D.new()
-	var ground_shape: BoxShape3D = BoxShape3D.new()
-	ground_shape.size = Vector3(220.0, 1.0, 220.0)
-	ground_collision.shape = ground_shape
-	ground_collision.position.y = -0.5
-	ground.add_child(ground_collision)
-
-	var ground_mesh: MeshInstance3D = MeshInstance3D.new()
-	var ground_box: BoxMesh = BoxMesh.new()
-	ground_box.size = Vector3(220.0, 1.0, 220.0)
-	ground_mesh.mesh = ground_box
-	ground_mesh.position.y = -0.5
-	ground_mesh.material_override = _standard_material(Color(0.16, 0.20, 0.17), 0.95, 0.0)
-	ground.add_child(ground_mesh)
-
-	var road: MeshInstance3D = MeshInstance3D.new()
-	var road_mesh: BoxMesh = BoxMesh.new()
-	road_mesh.size = Vector3(14.0, 0.04, 220.0)
-	road.mesh = road_mesh
-	road.position.y = 0.03
-	road.material_override = _standard_material(Color(0.075, 0.085, 0.09), 0.9, 0.0)
-	add_child(road)
-
-	for z in range(-100, 101, 8):
-		var marking: MeshInstance3D = MeshInstance3D.new()
-		var marking_mesh: BoxMesh = BoxMesh.new()
-		marking_mesh.size = Vector3(0.15, 0.025, 3.5)
-		marking.mesh = marking_mesh
-		marking.position = Vector3(0.0, 0.07, float(z))
-		marking.material_override = _standard_material(Color(0.92, 0.72, 0.18), 0.7, 0.0)
-		add_child(marking)
 
 func _create_vehicles() -> void:
 	var spawn_positions: Array[Vector3] = [

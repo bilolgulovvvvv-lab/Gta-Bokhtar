@@ -181,8 +181,8 @@ func _create_model() -> void:
 		if resource is PackedScene:
 			var loaded: Node = (resource as PackedScene).instantiate()
 			loaded.name = "LoadedModel"
-			model.add_child(loaded)
 			_sanitize_loaded_meshes(loaded)
+			model.add_child(loaded)
 		return
 
 	var body: MeshInstance3D = MeshInstance3D.new()
