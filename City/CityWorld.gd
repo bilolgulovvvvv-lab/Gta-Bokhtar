@@ -25,6 +25,7 @@ const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/black-sports-car.glb",
 	"res://Gameplay/Vehicles/gullwing-door-supercar.glb",
 	"res://Gameplay/Vehicles/gt-race-car.glb",
+	"res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb",
 ]
 
 @export var player_spawn: Vector3 = Vector3(0.0, 1.0, 8.0)
@@ -42,6 +43,7 @@ func _ready() -> void:
 	if map_loaded:
 		spawn_position.y = _get_ground_height(spawn_position, spawn_position.y) + 1.0
 	_create_player(spawn_position)
+	_create_trees(map_loaded)
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
 	_create_enemies(map_loaded)
@@ -243,6 +245,7 @@ func _create_vehicles(map_loaded: bool) -> void:
 		Vector3(4.5, 0.5, 24.0),
 		Vector3(-4.5, 0.5, -10.0),
 		Vector3(4.5, 0.5, -24.0),
+		Vector3(-4.5, 0.5, -2.0),
 	]
 
 	for i in range(spawn_positions.size()):
@@ -267,6 +270,29 @@ func _create_vehicles(map_loaded: bool) -> void:
 	if map_loaded:
 		police.position.y = _get_ground_height(police.position, police.position.y) + 0.6
 	add_child(police)
+
+func _create_trees(map_loaded: bool) -> void:
+	var tree_path: String = "res://Models/Low_Poly_Tree_One.glb"
+	if not ResourceLoader.exists(tree_path):
+		return
+	var resource: Resource = load(tree_path)
+	if not (resource is PackedScene):
+		return
+	var tree_positions: Array[Vector3] = [
+		Vector3(10.0, 0.0, -6.0),
+		Vector3(-10.0, 0.0, 2.0),
+		Vector3(14.0, 0.0, 16.0),
+	]
+	for i in range(tree_positions.size()):
+		var tree: Node = (resource as PackedScene).instantiate()
+		tree.name = "Tree%d" % i
+		if tree is Node3D:
+			var tree_3d: Node3D = tree as Node3D
+			tree_3d.position = tree_positions[i]
+			if map_loaded:
+				tree_3d.position.y = _get_ground_height(tree_3d.position, 0.0)
+			tree_3d.scale = Vector3.ONE * 0.7
+		add_child(tree)
 
 func _create_pedestrians(map_loaded: bool) -> void:
 	var ped_spawns: Array[Vector3] = [
