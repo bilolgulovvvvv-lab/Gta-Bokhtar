@@ -328,10 +328,10 @@ func _create_chassis_collision() -> void:
 
 func _create_wheels() -> void:
 	var wheel_positions: Array[Vector3] = [
-		Vector3(-0.95, 0.42, 1.35),
-		Vector3(0.95, 0.42, 1.35),
-		Vector3(-0.95, 0.42, -1.35),
-		Vector3(0.95, 0.42, -1.35),
+		Vector3(-0.80, 0.40, 1.32),
+		Vector3(0.80, 0.40, 1.32),
+		Vector3(-0.80, 0.40, -1.32),
+		Vector3(0.80, 0.40, -1.32),
 	]
 
 	for i in range(wheel_positions.size()):
