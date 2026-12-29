@@ -6,6 +6,7 @@ config_version=5
 
 config/name="GTA-BOKHTAR"
 run/main_scene="res://UI/MainMenu/MainMenu.tscn"
+config/icon="res://icon.svg"
 
 [display]
 
