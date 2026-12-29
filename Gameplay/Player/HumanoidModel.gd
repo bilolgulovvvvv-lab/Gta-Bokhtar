@@ -41,7 +41,7 @@ static func create_humanoid(
 	var chest_mesh: CapsuleMesh = CapsuleMesh.new()
 	chest_mesh.radius = 0.21
 	chest_mesh.height = 0.52
-	chest_mesh.radial_segments = 12
+	chest_mesh.radial_segments = 24
 	chest.mesh = chest_mesh
 	chest.position = Vector3(0.0, 0.25, 0.0)
 	chest.material_override = _mat(jacket_color, 0.45, 0.15)
@@ -68,8 +68,8 @@ static func create_humanoid(
 	var h_mesh: SphereMesh = SphereMesh.new()
 	h_mesh.radius = 0.13
 	h_mesh.height = 0.28
-	h_mesh.radial_segments = 12
-	h_mesh.rings = 8
+	h_mesh.radial_segments = 24
+	h_mesh.rings = 16
 	head_mesh.mesh = h_mesh
 	head_mesh.position = Vector3(0.0, 0.14, 0.0)
 	head_mesh.material_override = _mat(skin_color, 0.65, 0.02)
@@ -104,6 +104,73 @@ static func create_humanoid(
 	right_eye.material_override = eye_mat
 	right_eye.position = Vector3(0.06, 0.16, -0.125)
 	head_pivot.add_child(right_eye)
+
+	# Рӯйи зинда: бинӣ, даҳон, абрӯ, гӯш, гардан
+	var nose := MeshInstance3D.new()
+	var nose_mesh := SphereMesh.new()
+	nose_mesh.radius = 0.025
+	nose_mesh.height = 0.06
+	nose.mesh = nose_mesh
+	nose.position = Vector3(0.0, 0.11, -0.135)
+	nose.material_override = _mat(skin_color.darkened(0.08), 0.65, 0.02)
+	head_pivot.add_child(nose)
+	var mouth := MeshInstance3D.new()
+	var mouth_mesh := BoxMesh.new()
+	mouth_mesh.size = Vector3(0.055, 0.012, 0.01)
+	mouth.mesh = mouth_mesh
+	mouth.position = Vector3(0.0, 0.045, -0.125)
+	mouth.material_override = _mat(Color(0.45, 0.22, 0.20), 0.6, 0.0)
+	head_pivot.add_child(mouth)
+	for sx in [-1.0, 1.0]:
+		var brow := MeshInstance3D.new()
+		var brow_mesh := BoxMesh.new()
+		brow_mesh.size = Vector3(0.05, 0.012, 0.01)
+		brow.mesh = brow_mesh
+		brow.position = Vector3(sx * 0.06, 0.205, -0.125)
+		brow.material_override = _mat(hair_color, 0.85, 0.0)
+		head_pivot.add_child(brow)
+		var ear := MeshInstance3D.new()
+		var ear_mesh := SphereMesh.new()
+		ear_mesh.radius = 0.03
+		ear_mesh.height = 0.07
+		ear.mesh = ear_mesh
+		ear.position = Vector3(sx * 0.13, 0.13, 0.0)
+		ear.material_override = _mat(skin_color, 0.65, 0.02)
+		head_pivot.add_child(ear)
+	var neck := MeshInstance3D.new()
+	var neck_mesh := CylinderMesh.new()
+	neck_mesh.top_radius = 0.05
+	neck_mesh.bottom_radius = 0.06
+	neck_mesh.height = 0.12
+	neck.mesh = neck_mesh
+	neck.position = Vector3(0.0, -0.02, 0.0)
+	neck.material_override = _mat(skin_color, 0.65, 0.02)
+	head_pivot.add_child(neck)
+	# Мӯйи қафо
+	var hair_back := MeshInstance3D.new()
+	var hb_mesh := SphereMesh.new()
+	hb_mesh.radius = 0.135
+	hb_mesh.height = 0.24
+	hair_back.mesh = hb_mesh
+	hair_back.position = Vector3(0.0, 0.16, 0.035)
+	hair_back.scale = Vector3(1.0, 1.0, 0.75)
+	hair_back.material_override = _mat(hair_color, 0.85, 0.0)
+	head_pivot.add_child(hair_back)
+	# Камарбанд ва рахти курта
+	var belt := MeshInstance3D.new()
+	var belt_mesh := BoxMesh.new()
+	belt_mesh.size = Vector3(0.38, 0.05, 0.26)
+	belt.mesh = belt_mesh
+	belt.position = Vector3(0.0, 0.06, 0.0)
+	belt.material_override = _mat(Color(0.08, 0.06, 0.05), 0.5, 0.2)
+	pelvis.add_child(belt)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.05, 0.42, 0.02)
+	stripe.mesh = stripe_mesh
+	stripe.position = Vector3(0.0, 0.25, -0.205)
+	stripe.material_override = _mat(Color(0.92, 0.92, 0.92), 0.6, 0.0)
+	spine.add_child(stripe)
 
 	# --- ДАСТИ ЧАП (Left Arm) ---
 	var left_shoulder: Node3D = Node3D.new()
