@@ -84,7 +84,7 @@ func _physics_process(delta: float) -> void:
 			var dist: float = diff.length()
 			if dist < 1.5 or state_timer <= 0.0:
 				current_state = State.IDLE
-				state_timer = randf_range(2.0, 4.5)
+				state_timer = randf_range(0.4, 1.2)
 			else:
 				var dir: Vector3 = diff.normalized()
 				velocity.x = dir.x * walk_speed
@@ -111,12 +111,19 @@ func _physics_process(delta: float) -> void:
 				current_state = State.WANDER
 				_pick_new_target()
 
+	# Аз ҳамдигар дур меистанд, ҷамъ намешаванд
+	for other in get_tree().get_nodes_in_group("pedestrians"):
+		if other != self and other is Node3D:
+			var away: Vector3 = global_position - (other as Node3D).global_position
+			away.y = 0.0
+			if away.length() > 0.01 and away.length() < 2.2:
+				velocity += away.normalized() * 1.6
 	move_and_slide()
 
 func _pick_new_target() -> void:
 	current_state = State.WANDER
-	state_timer = randf_range(6.0, 12.0)
-	var offset: Vector3 = Vector3(randf_range(-25.0, 25.0), 0.0, randf_range(-25.0, 25.0))
+	state_timer = randf_range(10.0, 20.0)
+	var offset: Vector3 = Vector3(randf_range(-70.0, 70.0), 0.0, randf_range(-70.0, 70.0))
 	target_pos = global_position + offset
 
 func on_gunshot_heard(gun_pos: Vector3) -> void:
