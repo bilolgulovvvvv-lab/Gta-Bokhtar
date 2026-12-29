@@ -337,6 +337,11 @@ func _create_trees(map_loaded: bool) -> void:
 		Vector3(10.0, 0.0, -6.0),
 		Vector3(-10.0, 0.0, 2.0),
 		Vector3(14.0, 0.0, 16.0),
+		Vector3(-14.0, 0.0, -12.0),
+		Vector3(18.0, 0.0, -16.0),
+		Vector3(-18.0, 0.0, 18.0),
+		Vector3(22.0, 0.0, 6.0),
+		Vector3(-22.0, 0.0, -4.0),
 	]
 	for i in range(tree_positions.size()):
 		var tree: Node = (resource as PackedScene).instantiate()
@@ -346,7 +351,23 @@ func _create_trees(map_loaded: bool) -> void:
 			tree_3d.position = tree_positions[i]
 			if map_loaded:
 				tree_3d.position.y = _get_ground_height(tree_3d.position, 0.0)
-			tree_3d.scale = Vector3.ONE * 0.7
+			tree_3d.scale = Vector3.ONE * (0.62 + 0.08 * float(i % 3))
+			tree_3d.rotation.y = float(i) * 1.13
+		# Барг сабз, тана қаҳваранг — дарахт сафед нашавад
+		for node in tree.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi == null or mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.mesh.surface_get_material(s)
+				if mat is BaseMaterial3D:
+					var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					if copy.resource_name.to_lower().contains("leav"):
+						copy.albedo_color = Color(0.25, 0.62, 0.22)
+					elif copy.resource_name.to_lower().contains("bark"):
+						copy.albedo_color = Color(0.42, 0.28, 0.16)
+					copy.roughness = 0.9
+					mi.set_surface_override_material(s, copy)
 		add_child(tree)
 
 func _create_traffic_lights(map_loaded: bool) -> void:
