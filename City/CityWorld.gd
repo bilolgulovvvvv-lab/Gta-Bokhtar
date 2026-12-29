@@ -44,6 +44,7 @@ func _ready() -> void:
 	if map_loaded:
 		spawn_position.y = _get_ground_height(spawn_position, spawn_position.y) + 1.0
 	_create_player(spawn_position)
+	_create_plaza(map_loaded)
 	_create_trees(map_loaded)
 	_create_traffic_lights(map_loaded)
 	_create_towers(map_loaded)
@@ -424,6 +425,47 @@ func _tint_tree(tree: Node) -> void:
 					copy.albedo_color = Color(0.42, 0.28, 0.16)
 				copy.roughness = 0.9
 				mi.set_surface_override_material(s, copy)
+
+func _create_plaza(map_loaded: bool) -> void:
+	# Майдони марказӣ: сангфарши шаҳрӣ мисли GTA, на қуми якранг.
+	# Танҳо намоишӣ (коллизия надорад), 4 см болои замини ҳамвор (y=0.01).
+	if not map_loaded:
+		return
+	var img := Image.create(512, 512, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var tile: int = 32
+	for ty in range(16):
+		for tx in range(16):
+			var warm: float = rng.randf_range(-0.03, 0.03)
+			var base := Color(0.54 + warm, 0.51 + warm, 0.45 + warm)
+			if (tx + ty) % 2 == 0:
+				base = base.darkened(0.07)
+			img.fill_rect(Rect2i(tx * tile, ty * tile, tile, tile), base)
+			# Дарзи торик байни сангҳо
+			img.fill_rect(Rect2i(tx * tile, ty * tile, tile, 2), Color(0.34, 0.32, 0.29))
+			img.fill_rect(Rect2i(tx * tile, ty * tile, 2, tile), Color(0.34, 0.32, 0.29))
+	# Ҳалқаи марказӣ ва канори майдон
+	for y in range(512):
+		for x in range(512):
+			var d: float = Vector2(x - 256, y - 256).length()
+			if d > 96.0 and d < 102.0:
+				img.set_pixel(x, y, Color(0.42, 0.32, 0.26))
+	img.fill_rect(Rect2i(0, 0, 512, 10), Color(0.40, 0.38, 0.34))
+	img.fill_rect(Rect2i(0, 502, 512, 10), Color(0.40, 0.38, 0.34))
+	img.fill_rect(Rect2i(0, 0, 10, 512), Color(0.40, 0.38, 0.34))
+	img.fill_rect(Rect2i(502, 0, 10, 512), Color(0.40, 0.38, 0.34))
+	var plaza := MeshInstance3D.new()
+	plaza.name = "CentralPlaza"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(46.0, 46.0)
+	plaza.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.roughness = 0.95
+	plaza.material_override = mat
+	plaza.position = Vector3(0.0, 0.05, 2.0)
+	add_child(plaza)
 
 func _create_towers(map_loaded: bool) -> void:
 	# Биноҳои баланди бисёрошёна атрофи марказ, бо тирезаҳо
