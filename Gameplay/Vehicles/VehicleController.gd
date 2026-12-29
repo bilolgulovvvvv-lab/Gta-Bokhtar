@@ -455,6 +455,11 @@ func _sanitize_loaded_meshes(node: Node) -> void:
 	var paint: Color = paints[abs(hash(model_resource_path)) % paints.size()]
 	for child in node.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance: MeshInstance3D = child as MeshInstance3D
+		# Чархи худи моделро пинҳон мекунем: чархи сиёҳи мо мемонад, дубора намешавад
+		var lower_name: String = mesh_instance.name.to_lower() if mesh_instance != null else ""
+		if lower_name.contains("wheel") or lower_name.contains("tyre") or lower_name.contains("tire"):
+			mesh_instance.visible = false
+			continue
 		if mesh_instance != null and mesh_instance.mesh != null:
 			for s in range(mesh_instance.mesh.get_surface_count()):
 				var mat: Material = mesh_instance.mesh.surface_get_material(s)
@@ -462,7 +467,8 @@ func _sanitize_loaded_meshes(node: Node) -> void:
 					var base := mat as BaseMaterial3D
 					var c: Color = base.albedo_color
 					var sat: float = maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))
-					if sat < 0.12 and c.r > 0.30:
+					var mat_name: String = base.resource_name.to_lower()
+					if sat < 0.12 and c.r > 0.30 and not mat_name.contains("wheel") and not mat_name.contains("tire") and not mat_name.contains("tyre") and not mat_name.contains("rim") and not mat_name.contains("glass") and not mat_name.contains("chrome"):
 						var copy := base.duplicate() as BaseMaterial3D
 						copy.albedo_color = paint
 						copy.metallic = 0.6
