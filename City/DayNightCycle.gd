@@ -177,7 +177,7 @@ func _update_sun_and_sky() -> void:
 			sun.light_energy = lerpf(1.15, 0.2, t)
 		else:
 			sun.light_color = Color(1.0, 0.98, 0.90)
-			sun.light_energy = 1.05
+			sun.light_energy = 0.95
 
 		# Идоракунии чароғҳои кӯча (Шабона равшан мешаванд)
 		var street_energy: float = 2.2 if is_night else 0.0
@@ -194,7 +194,7 @@ func _update_sun_and_sky() -> void:
 		else:
 			env.background_color = Color(0.42, 0.68, 0.88)
 			env.ambient_light_color = Color(0.74, 0.82, 0.88)
-			env.ambient_light_energy = 0.38
+			env.ambient_light_energy = 0.30
 			env.fog_light_color = Color(0.66, 0.76, 0.82)
 		if is_raining:
 			# Ҳавои абрнок: равшании камтар
