@@ -596,7 +596,7 @@ func open_shop() -> void:
 	for child in shop_items_container.get_children():
 		child.queue_free()
 
-	var sm = get_tree().get_first_node_in_group("shop_manager")
+	var sm: ShopManager = get_tree().get_first_node_in_group("shop_manager") as ShopManager
 	if active_shop_type == 0: # GUN_SHOP
 		_add_shop_item_btn("🔫 30 Тири Пистолет — $50", func(): if sm: sm.buy_gun_item(0))
 		_add_shop_item_btn("🪖 Автомати AK-47 бо 90 тир — $750", func(): if sm: sm.buy_gun_item(1))
@@ -608,11 +608,28 @@ func open_shop() -> void:
 		_add_shop_item_btn("🥟 Самбӯсаи варақӣ (+35 Ҷон) — $15", func(): if sm: sm.buy_food_item(0))
 		_add_shop_item_btn("🍛 Оши палави Бохтар (100% Ҷон) — $45", func(): if sm: sm.buy_food_item(1))
 		_add_shop_item_btn("☕ Чойи кабуди ташнагишикан (+20 Броня) — $8", func(): if sm: sm.buy_food_item(2))
+	elif active_shop_type == 3: # CAR_DEALERSHIP
+		for entry in ShopManager.VEHICLE_CATALOG:
+			var vehicle_id: String = String(entry["id"])
+			var owned: bool = sm != null and sm.player != null and sm.player.owned_vehicle_ids.has(vehicle_id)
+			var item_text: String = "🚘 %s — $%d" % [entry["name"], int(entry["price"])]
+			if owned:
+				item_text += " (ХАРИДАНШУДА)"
+			_add_shop_item_btn(item_text, _purchase_vehicle.bind(vehicle_id), not owned)
 
 	shop_modal.visible = true
 
-func _add_shop_item_btn(text: String, callback: Callable) -> void:
+func _purchase_vehicle(vehicle_id: String) -> void:
+	var shop_manager: ShopManager = get_tree().get_first_node_in_group("shop_manager") as ShopManager
+	if shop_manager != null and shop_manager.buy_vehicle(vehicle_id):
+		show_radio_banner("🚘 МОШИН ХАРИДА ШУД", "Мошини шумо дар паҳлӯятон пайдо шуд.")
+	else:
+		show_radio_banner("ХАРИД МУВАФФАҚ НАШУД", "Пули кофӣ надоред ё ин мошин аллакай аз они шумост.")
+	open_shop()
+
+func _add_shop_item_btn(text: String, callback: Callable, enabled: bool = true) -> void:
 	var btn: Button = _make_button(text, Color(0.12, 0.28, 0.44), Vector2(450.0, 48.0))
+	btn.disabled = not enabled
 	btn.pressed.connect(callback)
 	shop_items_container.add_child(btn)
 
@@ -662,11 +679,11 @@ func show_mission_failed(reason: String) -> void:
 	banner_timer = 5.0
 	_position_banner()
 
-func show_radio_banner(station_name: String) -> void:
+func show_radio_banner(station_name: String, message: String = "") -> void:
 	if notification_banner == null:
 		return
-	notification_title.text = "🎵 РАДИОИ МОШИН"
-	notification_desc.text = station_name
+	notification_title.text = station_name if not message.is_empty() else "🎵 РАДИОИ МОШИН"
+	notification_desc.text = message if not message.is_empty() else station_name
 	notification_banner.visible = true
 	banner_timer = 3.5
 	_position_banner()

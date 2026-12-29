@@ -1,6 +1,7 @@
 .godot/
 *.uid
 *.import
+City/Exports/bokhtar_full_osm_visual_complete_v6_godot48_[0-9]*.png
 *_diffuse.jpg
 *_normal.jpg
 *_orm.jpg

@@ -20,6 +20,7 @@ var mission_title: String = ""
 var mission_instruction: String = ""
 var target_destination: Vector3 = Vector3.ZERO
 var start_location: Vector3 = Vector3(10.0, 0.5, -5.0)
+var story_complete: bool = false
 
 var player: PlayerController
 var beacon_root: Node3D
@@ -114,12 +115,13 @@ func _process(delta: float) -> void:
 				_prompt_start_next_mission()
 
 func _prompt_start_next_mission() -> void:
-	# Оғози навбатии миссияҳо
+	if story_complete:
+		return
 	if current_mission == MissionType.NONE:
 		start_mission(MissionType.TAXI_PASSENGER)
 	elif current_mission == MissionType.TAXI_PASSENGER:
 		start_mission(MissionType.CARGO_DELIVERY)
-	else:
+	elif current_mission == MissionType.CARGO_DELIVERY:
 		start_mission(MissionType.TURF_WAR)
 
 func start_mission(type: MissionType) -> void:
@@ -151,10 +153,43 @@ func start_mission(type: MissionType) -> void:
 			enemies_to_defeat = 3
 			target_destination = Vector3(-20.0, 0.5, -30.0)
 			set_beacon_position(target_destination)
+			_spawn_mission_targets()
 
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_banner"):
 		hud.call("show_mission_banner", mission_title, mission_instruction)
+
+func restore_progress(mission_id: int, was_active: bool, time_remaining: float, completed: bool) -> void:
+	var clamped_mission: int = clampi(mission_id, int(MissionType.NONE), int(MissionType.TURF_WAR))
+	current_mission = MissionType.values()[clamped_mission]
+	story_complete = completed
+	if story_complete:
+		mission_active = false
+		beacon_root.visible = false
+	elif was_active and current_mission != MissionType.NONE:
+		start_mission(current_mission)
+		mission_timer = maxf(time_remaining, 1.0)
+	else:
+		mission_active = false
+		set_beacon_position(Vector3(10.0, 0.2, 8.0))
+
+func _spawn_mission_targets() -> void:
+	_clear_mission_targets()
+	var offsets: Array[Vector3] = [
+		Vector3(-5.0, 0.0, 0.0),
+		Vector3(5.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, 6.0),
+	]
+	for i in range(offsets.size()):
+		var enemy: Enemy = Enemy.new()
+		enemy.name = "TurfWarTarget%d" % i
+		enemy.is_mission_target = true
+		get_parent().add_child(enemy)
+		enemy.global_position = target_destination + offsets[i]
+
+func _clear_mission_targets() -> void:
+	for enemy in get_tree().get_nodes_in_group("mission_targets"):
+		enemy.queue_free()
 
 func _update_hud() -> void:
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
@@ -172,18 +207,29 @@ func notify_enemy_killed() -> void:
 
 func _complete_mission() -> void:
 	mission_active = false
+	_clear_mission_targets()
 	if player != null:
 		player.cash += mission_reward
+	if current_mission == MissionType.TURF_WAR:
+		story_complete = true
+		beacon_root.visible = false
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_completed"):
 		hud.call("show_mission_completed", mission_title, mission_reward)
 
-	# Мавқеи беконро барои миссияи баъдӣ ба марказ мебарем
-	set_beacon_position(Vector3(10.0, 0.2, 8.0))
+	if not story_complete:
+		set_beacon_position(Vector3(10.0, 0.2, 8.0))
+	if player != null:
+		SaveManager.save_game(player, self, false)
 
 func _fail_mission(reason: String) -> void:
 	mission_active = false
+	_clear_mission_targets()
+	var retry_stage: int = maxi(int(current_mission) - 1, int(MissionType.NONE))
+	current_mission = MissionType.values()[retry_stage]
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_failed"):
 		hud.call("show_mission_failed", reason)
 	set_beacon_position(Vector3(10.0, 0.2, 8.0))
+	if player != null:
+		SaveManager.save_game(player, self, false)

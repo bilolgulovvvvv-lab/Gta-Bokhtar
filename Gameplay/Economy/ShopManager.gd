@@ -8,8 +8,17 @@ class_name ShopManager
 enum ShopType {
 	GUN_SHOP,
 	PAY_N_SPRAY,
-	FOOD_CHAIKHANA
+	FOOD_CHAIKHANA,
+	CAR_DEALERSHIP
 }
+
+const VEHICLE_CATALOG: Array[Dictionary] = [
+	{"id": "bokhtar_sedan", "name": "Bokhtar Sedan", "price": 1500, "model": "res://Gameplay/Vehicles/realistic-modern-car.glb"},
+	{"id": "red_sport", "name": "Red Sport", "price": 2600, "model": "res://Gameplay/Vehicles/red-sports-car.glb"},
+	{"id": "black_sport", "name": "Black Sport", "price": 2800, "model": "res://Gameplay/Vehicles/black-sports-car.glb"},
+	{"id": "gullwing", "name": "Gullwing Supercar", "price": 4200, "model": "res://Gameplay/Vehicles/gullwing-door-supercar.glb"},
+	{"id": "gt_racer", "name": "GT Racer", "price": 5000, "model": "res://Gameplay/Vehicles/gt-race-car.glb"},
+]
 
 class ShopLocation:
 	var type: ShopType
@@ -60,6 +69,14 @@ func _setup_shops() -> void:
 	)
 	_build_shop_marker(food, Color(0.2, 0.85, 0.3))
 	shops.append(food)
+
+	var dealership = ShopLocation.new(
+		ShopType.CAR_DEALERSHIP,
+		"🚘 ФУРӮШГОҲИ МОШИНҲО",
+		Vector3(28.0, 0.2, 14.0)
+	)
+	_build_shop_marker(dealership, Color(0.95, 0.72, 0.18))
+	shops.append(dealership)
 
 func _build_shop_marker(shop: ShopLocation, color: Color) -> void:
 	var root: Node3D = Node3D.new()
@@ -131,27 +148,27 @@ func buy_gun_item(item_id: int) -> bool:
 			if player.cash >= 50:
 				player.cash -= 50
 				player.add_ammo(PlayerController.WeaponType.PISTOL, 30)
-				SaveManager.save_game(player)
+				_save_progress()
 				return true
 		1: # Автомати AK-47 бо 90 тир ($750)
 			if player.cash >= 750:
 				player.cash -= 750
 				player.add_ammo(PlayerController.WeaponType.AK47, 90)
 				player.set_weapon(PlayerController.WeaponType.AK47)
-				SaveManager.save_game(player)
+				_save_progress()
 				return true
 		2: # Дробовик бо 25 тир ($450)
 			if player.cash >= 450:
 				player.cash -= 450
 				player.add_ammo(PlayerController.WeaponType.SHOTGUN, 25)
 				player.set_weapon(PlayerController.WeaponType.SHOTGUN)
-				SaveManager.save_game(player)
+				_save_progress()
 				return true
 		3: # Бронежилет 100% ($200)
 			if player.cash >= 200:
 				player.cash -= 200
 				player.armor = 100.0
-				SaveManager.save_game(player)
+				_save_progress()
 				return true
 	return false
 
@@ -169,7 +186,7 @@ func buy_garage_service() -> bool:
 			var body_mesh: MeshInstance3D = player.current_vehicle.get_node_or_null("Model/Body") as MeshInstance3D
 			if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
 				(body_mesh.material_override as StandardMaterial3D).albedo_color = rnd_col
-		SaveManager.save_game(player)
+		_save_progress()
 		return true
 	return false
 
@@ -181,18 +198,77 @@ func buy_food_item(item_id: int) -> bool:
 			if player.cash >= 15:
 				player.cash -= 15
 				player.health = minf(player.max_health, player.health + 35.0)
-				SaveManager.save_game(player)
+				_save_progress()
 				return true
 		1: # Оши палав ($45) -> 100% Health
 			if player.cash >= 45:
 				player.cash -= 45
 				player.health = player.max_health
-				SaveManager.save_game(player)
+				_save_progress()
 				return true
 		2: # Чойи кабуд ($8) -> +20 Armor
 			if player.cash >= 8:
 				player.cash -= 8
 				player.armor = minf(100.0, player.armor + 20.0)
-				SaveManager.save_game(player)
+				_save_progress()
 				return true
 	return false
+
+func buy_vehicle(vehicle_id: String) -> bool:
+	if not is_instance_valid(player) or player.owned_vehicle_ids.has(vehicle_id):
+		return false
+
+	var entry: Dictionary = _get_vehicle_entry(vehicle_id)
+	if entry.is_empty():
+		return false
+	var price: int = int(entry["price"])
+	if player.cash < price:
+		return false
+
+	player.cash -= price
+	player.owned_vehicle_ids.append(vehicle_id)
+	_spawn_owned_vehicle(vehicle_id, player.global_position + Vector3(3.0, -0.5, 1.0))
+	_save_progress()
+	return true
+
+func restore_owned_vehicles() -> void:
+	if not is_instance_valid(player):
+		player = get_tree().get_first_node_in_group("player") as PlayerController
+	if not is_instance_valid(player):
+		return
+
+	var parking_position: Vector3 = player.global_position + Vector3(3.0, -0.5, 1.0)
+	for vehicle_id in player.owned_vehicle_ids:
+		var already_spawned: bool = false
+		for vehicle in get_tree().get_nodes_in_group("drivable"):
+			if vehicle is VehicleController and vehicle.catalog_vehicle_id == vehicle_id:
+				already_spawned = true
+				break
+		if not already_spawned:
+			_spawn_owned_vehicle(vehicle_id, parking_position)
+			parking_position.x += 3.0
+
+static func is_vehicle_id_valid(vehicle_id: String) -> bool:
+	return not _get_vehicle_entry(vehicle_id).is_empty()
+
+static func _get_vehicle_entry(vehicle_id: String) -> Dictionary:
+	for entry in VEHICLE_CATALOG:
+		if String(entry["id"]) == vehicle_id:
+			return entry
+	return {}
+
+func _spawn_owned_vehicle(vehicle_id: String, spawn_position: Vector3) -> void:
+	var entry: Dictionary = _get_vehicle_entry(vehicle_id)
+	if entry.is_empty():
+		return
+	var vehicle: VehicleController = VehicleController.new()
+	vehicle.name = "OwnedVehicle_" + vehicle_id
+	vehicle.catalog_vehicle_id = vehicle_id
+	vehicle.model_resource_path = String(entry["model"])
+	vehicle.ai_traffic_enabled = false
+	get_parent().add_child(vehicle)
+	vehicle.global_position = spawn_position
+
+func _save_progress() -> void:
+	var mission_manager: Node = get_tree().get_first_node_in_group("mission_manager")
+	SaveManager.save_game(player, mission_manager)

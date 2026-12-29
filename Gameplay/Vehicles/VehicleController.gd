@@ -19,6 +19,7 @@ var mobile_run_pressed: bool = false
 var mobile_brake_pressed: bool = false
 
 var model_resource_path: String = ""
+var catalog_vehicle_id: String = ""
 var start_sound_player: AudioStreamPlayer3D
 var acceleration_sound_player: AudioStreamPlayer3D
 var obstacle_raycast: RayCast3D

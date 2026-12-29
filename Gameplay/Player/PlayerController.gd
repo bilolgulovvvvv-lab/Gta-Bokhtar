@@ -31,6 +31,7 @@ enum WeaponType { FISTS, PISTOL, AK47, SHOTGUN }
 @export var cash: int = 2500
 @export var wanted_level: int = 0
 @export var current_weapon: WeaponType = WeaponType.PISTOL
+var owned_vehicle_ids: Array[String] = []
 
 var weapon_ammo: Dictionary = {
 	WeaponType.FISTS: 999,

@@ -15,6 +15,7 @@ enum State { PATROL, CHASE, ATTACK, DEAD }
 @export var fire_interval: float = 1.3
 @export var damage_per_shot: float = 12.0
 
+var is_mission_target: bool = false
 var current_state: State = State.PATROL
 var target_player: PlayerController
 var patrol_target: Vector3 = Vector3.ZERO
@@ -30,6 +31,8 @@ var muzzle_light: OmniLight3D
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("alertable")
+	if is_mission_target:
+		add_to_group("mission_targets")
 	_build_body()
 	_setup_audio()
 	_pick_patrol_target()
@@ -199,6 +202,6 @@ func take_damage(amount: float) -> void:
 			if target_player.has_method("add_ammo"):
 				target_player.add_ammo(target_player.current_weapon, 20)
 		var mm: Node = get_tree().get_first_node_in_group("mission_manager")
-		if mm != null and mm.has_method("notify_enemy_killed"):
+		if is_mission_target and mm != null and mm.has_method("notify_enemy_killed"):
 			mm.call("notify_enemy_killed")
 		queue_free()

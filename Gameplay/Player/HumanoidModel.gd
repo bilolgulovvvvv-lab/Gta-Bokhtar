@@ -38,8 +38,10 @@ static func create_humanoid(
 
 	var chest: MeshInstance3D = MeshInstance3D.new()
 	chest.name = "Chest"
-	var chest_mesh: BoxMesh = BoxMesh.new()
-	chest_mesh.size = Vector3(0.42, 0.46, 0.26)
+	var chest_mesh: CapsuleMesh = CapsuleMesh.new()
+	chest_mesh.radius = 0.21
+	chest_mesh.height = 0.52
+	chest_mesh.radial_segments = 12
 	chest.mesh = chest_mesh
 	chest.position = Vector3(0.0, 0.25, 0.0)
 	chest.material_override = _mat(jacket_color, 0.45, 0.15)
@@ -63,8 +65,11 @@ static func create_humanoid(
 
 	var head_mesh: MeshInstance3D = MeshInstance3D.new()
 	head_mesh.name = "Head"
-	var h_mesh: BoxMesh = BoxMesh.new()
-	h_mesh.size = Vector3(0.24, 0.26, 0.24)
+	var h_mesh: SphereMesh = SphereMesh.new()
+	h_mesh.radius = 0.13
+	h_mesh.height = 0.28
+	h_mesh.radial_segments = 12
+	h_mesh.rings = 8
 	head_mesh.mesh = h_mesh
 	head_mesh.position = Vector3(0.0, 0.14, 0.0)
 	head_mesh.material_override = _mat(skin_color, 0.65, 0.02)
@@ -73,9 +78,13 @@ static func create_humanoid(
 	# Мӯй (Hair)
 	var hair: MeshInstance3D = MeshInstance3D.new()
 	hair.name = "Hair"
-	var hair_box: BoxMesh = BoxMesh.new()
-	hair_box.size = Vector3(0.26, 0.12, 0.26)
-	hair.mesh = hair_box
+	var hair_mesh: SphereMesh = SphereMesh.new()
+	hair_mesh.radius = 0.14
+	hair_mesh.height = 0.14
+	hair_mesh.radial_segments = 12
+	hair_mesh.rings = 6
+	hair.mesh = hair_mesh
+	hair.scale = Vector3(1.0, 0.7, 1.0)
 	hair.position = Vector3(0.0, 0.24, -0.01)
 	hair.material_override = _mat(hair_color, 0.85, 0.0)
 	head_pivot.add_child(hair)
@@ -103,8 +112,10 @@ static func create_humanoid(
 	spine.add_child(left_shoulder)
 
 	var left_upper_arm: MeshInstance3D = MeshInstance3D.new()
-	var arm_mesh: BoxMesh = BoxMesh.new()
-	arm_mesh.size = Vector3(0.12, 0.26, 0.12)
+	var arm_mesh: CapsuleMesh = CapsuleMesh.new()
+	arm_mesh.radius = 0.06
+	arm_mesh.height = 0.28
+	arm_mesh.radial_segments = 8
 	left_upper_arm.mesh = arm_mesh
 	left_upper_arm.position = Vector3(0.0, -0.13, 0.0)
 	left_upper_arm.material_override = _mat(jacket_color, 0.45, 0.15)
@@ -116,16 +127,21 @@ static func create_humanoid(
 	left_shoulder.add_child(left_elbow)
 
 	var left_forearm: MeshInstance3D = MeshInstance3D.new()
-	var forearm_mesh: BoxMesh = BoxMesh.new()
-	forearm_mesh.size = Vector3(0.10, 0.24, 0.10)
+	var forearm_mesh: CapsuleMesh = CapsuleMesh.new()
+	forearm_mesh.radius = 0.05
+	forearm_mesh.height = 0.26
+	forearm_mesh.radial_segments = 8
 	left_forearm.mesh = forearm_mesh
 	left_forearm.position = Vector3(0.0, -0.12, 0.0)
 	left_forearm.material_override = _mat(skin_color, 0.65, 0.02)
 	left_elbow.add_child(left_forearm)
 
 	var left_hand: MeshInstance3D = MeshInstance3D.new()
-	var hand_mesh: BoxMesh = BoxMesh.new()
-	hand_mesh.size = Vector3(0.08, 0.09, 0.08)
+	var hand_mesh: SphereMesh = SphereMesh.new()
+	hand_mesh.radius = 0.05
+	hand_mesh.height = 0.10
+	hand_mesh.radial_segments = 8
+	hand_mesh.rings = 6
 	left_hand.mesh = hand_mesh
 	left_hand.position = Vector3(0.0, -0.26, 0.0)
 	left_hand.material_override = _mat(skin_color, 0.65, 0.02)
@@ -200,8 +216,10 @@ static func create_humanoid(
 	pelvis.add_child(left_hip)
 
 	var left_thigh: MeshInstance3D = MeshInstance3D.new()
-	var leg_mesh: BoxMesh = BoxMesh.new()
-	leg_mesh.size = Vector3(0.14, 0.40, 0.14)
+	var leg_mesh: CapsuleMesh = CapsuleMesh.new()
+	leg_mesh.radius = 0.07
+	leg_mesh.height = 0.42
+	leg_mesh.radial_segments = 8
 	left_thigh.mesh = leg_mesh
 	left_thigh.position = Vector3(0.0, -0.20, 0.0)
 	left_thigh.material_override = _mat(pants_color, 0.6, 0.05)
@@ -213,8 +231,10 @@ static func create_humanoid(
 	left_hip.add_child(left_knee)
 
 	var left_shin: MeshInstance3D = MeshInstance3D.new()
-	var shin_mesh: BoxMesh = BoxMesh.new()
-	shin_mesh.size = Vector3(0.12, 0.40, 0.12)
+	var shin_mesh: CapsuleMesh = CapsuleMesh.new()
+	shin_mesh.radius = 0.06
+	shin_mesh.height = 0.42
+	shin_mesh.radial_segments = 8
 	left_shin.mesh = shin_mesh
 	left_shin.position = Vector3(0.0, -0.20, 0.0)
 	left_shin.material_override = _mat(pants_color, 0.6, 0.05)
@@ -225,7 +245,7 @@ static func create_humanoid(
 	shoe_mesh.size = Vector3(0.13, 0.10, 0.24)
 	left_shoe.mesh = shoe_mesh
 	left_shoe.position = Vector3(0.0, -0.42, -0.05)
-	left_shoe.material_override = _mat(Color(0.88, 0.88, 0.92), 0.3, 0.1)
+	left_shoe.material_override = _mat(Color(0.10, 0.11, 0.13), 0.3, 0.1)
 	left_knee.add_child(left_shoe)
 
 	# --- ПОИ РОСТ (Right Leg) ---
@@ -254,7 +274,7 @@ static func create_humanoid(
 	var right_shoe: MeshInstance3D = MeshInstance3D.new()
 	right_shoe.mesh = shoe_mesh
 	right_shoe.position = Vector3(0.0, -0.42, -0.05)
-	right_shoe.material_override = _mat(Color(0.88, 0.88, 0.92), 0.3, 0.1)
+	right_shoe.material_override = _mat(Color(0.10, 0.11, 0.13), 0.3, 0.1)
 	right_knee.add_child(right_shoe)
 
 	# --- ANIMATION PLAYER & ANIMATIONS ---

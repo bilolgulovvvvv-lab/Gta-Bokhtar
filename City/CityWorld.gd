@@ -55,6 +55,8 @@ func _ready() -> void:
 	var player_node: PlayerController = get_node_or_null("Player") as PlayerController
 	if player_node != null and SaveManager.has_save_file():
 		SaveManager.load_game(player_node, mission_manager)
+	if player_node != null:
+		shop_manager.call("restore_owned_vehicles")
 
 	if test_floor_enabled and not map_loaded:
 		_create_test_floor()
@@ -133,6 +135,16 @@ func _create_lighting() -> void:
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.66, 0.76, 0.82)
 	environment.fog_density = 0.004
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.ssao_enabled = true
+	environment.ssao_radius = 1.2
+	environment.ssao_intensity = 1.1
+	environment.ssr_enabled = true
+	environment.ssr_max_steps = 48
+	environment.ssr_fade_in = 0.15
+	environment.ssr_fade_out = 2.0
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.25
 	world_environment.environment = environment
 	add_child(world_environment)
 
@@ -236,6 +248,7 @@ func _create_vehicles(map_loaded: bool) -> void:
 	# Мошини полиси шаҳри Бохтар (Милитсия бо сирена ва маяк)
 	var police: PoliceCar = PoliceCarScript.new()
 	police.name = "PoliceCruiser"
+	police.model_resource_path = "res://Gameplay/Vehicles/black-car.glb"
 	police.position = Vector3(-6.5, 0.5, 32.0)
 	if map_loaded:
 		police.position.y = _get_ground_height(police.position, police.position.y) + 0.6
