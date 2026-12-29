@@ -65,12 +65,12 @@ class CustomVirtualJoystick extends Control:
 	func _draw() -> void:
 		var center: Vector2 = size * 0.5
 		radius = minf(size.x, size.y) * 0.34
-		draw_circle(center, radius + 18.0, Color(0.025, 0.055, 0.09, 0.88))
-		draw_arc(center, radius + 17.0, 0.0, TAU, 64, Color(0.38, 0.74, 0.96, 0.72), 3.0, true)
-		draw_circle(center, radius, Color(0.06, 0.12, 0.18, 0.62))
+		draw_circle(center, radius + 18.0, Color(0.0, 0.0, 0.0, 0.28))
+		draw_arc(center, radius + 17.0, 0.0, TAU, 64, Color(1.0, 1.0, 1.0, 0.45), 2.0, true)
+		draw_circle(center, radius, Color(0.0, 0.0, 0.0, 0.18))
 		draw_arc(center, radius, 0.0, TAU, 64, Color(0.52, 0.84, 1.0, 0.36), 2.0, true)
-		draw_circle(center + knob_offset, radius * 0.48, Color(0.10, 0.51, 0.78, 0.96))
-		draw_arc(center + knob_offset, radius * 0.48, 0.0, TAU, 48, Color(0.76, 0.92, 1.0, 0.98), 2.0, true)
+		draw_circle(center + knob_offset, radius * 0.48, Color(1.0, 1.0, 1.0, 0.35))
+		draw_arc(center + knob_offset, radius * 0.48, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.7), 2.0, true)
 
 	func _update_value(pos: Vector2) -> void:
 		var offset: Vector2 = pos - size * 0.5
@@ -497,15 +497,15 @@ func _build_hud() -> void:
 	_add_game_control("joystick", joystick)
 
 	# Action Buttons
-	_add_action_button("run", "RUN", Color(0.08, 0.37, 0.55), _on_run_down, _on_run_up)
+	_add_action_button("run", "RUN", Color(0.05, 0.07, 0.10), _on_run_down, _on_run_up)
 	_add_action_button("brake", "BRAKE", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
-	_add_action_button("jump", "JUMP", Color(0.10, 0.50, 0.76), _on_jump)
-	_add_action_button("crouch", "CROUCH", Color(0.20, 0.27, 0.39), _on_crouch_down, _on_crouch_up)
+	_add_action_button("jump", "JUMP", Color(0.05, 0.07, 0.10), _on_jump)
+	_add_action_button("crouch", "CROUCH", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
 	_add_action_button("fire", "FIRE", Color(0.73, 0.22, 0.18), _on_fire)
 	_add_action_button("interact", "USE", Color(0.10, 0.48, 0.39), _on_interact)
-	_add_action_button("weapon", "🔫 Q", Color(0.48, 0.35, 0.12), _on_weapon_cycle)
-	_add_action_button("map", "🗺️ MAP", Color(0.16, 0.42, 0.65), toggle_map)
-	_add_action_button("save", "💾 SAVE", Color(0.10, 0.45, 0.32), _on_save_pressed)
+	_add_action_button("weapon", "Q", Color(0.05, 0.07, 0.10), _on_weapon_cycle)
+	_add_action_button("map", "MAP", Color(0.05, 0.07, 0.10), toggle_map)
+	_add_action_button("save", "SAVE", Color(0.05, 0.07, 0.10), _on_save_pressed)
 
 	shop_prompt_button = _make_button("🛒 ВОРИД ШУДАН БА ДӮКОН [E]", Color(0.12, 0.52, 0.38), Vector2(340.0, 44.0))
 	shop_prompt_button.name = "ShopPromptButton"
@@ -933,7 +933,7 @@ func _layout_controls() -> void:
 		return
 	var available: Vector2 = hud_root.size
 	var shortest_side: float = minf(available.x, available.y)
-	var button_size: float = clampf(shortest_side * 0.15, 60.0, 92.0)
+	var button_size: float = clampf(shortest_side * 0.115, 54.0, 78.0)
 	var joystick_size: float = button_size * 1.55
 
 	for key in controls:
@@ -992,28 +992,29 @@ func _make_button(text: String, color: Color, button_size: Vector2) -> Button:
 	button.text = text
 	button.custom_minimum_size = button_size
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_font_size_override("font_size", 12)
 	button.add_theme_color_override("font_color", Color(0.93, 0.97, 1.0))
 	button.add_theme_color_override("font_hover_color", Color.WHITE)
 	button.add_theme_color_override("font_pressed_color", Color.WHITE)
 
 	var normal: StyleBoxFlat = StyleBoxFlat.new()
-	normal.bg_color = color
-	normal.corner_radius_top_left = 22
-	normal.corner_radius_top_right = 22
-	normal.corner_radius_bottom_left = 22
-	normal.corner_radius_bottom_right = 22
-	normal.border_width_left = 1
-	normal.border_width_top = 1
-	normal.border_width_right = 1
-	normal.border_width_bottom = 1
-	normal.border_color = Color(0.68, 0.87, 1.0, 0.6)
-	normal.shadow_color = Color(0.01, 0.03, 0.06, 0.6)
-	normal.shadow_size = 5
+	# Услуби GTA mobile: доираи шаффоф, канори сафеди борик
+	normal.bg_color = Color(color.r, color.g, color.b, 0.45)
+	normal.corner_radius_top_left = 999
+	normal.corner_radius_top_right = 999
+	normal.corner_radius_bottom_left = 999
+	normal.corner_radius_bottom_right = 999
+	normal.border_width_left = 2
+	normal.border_width_top = 2
+	normal.border_width_right = 2
+	normal.border_width_bottom = 2
+	normal.border_color = Color(1.0, 1.0, 1.0, 0.55)
+	normal.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	normal.shadow_size = 3
 	button.add_theme_stylebox_override("normal", normal)
 
 	var pressed: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = color.lightened(0.26)
+	pressed.bg_color = Color(color.r, color.g, color.b, 0.75)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover", pressed)
 	return button
