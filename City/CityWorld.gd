@@ -88,7 +88,9 @@ func _load_bokhtar_map() -> bool:
 			terrain_root.rotation_degrees.x = -90.0
 			terrain_root.scale = Vector3.ONE * DEM_MAP_SCALE
 			terrain_root.position.y = -DEM_MAP_MIN_ELEVATION * DEM_MAP_SCALE
-			_add_terrain_collision(map_instance)
+		# Коллизия барои ҳамаи харитаҳо, на танҳо DEM:
+		# бе он бозигар ва мошин аз замин меафтанд.
+		_add_terrain_collision(map_instance)
 		add_child(map_instance)
 		return true
 	else:
@@ -100,6 +102,12 @@ func _add_terrain_collision(map_root: Node) -> void:
 	for node in mesh_nodes:
 		var mesh_instance: MeshInstance3D = node as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		if mesh_instance.get_parent() == null:
+			continue
+		# Об, шиша ва парчам коллизия надоранд
+		var mesh_name: String = mesh_instance.name
+		if mesh_name.contains("_Water") or mesh_name.contains("_Glass") or mesh_name.contains("Flag_"):
 			continue
 
 		var collision_body: StaticBody3D = StaticBody3D.new()
