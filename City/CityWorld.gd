@@ -149,14 +149,16 @@ func _create_lighting() -> void:
 	environment.fog_light_color = Color(0.66, 0.76, 0.82)
 	environment.fog_density = 0.004
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.ssao_enabled = true
+	# Дар телефон эффектҳои вазнин хомӯшанд, то бозӣ лаг накунад
+	var is_mobile: bool = OS.has_feature("mobile")
+	environment.ssao_enabled = not is_mobile
 	environment.ssao_radius = 1.2
 	environment.ssao_intensity = 1.1
-	environment.ssr_enabled = true
+	environment.ssr_enabled = not is_mobile
 	environment.ssr_max_steps = 48
 	environment.ssr_fade_in = 0.15
 	environment.ssr_fade_out = 2.0
-	environment.glow_enabled = true
+	environment.glow_enabled = not is_mobile
 	environment.glow_intensity = 0.25
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -166,6 +168,7 @@ func _create_lighting() -> void:
 	sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
 	sun.light_energy = 1.3
 	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
+	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
 
 	var day_night: DayNightCycle = DayNightCycleScript.new()
@@ -225,6 +228,7 @@ func _create_player(spawn_position: Vector3) -> void:
 	var camera: Camera3D = Camera3D.new()
 	camera.name = "Camera3D"
 	camera.position = Vector3(0.0, 0.0, 5.2)
+	camera.far = 700.0
 	camera.current = true
 	camera_pivot.add_child(camera)
 	camera_pivot.position.y = 1.7
