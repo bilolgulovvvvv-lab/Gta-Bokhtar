@@ -149,8 +149,29 @@ func set_mobile_jump_pressed(value: bool) -> void:
 	if value and is_controlled:
 		exit_vehicle()
 
+func _red_light_ahead() -> bool:
+	var forward: Vector3 = global_transform.basis.z
+	forward.y = 0.0
+	if forward.length() < 0.01:
+		return false
+	forward = forward.normalized()
+	for node in get_tree().get_nodes_in_group("traffic_lights"):
+		var light: Node3D = node as Node3D
+		if light == null or not light.has_method("is_red") or not bool(light.call("is_red")):
+			continue
+		var to_light: Vector3 = light.global_position - global_position
+		to_light.y = 0.0
+		var dist: float = to_light.length()
+		if dist > 4.0 and dist < 20.0 and forward.dot(to_light.normalized()) > 0.75:
+			return true
+	return false
+
 func _process_traffic_ai(delta: float) -> void:
 	var speed: float = linear_velocity.length()
+	if _red_light_ahead():
+		engine_force = 0.0
+		brake = brake_power * 1.6
+		return
 	var has_obstacle: bool = obstacle_raycast != null and obstacle_raycast.is_colliding()
 
 	if has_obstacle:
