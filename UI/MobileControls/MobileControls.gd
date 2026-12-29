@@ -945,7 +945,7 @@ func _layout_controls() -> void:
 		return
 	var available: Vector2 = hud_root.size
 	var shortest_side: float = minf(available.x, available.y)
-	var button_size: float = clampf(shortest_side * 0.115, 54.0, 78.0)
+	var button_size: float = clampf(shortest_side * 0.10, 50.0, 68.0)
 	var joystick_size: float = button_size * 1.55
 
 	for key in controls:
