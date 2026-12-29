@@ -5,6 +5,7 @@ const DEM_MAP_PATH: String = "res://City/Hybrid_DEM_Mesh.glb"
 const DEM_MAP_SCALE: float = 0.1
 const DEM_MAP_MIN_ELEVATION: float = 361.9153747558594
 const PREFERRED_MAP_PATHS: Array[String] = [
+	"res://City/Exports/bokhtar_full_osm_visual_complete_v6_godot48.glb",
 	DEM_MAP_PATH,
 	"res://City/Buildings/BokhtarMap.tscn",
 	"res://City/BokhtarMap.tscn",
@@ -12,6 +13,12 @@ const PREFERRED_MAP_PATHS: Array[String] = [
 	"res://Models/BokhtarMap.gltf",
 ]
 const VehicleControllerScript: GDScript = preload("res://Gameplay/Vehicles/VehicleController.gd")
+const PoliceCarScript: GDScript = preload("res://Gameplay/Police/PoliceCar.gd")
+const MissionManagerScript: GDScript = preload("res://Gameplay/Missions/MissionManager.gd")
+const DayNightCycleScript: GDScript = preload("res://City/DayNightCycle.gd")
+const ShopManagerScript: GDScript = preload("res://Gameplay/Economy/ShopManager.gd")
+const PedestrianScript: GDScript = preload("res://Gameplay/Pedestrians/Pedestrian.gd")
+const EnemyScript: GDScript = preload("res://Gameplay/Enemies/Enemy.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
 	"res://Gameplay/Vehicles/red-sports-car.glb",
@@ -36,6 +43,19 @@ func _ready() -> void:
 		spawn_position.y = _get_ground_height(spawn_position, spawn_position.y) + 1.0
 	_create_player(spawn_position)
 	_create_vehicles(map_loaded)
+	_create_pedestrians(map_loaded)
+	_create_enemies(map_loaded)
+	var mission_manager: Node = MissionManagerScript.new()
+	mission_manager.name = "MissionManager"
+	add_child(mission_manager)
+	var shop_manager: Node = ShopManagerScript.new()
+	shop_manager.name = "ShopManager"
+	add_child(shop_manager)
+
+	var player_node: PlayerController = get_node_or_null("Player") as PlayerController
+	if player_node != null and SaveManager.has_save_file():
+		SaveManager.load_game(player_node, mission_manager)
+
 	if test_floor_enabled and not map_loaded:
 		_create_test_floor()
 
@@ -103,6 +123,7 @@ func _get_ground_height(position: Vector3, fallback_height: float) -> float:
 
 func _create_lighting() -> void:
 	var world_environment: WorldEnvironment = WorldEnvironment.new()
+	world_environment.name = "WorldEnvironment"
 	var environment: Environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.42, 0.68, 0.88)
@@ -121,6 +142,10 @@ func _create_lighting() -> void:
 	sun.light_energy = 1.3
 	sun.shadow_enabled = true
 	add_child(sun)
+
+	var day_night: DayNightCycle = DayNightCycleScript.new()
+	day_night.name = "DayNightCycle"
+	add_child(day_night)
 
 func _create_test_floor() -> void:
 	var floor_body: StaticBody3D = StaticBody3D.new()
@@ -150,35 +175,22 @@ func _create_player(spawn_position: Vector3) -> void:
 
 	var body_collision: CollisionShape3D = CollisionShape3D.new()
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
-	capsule.radius = 0.38
+	capsule.radius = 0.35
 	capsule.height = 1.8
 	body_collision.shape = capsule
 	body_collision.position.y = 0.9
 	player.add_child(body_collision)
 
-	var model: Node3D = Node3D.new()
-	model.name = "Model"
+	# Модели мукаммали 3D инсон бо дасту по, сар, либоси шаҳрӣ ва пистолет
+	var model: Node3D = HumanoidModel.create_humanoid(
+		true,
+		Color(0.12, 0.28, 0.52), # Jacket-и кабуди зебо
+		Color(0.14, 0.16, 0.20), # Ҷинси сиёҳтоб
+		Color(0.85, 0.65, 0.50), # Ранги пӯсти табиӣ
+		Color(0.08, 0.06, 0.05), # Мӯи сиёҳ
+		true # Пистолет дар дасти рост
+	)
 	player.add_child(model)
-
-	var body: MeshInstance3D = MeshInstance3D.new()
-	body.name = "Body"
-	var body_mesh: CapsuleMesh = CapsuleMesh.new()
-	body_mesh.radius = 0.38
-	body_mesh.height = 1.43
-	body.mesh = body_mesh
-	body.position.y = 0.95
-	body.material_override = _standard_material(Color(0.10, 0.32, 0.48), 0.15, 0.25)
-	model.add_child(body)
-
-	var head: MeshInstance3D = MeshInstance3D.new()
-	head.name = "Head"
-	var head_mesh: SphereMesh = SphereMesh.new()
-	head_mesh.radius = 0.32
-	head_mesh.height = 0.64
-	head.mesh = head_mesh
-	head.position.y = 2.05
-	head.material_override = _standard_material(Color(0.72, 0.52, 0.36), 0.05, 0.1)
-	model.add_child(head)
 
 	var camera_pivot: Node3D = Node3D.new()
 	camera_pivot.name = "CameraPivot"
@@ -186,7 +198,7 @@ func _create_player(spawn_position: Vector3) -> void:
 
 	var camera: Camera3D = Camera3D.new()
 	camera.name = "Camera3D"
-	camera.position = Vector3(0.0, 0.0, 5.5)
+	camera.position = Vector3(0.0, 0.0, 5.2)
 	camera.current = true
 	camera_pivot.add_child(camera)
 	camera_pivot.position.y = 1.7
@@ -220,3 +232,45 @@ func _create_vehicles(map_loaded: bool) -> void:
 			vehicle.position.y = _get_ground_height(vehicle.position, vehicle.position.y) + 0.6
 		vehicle.rotation.y = PI if i % 2 == 0 else 0.0
 		add_child(vehicle)
+
+	# Мошини полиси шаҳри Бохтар (Милитсия бо сирена ва маяк)
+	var police: PoliceCar = PoliceCarScript.new()
+	police.name = "PoliceCruiser"
+	police.position = Vector3(-6.5, 0.5, 32.0)
+	if map_loaded:
+		police.position.y = _get_ground_height(police.position, police.position.y) + 0.6
+	add_child(police)
+
+func _create_pedestrians(map_loaded: bool) -> void:
+	var ped_spawns: Array[Vector3] = [
+		Vector3(8.0, 0.5, 6.0),
+		Vector3(-8.0, 0.5, 12.0),
+		Vector3(12.0, 0.5, 18.0),
+		Vector3(-12.0, 0.5, -6.0),
+		Vector3(6.0, 0.5, -16.0),
+		Vector3(-7.0, 0.5, 26.0),
+		Vector3(15.0, 0.5, -12.0),
+		Vector3(-14.0, 0.5, -20.0),
+	]
+	for i in range(ped_spawns.size()):
+		var ped: CharacterBody3D = PedestrianScript.new()
+		ped.name = "Pedestrian%d" % i
+		ped.position = ped_spawns[i]
+		if map_loaded:
+			ped.position.y = _get_ground_height(ped.position, ped.position.y) + 0.9
+		add_child(ped)
+
+func _create_enemies(map_loaded: bool) -> void:
+	var enemy_spawns: Array[Vector3] = [
+		Vector3(16.0, 0.5, 30.0),
+		Vector3(-18.0, 0.5, 35.0),
+		Vector3(20.0, 0.5, -28.0),
+		Vector3(-22.0, 0.5, -35.0),
+	]
+	for i in range(enemy_spawns.size()):
+		var enemy: CharacterBody3D = EnemyScript.new()
+		enemy.name = "Enemy%d" % i
+		enemy.position = enemy_spawns[i]
+		if map_loaded:
+			enemy.position.y = _get_ground_height(enemy.position, enemy.position.y) + 0.9
+		add_child(enemy)

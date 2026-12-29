@@ -17,11 +17,32 @@ signal interaction_completed(target)
 @export var acceleration: float = 12.0
 @export var friction: float = 14.0
 @export var rotation_speed: float = 12.0
+enum WeaponType { FISTS, PISTOL, AK47, SHOTGUN }
+
 @export var mouse_sensitivity: float = 0.0028
 @export var touch_sensitivity: float = 0.0045
 @export var fire_range: float = 100.0
 @export var fire_cooldown: float = 0.2
 @export var interaction_range: float = 3.0
+
+@export var max_health: float = 100.0
+@export var health: float = 100.0
+@export var armor: float = 50.0
+@export var cash: int = 2500
+@export var wanted_level: int = 0
+@export var current_weapon: WeaponType = WeaponType.PISTOL
+
+var weapon_ammo: Dictionary = {
+	WeaponType.FISTS: 999,
+	WeaponType.PISTOL: 60,
+	WeaponType.AK47: 180,
+	WeaponType.SHOTGUN: 30
+}
+var ammo: int:
+	get:
+		return weapon_ammo.get(current_weapon, 0)
+	set(val):
+		weapon_ammo[current_weapon] = val
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_yaw: float = 0.0
@@ -34,6 +55,11 @@ var fire_cooldown_timer: float = 0.0
 var fire_queued: bool = false
 var interaction_queued: bool = false
 var current_vehicle: VehicleController
+var gunshot_sound_player: AudioStreamPlayer3D
+var crime_cooldown_timer: float = 0.0
+
+# Садоҳои аслиҳа
+var weapon_sounds: Dictionary = {}
 
 # Аз MobileControls меояд
 var mobile_move_input: Vector2 = Vector2.ZERO
@@ -48,11 +74,60 @@ var mobile_crouch_pressed: bool = false
 
 func _ready() -> void:
 	add_to_group("player")
-	if not OS.has_feature("pc") and get_tree().get_first_node_in_group("mobile_hud") == null:
+	_setup_audio()
+	# Ҳамеша HUD-ро барои Crosshair, Health, ва Назорати бозӣ бор мекунем
+	if get_tree().get_first_node_in_group("mobile_hud") == null:
 		var mobile_hud: CanvasLayer = MOBILE_HUD_SCENE.instantiate() as CanvasLayer
 		get_tree().root.add_child(mobile_hud)
 	if OS.has_feature("pc"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	set_weapon(current_weapon)
+
+func _setup_audio() -> void:
+	gunshot_sound_player = AudioStreamPlayer3D.new()
+	gunshot_sound_player.name = "GunshotAudio"
+	gunshot_sound_player.volume_db = 2.0
+	gunshot_sound_player.max_distance = 65.0
+	add_child(gunshot_sound_player)
+
+	if ResourceLoader.exists("res://Audio/Weapons/pistol-shot.wav"):
+		weapon_sounds[WeaponType.PISTOL] = load("res://Audio/Weapons/pistol-shot.wav")
+	if ResourceLoader.exists("res://Audio/Weapons/ak47-shot.wav"):
+		weapon_sounds[WeaponType.AK47] = load("res://Audio/Weapons/ak47-shot.wav")
+	if ResourceLoader.exists("res://Audio/Weapons/shotgun-shot.wav"):
+		weapon_sounds[WeaponType.SHOTGUN] = load("res://Audio/Weapons/shotgun-shot.wav")
+	if ResourceLoader.exists("res://Audio/Weapons/punch.wav"):
+		weapon_sounds[WeaponType.FISTS] = load("res://Audio/Weapons/punch.wav")
+
+func set_weapon(type: WeaponType) -> void:
+	current_weapon = type
+	match current_weapon:
+		WeaponType.FISTS:
+			fire_cooldown = 0.35
+		WeaponType.PISTOL:
+			fire_cooldown = 0.22
+		WeaponType.AK47:
+			fire_cooldown = 0.10
+		WeaponType.SHOTGUN:
+			fire_cooldown = 0.75
+
+	if model != null:
+		var weapons_node: Node = model.find_child("Weapons", true, false)
+		if weapons_node != null:
+			var pistol_node: Node3D = weapons_node.get_node_or_null("Pistol") as Node3D
+			var ak_node: Node3D = weapons_node.get_node_or_null("AK47") as Node3D
+			var shot_node: Node3D = weapons_node.get_node_or_null("Shotgun") as Node3D
+			if pistol_node != null: pistol_node.visible = (current_weapon == WeaponType.PISTOL)
+			if ak_node != null: ak_node.visible = (current_weapon == WeaponType.AK47)
+			if shot_node != null: shot_node.visible = (current_weapon == WeaponType.SHOTGUN)
+
+func add_ammo(type: WeaponType, count: int) -> void:
+	if weapon_ammo.has(type):
+		weapon_ammo[type] += count
+
+func cycle_weapon() -> void:
+	var next_type: int = (int(current_weapon) + 1) % 4
+	set_weapon(WeaponType.values()[next_type])
 
 func _unhandled_input(event: InputEvent) -> void:
 	rotate_camera_with_mouse(event)
@@ -62,13 +137,32 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if event.is_action_pressed("ui_accept"):
 		jump_buffer_timer = 0.12
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-		interact()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_E:
+			interact()
+		elif event.keycode == KEY_1:
+			set_weapon(WeaponType.FISTS)
+		elif event.keycode == KEY_2:
+			set_weapon(WeaponType.PISTOL)
+		elif event.keycode == KEY_3:
+			set_weapon(WeaponType.AK47)
+		elif event.keycode == KEY_4:
+			set_weapon(WeaponType.SHOTGUN)
+		elif event.keycode == KEY_Q:
+			cycle_weapon()
+
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		fire()
 
 func _physics_process(delta: float) -> void:
 	fire_cooldown_timer = maxf(fire_cooldown_timer - delta, 0.0)
+	if crime_cooldown_timer > 0.0:
+		crime_cooldown_timer = maxf(crime_cooldown_timer - delta, 0.0)
+		if crime_cooldown_timer <= 0.0 and wanted_level > 0:
+			wanted_level -= 1
+			if wanted_level > 0:
+				crime_cooldown_timer = 20.0
+
 	if is_instance_valid(current_vehicle):
 		current_vehicle.set_mobile_move_input(mobile_move_input)
 		current_vehicle.set_mobile_run_pressed(mobile_run_pressed)
@@ -223,18 +317,109 @@ func process_queued_actions() -> void:
 			_interact_in_camera_direction()
 
 func _fire_in_camera_direction() -> void:
+	if current_weapon != WeaponType.FISTS:
+		if weapon_ammo[current_weapon] <= 0:
+			return
+		weapon_ammo[current_weapon] -= 1
+
+	# Садои аслиҳаи фаъол
+	if gunshot_sound_player != null and weapon_sounds.has(current_weapon):
+		gunshot_sound_player.stream = weapon_sounds[current_weapon]
+		gunshot_sound_player.play()
+
+	# Оташи мили таппонча (барои пистолет, АК-47 ва шикорӣ)
+	if current_weapon != WeaponType.FISTS and model != null:
+		var weapons_node: Node = model.find_child("Weapons", true, false)
+		if weapons_node != null:
+			var active_gun: Node = null
+			if current_weapon == WeaponType.PISTOL: active_gun = weapons_node.get_node_or_null("Pistol")
+			elif current_weapon == WeaponType.AK47: active_gun = weapons_node.get_node_or_null("AK47")
+			elif current_weapon == WeaponType.SHOTGUN: active_gun = weapons_node.get_node_or_null("Shotgun")
+			if active_gun != null:
+				var muzzle_light: OmniLight3D = active_gun.find_child("MuzzleLight", true, false) as OmniLight3D
+				if muzzle_light != null:
+					muzzle_light.visible = true
+					var tween: Tween = create_tween()
+					tween.tween_callback(func(): muzzle_light.visible = false).set_delay(0.06)
+
+	# Аниматсияи зарба/тирпарронӣ
+	if animation_player != null and animation_player.has_animation("shoot"):
+		animation_player.play("shoot")
+
+	if current_weapon != WeaponType.FISTS:
+		get_tree().call_group("alertable", "on_gunshot_heard", global_position)
+
 	var camera: Camera3D = _get_player_camera()
 	if camera == null:
 		return
 
-	var ray_end: Vector3 = camera.global_position - camera.global_transform.basis.z * fire_range
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(camera.global_position, ray_end)
-	query.exclude = [get_rid()]
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	var target: Object = hit.get("collider") as Object
-	if target != null and target.has_method("take_damage"):
-		target.call("take_damage", 25.0)
-	shot_fired.emit(target)
+	var pellets_count: int = 6 if current_weapon == WeaponType.SHOTGUN else 1
+	var damage: float = 35.0
+	match current_weapon:
+		WeaponType.FISTS: damage = 22.0
+		WeaponType.PISTOL: damage = 35.0
+		WeaponType.AK47: damage = 28.0
+		WeaponType.SHOTGUN: damage = 16.0 # 16 x 6 pellets = 96 max damage!
+
+	var hit_enemy: bool = false
+	for p in range(pellets_count):
+		var spread: Vector3 = Vector3.ZERO
+		if current_weapon == WeaponType.SHOTGUN:
+			spread = Vector3(randf_range(-0.04, 0.04), randf_range(-0.04, 0.04), 0.0)
+		elif current_weapon == WeaponType.AK47:
+			spread = Vector3(randf_range(-0.015, 0.015), randf_range(-0.015, 0.015), 0.0)
+
+		var ray_dir: Vector3 = (-camera.global_transform.basis.z + spread).normalized()
+		var ray_dist: float = 2.8 if current_weapon == WeaponType.FISTS else fire_range
+		var ray_end: Vector3 = camera.global_position + ray_dir * ray_dist
+
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(camera.global_position, ray_end)
+		query.exclude = [get_rid()]
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		var target: Object = hit.get("collider") as Object
+		if target != null and target.has_method("take_damage"):
+			target.call("take_damage", damage)
+			hit_enemy = true
+			if target is Pedestrian:
+				add_crime_stars(1) # Зарба ба шаҳрвандон = ситораи полис!
+
+	if hit_enemy:
+		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+		if hud != null and hud.has_method("notify_hit"):
+			hud.call("notify_hit")
+
+func add_crime_stars(amount: int) -> void:
+	wanted_level = clampi(wanted_level + amount, 0, 5)
+	crime_cooldown_timer = 25.0
+	get_tree().call_group("police", "on_crime_committed", self)
+
+func take_damage(amount: float) -> void:
+	if armor > 0.0:
+		var absorbed: float = minf(armor, amount * 0.6)
+		armor -= absorbed
+		amount -= absorbed
+	health = maxf(health - amount, 0.0)
+	if health <= 0.0:
+		_on_player_died()
+
+func _on_player_died() -> void:
+	# Беморхонаи Бохтар (Respawn)
+	health = max_health
+	armor = 50.0
+	cash = maxi(cash - 100, 0)
+	position = Vector3(0.0, 1.5, 8.0)
+
+func get_arrested() -> void:
+	# Бозигар аз тарафи полис дастгир шуд (BUSTED)
+	wanted_level = 0
+	crime_cooldown_timer = 0.0
+	cash = maxi(cash - 250, 0)
+	health = max_health
+	armor = 25.0
+	position = Vector3(12.0, 1.5, 4.0) # Пойгоҳи шӯъбаи милитсия
+	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+	if hud != null and hud.has_method("show_busted_banner"):
+		hud.call("show_busted_banner")
 
 func _interact_in_camera_direction() -> void:
 	var camera: Camera3D = _get_player_camera()
