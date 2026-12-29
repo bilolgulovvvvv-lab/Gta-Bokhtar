@@ -21,7 +21,6 @@ const PedestrianScript: GDScript = preload("res://Gameplay/Pedestrians/Pedestria
 const EnemyScript: GDScript = preload("res://Gameplay/Enemies/Enemy.gd")
 const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLight.gd")
 const VEHICLE_MODELS: Array[String] = [
-	"cls63",
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
 	"res://Gameplay/Vehicles/red-sports-car.glb",
 	"res://Gameplay/Vehicles/black-sports-car.glb",
