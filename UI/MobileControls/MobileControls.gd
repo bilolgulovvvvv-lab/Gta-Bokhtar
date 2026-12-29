@@ -11,14 +11,14 @@ signal interact_requested
 const LAYOUT_PATH: String = "user://hud_layout.cfg"
 const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save"]
 const DEFAULT_POSITIONS: Dictionary = {
-	"joystick": Vector2(0.025, 0.62),
-	"run": Vector2(0.82, 0.57),
-	"jump": Vector2(0.91, 0.57),
-	"brake": Vector2(0.82, 0.70),
-	"interact": Vector2(0.91, 0.70),
-	"crouch": Vector2(0.82, 0.83),
-	"fire": Vector2(0.91, 0.83),
-	"weapon": Vector2(0.73, 0.83),
+	"joystick": Vector2(0.02, 0.76),
+	"run": Vector2(0.83, 0.58),
+	"jump": Vector2(0.925, 0.58),
+	"brake": Vector2(0.83, 0.73),
+	"interact": Vector2(0.925, 0.73),
+	"crouch": Vector2(0.83, 0.88),
+	"fire": Vector2(0.925, 0.88),
+	"weapon": Vector2(0.735, 0.88),
 	"map": Vector2(0.025, 0.30),
 	"save": Vector2(0.025, 0.42),
 }
@@ -293,10 +293,10 @@ func _process(delta: float) -> void:
 		if ammo_label != null:
 			var w_name: String = "Мушт"
 			match player.current_weapon:
-				PlayerController.WeaponType.FISTS: w_name = "👊 Мушт"
-				PlayerController.WeaponType.PISTOL: w_name = "🔫 Пистолет"
-				PlayerController.WeaponType.AK47: w_name = "🪖 AK-47"
-				PlayerController.WeaponType.SHOTGUN: w_name = "💥 Дробовик"
+				PlayerController.WeaponType.FISTS: w_name = "Мушт"
+				PlayerController.WeaponType.PISTOL: w_name = "Пистолет"
+				PlayerController.WeaponType.AK47: w_name = "AK-47"
+				PlayerController.WeaponType.SHOTGUN: w_name = "Дробовик"
 			ammo_label.text = "%s: %d" % [w_name, player.ammo]
 		if health_bar != null:
 			health_bar.value = player.health
@@ -430,7 +430,7 @@ func _build_hud() -> void:
 	stats_box.add_child(cash_label)
 
 	ammo_label = Label.new()
-	ammo_label.text = "🔫 Пистолет: 60"
+	ammo_label.text = "Пистолет: 60"
 	ammo_label.add_theme_font_size_override("font_size", 14)
 	ammo_label.add_theme_color_override("font_color", Color(0.95, 0.82, 0.25))
 	stats_box.add_child(ammo_label)
