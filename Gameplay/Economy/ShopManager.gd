@@ -83,6 +83,7 @@ func _build_shop_marker(shop: ShopLocation, color: Color) -> void:
 	root.name = "ShopMarker_" + str(shop.type)
 	root.position = shop.position
 	add_child(root)
+	root.add_to_group("shop_markers")
 	shop.root = root
 
 	# Сутуни равшани 3D (Cylinder marker)
@@ -270,6 +271,7 @@ func _spawn_owned_vehicle(vehicle_id: String, spawn_position: Vector3) -> void:
 	vehicle.catalog_vehicle_id = vehicle_id
 	vehicle.model_resource_path = String(entry["model"])
 	vehicle.ai_traffic_enabled = false
+	vehicle.plate_text = WorldUtil.format_tajik_plate(String(MainMenu.get_setting("plate", WorldUtil.DEFAULT_PLATE)))
 	get_parent().add_child(vehicle)
 	vehicle.global_position = spawn_position
 

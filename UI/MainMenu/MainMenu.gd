@@ -16,6 +16,8 @@ var sfx_slider: HSlider
 var sens_slider: HSlider
 var shadows_check: CheckBox
 var fog_check: CheckBox
+var plate_edit: LineEdit
+var plate_preview: Label
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 
@@ -36,6 +38,7 @@ func _save_settings() -> void:
 	config.set_value("settings", "sfx_volume", sfx_slider.value)
 	config.set_value("settings", "sensitivity", sens_slider.value)
 	config.set_value("settings", "shadows", shadows_check.button_pressed)
+	config.set_value("settings", "plate", WorldUtil.format_tajik_plate(plate_edit.text))
 	var error: Error = config.save(SETTINGS_PATH)
 	if error != OK:
 		push_error("Танзимот сабт нашуд: %s" % error_string(error))
@@ -150,7 +153,7 @@ func _add_menu_button(text: String, callback: Callable) -> Button:
 func _build_settings_panel() -> void:
 	settings_panel = Panel.new()
 	settings_panel.position = Vector2(480.0, 160.0)
-	settings_panel.size = Vector2(460.0, 420.0)
+	settings_panel.size = Vector2(460.0, 520.0)
 	settings_panel.visible = false
 
 	var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -176,7 +179,7 @@ func _build_settings_panel() -> void:
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.position = Vector2(24.0, 70.0)
-	vbox.size = Vector2(410.0, 260.0)
+	vbox.size = Vector2(410.0, 370.0)
 	vbox.add_theme_constant_override("separation", 16)
 	settings_panel.add_child(vbox)
 
@@ -219,10 +222,50 @@ func _build_settings_panel() -> void:
 	shadows_check.button_pressed = bool(get_setting("shadows", true))
 	vbox.add_child(shadows_check)
 
+	# Рақами мошини шахсӣ (Тоҷикистон: 1234 AB 03)
+	var lbl_plate: Label = Label.new()
+	lbl_plate.text = "Рақами мошини шумо (масалан 0777 BX 03):"
+	vbox.add_child(lbl_plate)
+	var plate_row: HBoxContainer = HBoxContainer.new()
+	plate_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(plate_row)
+	plate_edit = LineEdit.new()
+	plate_edit.custom_minimum_size = Vector2(180.0, 36.0)
+	plate_edit.max_length = 14
+	plate_edit.placeholder_text = WorldUtil.DEFAULT_PLATE
+	plate_edit.text = String(get_setting("plate", WorldUtil.DEFAULT_PLATE))
+	plate_row.add_child(plate_edit)
+	plate_preview = Label.new()
+	plate_preview.add_theme_font_size_override("font_size", 20)
+	plate_preview.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
+	var plate_style: StyleBoxFlat = StyleBoxFlat.new()
+	plate_style.bg_color = Color(0.97, 0.97, 0.97)
+	plate_style.border_width_left = 2
+	plate_style.border_width_top = 2
+	plate_style.border_width_right = 2
+	plate_style.border_width_bottom = 2
+	plate_style.border_color = Color(0.1, 0.1, 0.1)
+	plate_style.corner_radius_top_left = 4
+	plate_style.corner_radius_top_right = 4
+	plate_style.corner_radius_bottom_left = 4
+	plate_style.corner_radius_bottom_right = 4
+	plate_style.content_margin_left = 8
+	plate_style.content_margin_right = 8
+	plate_preview.add_theme_stylebox_override("normal", plate_style)
+	plate_preview.text = "🇹🇯 " + WorldUtil.format_tajik_plate(plate_edit.text)
+	plate_row.add_child(plate_preview)
+	# Ҳангоми навиштан худкор ба формати дуруст мегардад
+	plate_edit.text_changed.connect(func(new_text: String) -> void:
+		plate_preview.text = "🇹🇯 " + WorldUtil.format_tajik_plate(new_text)
+	)
+	plate_edit.text_submitted.connect(func(new_text: String) -> void:
+		plate_edit.text = WorldUtil.format_tajik_plate(new_text)
+	)
+
 	# Close button
 	var btn_back: Button = Button.new()
 	btn_back.text = "САБТ КАРДАН ВА БОЗГАШТ"
-	btn_back.position = Vector2(24.0, 350.0)
+	btn_back.position = Vector2(24.0, 455.0)
 	btn_back.size = Vector2(410.0, 44.0)
 	btn_back.pressed.connect(func():
 		_play_click()

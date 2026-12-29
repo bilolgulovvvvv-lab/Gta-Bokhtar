@@ -5,21 +5,35 @@ class_name MissionManager
 # Gameplay/Missions/MissionManager.gd
 # Системаи миссияҳо ва супоришҳои шаҳри Бохтар (Такси, Боркашонӣ, Ҷанги Гуруҳҳо)
 
-enum MissionType {
-	NONE,
-	TAXI_PASSENGER,
-	CARGO_DELIVERY,
-	TURF_WAR
-}
+# Миссияҳо дар ҷойҳои воқеии Бохтар (координатаҳо аз OpenStreetMap, ниг. WorldUtil.LANDMARKS)
+# type: "drive" = бо мошин ба ҷой расонед, "fight" = душманонро мағлуб кунед, "escape" = аз милитсия гурезед
+const MISSIONS: Array[Dictionary] = [
+	{},
+	{"type": "drive", "title": "🚖 Таксии Бохтар: Донишҷӯ", "place": "university", "reward": 350,
+		"text": "Донишҷӯро ба %s расонед!"},
+	{"type": "drive", "title": "🚑 Ёрии таъҷилӣ", "place": "city_hospital", "reward": 450,
+		"text": "Беморро зуд ба %s расонед!"},
+	{"type": "drive", "title": "📦 Боркашонӣ ба бозор", "place": "bazaar", "reward": 650,
+		"text": "Борро ба %s расонед — роҳ дур аст!"},
+	{"type": "fight", "title": "⚔️ Ҷанги гурӯҳҳо дар стадион", "place": "stadium", "reward": 900, "enemies": 4,
+		"text": "Авбошони мусаллаҳро дар назди %s мағлуб кунед!"},
+	{"type": "escape", "title": "🚨 Гурез аз милитсия", "place": "police_hq", "reward": 1000, "stars": 3,
+		"text": "Милитсия шуморо таъқиб мекунад! Ситораҳоро нест кунед ва дастгир нашавед."},
+	{"type": "drive", "title": "🚌 Бастаи махфӣ", "place": "bus_station", "reward": 1200,
+		"text": "Бастаро ба %s расонед — касе набояд бинад!"},
+	{"type": "fight", "title": "👑 Ҷанги охирин дар Фаровон", "place": "farovon", "reward": 2500, "enemies": 6,
+		"text": "Сардори гурӯҳро дар %s мағлуб кунед ва шаҳрро озод кунед!"},
+]
+const HUB_POSITION: Vector3 = Vector3(14.0, 0.0, 5.0) # Майдони марказӣ
 
-var current_mission: MissionType = MissionType.NONE
+var current_mission: int = 0
 var mission_active: bool = false
 var mission_timer: float = 0.0
 var mission_reward: int = 0
 var mission_title: String = ""
 var mission_instruction: String = ""
+var mission_type: String = ""
 var target_destination: Vector3 = Vector3.ZERO
-var start_location: Vector3 = Vector3(10.0, 0.5, -5.0)
 var story_complete: bool = false
 
 var player: PlayerController
@@ -29,12 +43,14 @@ var beacon_arrow: MeshInstance3D
 var beacon_light: OmniLight3D
 var beacon_rotation: float = 0.0
 var enemies_to_defeat: int = 0
+var signals_connected: bool = false
+var hub_placed: bool = false
 
 func _ready() -> void:
 	add_to_group("mission_manager")
 	_create_beacon()
 	# Мавқеи аввалини оғози миссия дар маркази шаҳр
-	set_beacon_position(Vector3(14.0, 0.2, 5.0))
+	set_beacon_position(HUB_POSITION)
 
 func _create_beacon() -> void:
 	beacon_root = Node3D.new()
@@ -80,15 +96,39 @@ func _create_beacon() -> void:
 	beacon_light.position.y = 2.0
 	beacon_root.add_child(beacon_light)
 
+	# Сутуни баланди рӯшноӣ, ки аз дур намоён аст
+	var pillar: MeshInstance3D = MeshInstance3D.new()
+	var pillar_mesh: CylinderMesh = CylinderMesh.new()
+	pillar_mesh.top_radius = 0.6
+	pillar_mesh.bottom_radius = 0.6
+	pillar_mesh.height = 90.0
+	pillar.mesh = pillar_mesh
+	pillar.position.y = 45.0
+	var pillar_mat: StandardMaterial3D = mat.duplicate()
+	pillar_mat.albedo_color = Color(1.0, 0.85, 0.15, 0.22)
+	pillar_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pillar.material_override = pillar_mat
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon_root.add_child(pillar)
+
 func set_beacon_position(pos: Vector3) -> void:
 	if beacon_root != null:
+		if is_inside_tree():
+			pos.y = WorldUtil.ground_height(get_world_3d(), pos, pos.y)
 		beacon_root.global_position = pos
 
 func _process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player") as PlayerController
+	if player != null and not signals_connected:
+		signals_connected = true
+		player.died.connect(_on_player_died)
+		player.arrested.connect(_on_player_arrested)
+	if not hub_placed and not mission_active:
+		# Баъд аз бор шудани харита баландии заминро дубора месанҷем
+		hub_placed = true
+		set_beacon_position(HUB_POSITION)
 
-	# Аниматсияи чархиш ва боло-поён рафтани тирчаи 3D
 	if beacon_arrow != null:
 		beacon_rotation += delta * 2.5
 		beacon_arrow.rotation.y = beacon_rotation
@@ -97,95 +137,106 @@ func _process(delta: float) -> void:
 	if mission_active:
 		mission_timer = maxf(mission_timer - delta, 0.0)
 		_update_hud()
-
 		if mission_timer <= 0.0:
 			_fail_mission("Вақт ба охир расид! Вазифа ноком шуд.")
 			return
+		if player == null:
+			return
+		match mission_type:
+			"drive":
+				var dist: float = _flat_distance(player.global_position, target_destination)
+				if dist < 6.0:
+					if player.current_vehicle == null:
+						_show_hint("Бо мошин биёед!")
+					else:
+						_complete_mission()
+			"escape":
+				if player.wanted_level <= 0:
+					_complete_mission()
+	elif player != null and beacon_root != null and beacon_root.visible:
+		if _flat_distance(player.global_position, beacon_root.global_position) < 3.5:
+			_prompt_start_next_mission()
 
-		# Санҷиши расидан ба мақсад
-		if player != null and current_mission != MissionType.TURF_WAR:
-			var dist: float = player.global_position.distance_to(target_destination)
-			if dist < 4.5:
-				_complete_mission()
-	else:
-		# Санҷиши ворид шудан ба нуқтаи оғоз
-		if player != null and beacon_root != null:
-			var dist_to_start: float = player.global_position.distance_to(beacon_root.global_position)
-			if dist_to_start < 3.2:
-				_prompt_start_next_mission()
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+func _show_hint(text: String) -> void:
+	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+	if hud != null and hud.has_method("show_interaction_hint"):
+		hud.call("show_interaction_hint", text)
 
 func _prompt_start_next_mission() -> void:
 	if story_complete:
 		return
-	if current_mission == MissionType.NONE:
-		start_mission(MissionType.TAXI_PASSENGER)
-	elif current_mission == MissionType.TAXI_PASSENGER:
-		start_mission(MissionType.CARGO_DELIVERY)
-	elif current_mission == MissionType.CARGO_DELIVERY:
-		start_mission(MissionType.TURF_WAR)
+	start_mission(clampi(current_mission + 1, 1, MISSIONS.size() - 1))
 
-func start_mission(type: MissionType) -> void:
-	current_mission = type
+func get_mission_count() -> int:
+	return MISSIONS.size() - 1
+
+func start_mission(index: int) -> void:
+	if index <= 0 or index >= MISSIONS.size():
+		return
+	var data: Dictionary = MISSIONS[index]
+	current_mission = index
 	mission_active = true
+	mission_type = String(data["type"])
+	mission_title = "%s (%d/%d)" % [String(data["title"]), index, get_mission_count()]
+	mission_reward = int(data["reward"])
+	var place_key: String = String(data["place"])
+	var place_name: String = WorldUtil.landmark_name(place_key)
+	var text: String = String(data["text"])
+	mission_instruction = text % place_name if text.contains("%s") else text
 
-	match current_mission:
-		MissionType.TAXI_PASSENGER:
-			mission_title = "🚖 Таксии Бохтар: Мусофир"
-			mission_instruction = "Мусофирро аз марказ ба Донишгоҳи Бохтар расонед!"
-			mission_timer = 95.0
-			mission_reward = 350
-			target_destination = Vector3(25.0, 0.5, -45.0) # Мавқеи Донишгоҳ
-			set_beacon_position(target_destination)
+	var real_pos: Vector3 = WorldUtil.landmark_position(place_key)
+	target_destination = WorldUtil.find_nearest_road(get_world_3d(), real_pos, 90.0) if mission_type == "drive" else \
+		Vector3(real_pos.x, WorldUtil.ground_height(get_world_3d(), real_pos, 0.0), real_pos.z)
 
-		MissionType.CARGO_DELIVERY:
-			mission_title = "📦 Боркашонии Махсус"
-			mission_instruction = "Борро бе осеб ба Фурудгоҳи Бохтар расонед!"
-			mission_timer = 120.0
-			mission_reward = 600
-			target_destination = Vector3(-35.0, 0.5, 55.0) # Мавқеи фурудгоҳ
+	var start_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var distance: float = _flat_distance(start_pos, target_destination)
+	match mission_type:
+		"drive":
+			# Вақт аз рӯи масофаи воқеӣ: ~11 м/с + захира
+			mission_timer = distance / 11.0 + 45.0
 			set_beacon_position(target_destination)
-
-		MissionType.TURF_WAR:
-			mission_title = "⚔️ Ҷанги Гуруҳҳо дар Маҳалла"
-			mission_instruction = "Авбошони мусаллаҳро дар маҳалла мағлуб кунед!"
-			mission_timer = 140.0
-			mission_reward = 1200
-			enemies_to_defeat = 3
-			target_destination = Vector3(-20.0, 0.5, -30.0)
+		"fight":
+			mission_timer = distance / 11.0 + 150.0
+			enemies_to_defeat = int(data.get("enemies", 4))
 			set_beacon_position(target_destination)
-			_spawn_mission_targets()
+			_spawn_mission_targets(enemies_to_defeat)
+		"escape":
+			mission_timer = 240.0
+			beacon_root.visible = false
+			if player != null:
+				player.add_crime_stars(int(data.get("stars", 3)))
 
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_banner"):
 		hud.call("show_mission_banner", mission_title, mission_instruction)
 
 func restore_progress(mission_id: int, was_active: bool, time_remaining: float, completed: bool) -> void:
-	var clamped_mission: int = clampi(mission_id, int(MissionType.NONE), int(MissionType.TURF_WAR))
-	current_mission = MissionType.values()[clamped_mission]
+	current_mission = clampi(mission_id, 0, MISSIONS.size() - 1)
 	story_complete = completed
 	if story_complete:
 		mission_active = false
 		beacon_root.visible = false
-	elif was_active and current_mission != MissionType.NONE:
+	elif was_active and current_mission > 0:
 		start_mission(current_mission)
-		mission_timer = maxf(time_remaining, 1.0)
+		mission_timer = maxf(time_remaining, 30.0)
 	else:
 		mission_active = false
-		set_beacon_position(Vector3(10.0, 0.2, 8.0))
+		set_beacon_position(HUB_POSITION)
 
-func _spawn_mission_targets() -> void:
+func _spawn_mission_targets(count: int) -> void:
 	_clear_mission_targets()
-	var offsets: Array[Vector3] = [
-		Vector3(-5.0, 0.0, 0.0),
-		Vector3(5.0, 0.0, 0.0),
-		Vector3(0.0, 0.0, 6.0),
-	]
-	for i in range(offsets.size()):
+	var world: World3D = get_world_3d()
+	for i in range(count):
+		var angle: float = TAU * float(i) / float(count)
+		var spot: Vector3 = target_destination + Vector3(cos(angle), 0.0, sin(angle)) * 6.0
+		spot.y = WorldUtil.ground_height(world, spot, target_destination.y) + 1.0
 		var enemy: Enemy = Enemy.new()
-		enemy.name = "TurfWarTarget%d" % i
+		enemy.name = "MissionTarget%d" % i
 		enemy.is_mission_target = true
-		# Мавқеъро пеш аз add_child медиҳем, то патрул аз ҳамин ҷо сар шавад
-		enemy.position = target_destination + offsets[i]
+		enemy.position = spot
 		get_parent().add_child(enemy)
 
 func _clear_mission_targets() -> void:
@@ -198,39 +249,58 @@ func _update_hud() -> void:
 		var minutes: int = int(mission_timer) / 60
 		var seconds: int = int(mission_timer) % 60
 		var time_str: String = "%02d:%02d" % [minutes, seconds]
+		if player != null and mission_type != "escape":
+			time_str += "  |  %d м" % int(_flat_distance(player.global_position, target_destination))
+		elif player != null:
+			time_str += "  |  " + "★".repeat(player.wanted_level)
 		hud.call("update_mission_status", mission_title, time_str, mission_reward)
 
+func get_target_position() -> Variant:
+	if mission_active and mission_type != "escape":
+		return target_destination
+	if not mission_active and not story_complete and beacon_root != null:
+		return beacon_root.global_position
+	return null
+
 func notify_enemy_killed() -> void:
-	if mission_active and current_mission == MissionType.TURF_WAR:
+	if mission_active and mission_type == "fight":
 		enemies_to_defeat -= 1
 		if enemies_to_defeat <= 0:
 			_complete_mission()
+
+func _on_player_died() -> void:
+	if mission_active:
+		_fail_mission("Шумо мурдед! Вазифа ноком шуд.")
+
+func _on_player_arrested() -> void:
+	if mission_active:
+		_fail_mission("Шуморо дастгир карданд! Вазифа ноком шуд.")
 
 func _complete_mission() -> void:
 	mission_active = false
 	_clear_mission_targets()
 	if player != null:
 		player.cash += mission_reward
-	if current_mission == MissionType.TURF_WAR:
+	if current_mission >= MISSIONS.size() - 1:
 		story_complete = true
 		beacon_root.visible = false
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_completed"):
 		hud.call("show_mission_completed", mission_title, mission_reward)
-
 	if not story_complete:
-		set_beacon_position(Vector3(10.0, 0.2, 8.0))
+		beacon_root.visible = true
+		set_beacon_position(HUB_POSITION)
 	if player != null:
 		SaveManager.save_game(player, self, false)
 
 func _fail_mission(reason: String) -> void:
 	mission_active = false
 	_clear_mission_targets()
-	var retry_stage: int = maxi(int(current_mission) - 1, int(MissionType.NONE))
-	current_mission = MissionType.values()[retry_stage]
+	current_mission = maxi(current_mission - 1, 0)
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_failed"):
 		hud.call("show_mission_failed", reason)
-	set_beacon_position(Vector3(10.0, 0.2, 8.0))
+	beacon_root.visible = true
+	set_beacon_position(HUB_POSITION)
 	if player != null:
 		SaveManager.save_game(player, self, false)

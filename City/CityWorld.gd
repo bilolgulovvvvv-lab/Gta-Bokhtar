@@ -48,6 +48,9 @@ func _ready() -> void:
 	var mission_manager: Node = MissionManagerScript.new()
 	mission_manager.name = "MissionManager"
 	add_child(mission_manager)
+	var traffic_manager: TrafficManager = TrafficManager.new()
+	traffic_manager.name = "TrafficManager"
+	add_child(traffic_manager)
 	var shop_manager: Node = ShopManagerScript.new()
 	shop_manager.name = "ShopManager"
 	add_child(shop_manager)

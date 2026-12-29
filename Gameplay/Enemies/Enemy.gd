@@ -16,6 +16,8 @@ enum State { PATROL, CHASE, ATTACK, DEAD }
 @export var damage_per_shot: float = 12.0
 
 var is_mission_target: bool = false
+var is_police: bool = false # Милитсияи пиёда: танҳо вақте ҳамла мекунад, ки бозигар ситора дорад
+var arrest_distance: float = 2.2
 var current_state: State = State.PATROL
 var target_player: PlayerController
 var patrol_target: Vector3 = Vector3.ZERO
@@ -29,7 +31,12 @@ var gun_audio: AudioStreamPlayer3D
 var muzzle_light: OmniLight3D
 
 func _ready() -> void:
-	add_to_group("enemies")
+	if is_police:
+		add_to_group("police_officers")
+		add_to_group("police")
+		health = 90.0
+	else:
+		add_to_group("enemies")
 	add_to_group("alertable")
 	if is_mission_target:
 		add_to_group("mission_targets")
@@ -47,10 +54,12 @@ func _build_body() -> void:
 	add_child(col)
 
 	# Либоси хоси гурӯҳҳои ҷиноӣ (Куртаи чармии сурху сиёҳ ва ҷинси сиёҳ)
+	var jacket: Color = Color(0.10, 0.16, 0.32) if is_police else Color(0.55, 0.12, 0.12) # Либоси милитсия / гангстер
+	var pants: Color = Color(0.08, 0.10, 0.18) if is_police else Color(0.08, 0.08, 0.10)
 	model = HumanoidModel.create_humanoid(
 		false,
-		Color(0.55, 0.12, 0.12), # Сурхи торики гангстерӣ
-		Color(0.08, 0.08, 0.10), # Сиёҳи сирф
+		jacket,
+		pants,
 		Color(0.80, 0.60, 0.45), # Пӯст
 		Color(0.05, 0.05, 0.05), # Мӯй
 		true # Бо пистолет мусаллаҳ
@@ -84,6 +93,11 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(target_player) and not target_player.visible:
 		# Агар бозигар дар мошин бошад ё пинҳон шавад
 		_process_patrol(delta)
+		move_and_slide()
+		return
+
+	if is_police and is_instance_valid(target_player):
+		_process_police_officer(delta)
 		move_and_slide()
 		return
 
@@ -179,12 +193,38 @@ func _fire_at_player() -> void:
 		if collider == target_player:
 			target_player.take_damage(damage_per_shot)
 
+func _process_police_officer(delta: float) -> void:
+	var wanted: int = target_player.wanted_level
+	if wanted <= 0:
+		current_state = State.PATROL
+		_process_patrol(delta)
+		return
+	var dist: float = global_position.distance_to(target_player.global_position)
+	if wanted <= 2:
+		# 1–2 ситора: давида меояд ва дастгир мекунад, тир намепаронад
+		if dist < arrest_distance and target_player.current_vehicle == null:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			target_player.get_arrested()
+		else:
+			_process_chase(delta)
+	elif dist <= attack_range:
+		# 3+ ситора: тирандозӣ
+		if dist < arrest_distance and target_player.current_vehicle == null and wanted <= 3:
+			target_player.get_arrested()
+		else:
+			_process_attack(delta)
+	else:
+		_process_chase(delta)
+
 func _pick_patrol_target() -> void:
 	patrol_timer = randf_range(5.0, 9.0)
 	var offset: Vector3 = Vector3(randf_range(-18.0, 18.0), 0.0, randf_range(-18.0, 18.0))
 	patrol_target = global_position + offset
 
 func on_gunshot_heard(gun_pos: Vector3) -> void:
+	if is_police:
+		return
 	if global_position.distance_to(gun_pos) < 55.0:
 		current_state = State.CHASE
 
@@ -193,6 +233,9 @@ func take_damage(amount: float) -> void:
 	current_state = State.CHASE
 	if not is_instance_valid(target_player):
 		target_player = get_tree().get_first_node_in_group("player") as PlayerController
+
+	if is_police and is_instance_valid(target_player):
+		target_player.add_crime_stars(2 if health <= 0.0 else 1)
 
 	if health <= 0.0:
 		current_state = State.DEAD

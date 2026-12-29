@@ -95,6 +95,15 @@ func _setup_police_lightbar() -> void:
 	bar_root.add_child(blue_beacon_light)
 
 func _physics_process(delta: float) -> void:
+	if is_destroyed:
+		set_siren(false)
+		super._physics_process(delta)
+		return
+	last_speed = linear_velocity.length()
+	night_check_timer -= delta
+	if night_check_timer <= 0.0:
+		night_check_timer = 1.0
+		_update_headlights()
 	if not is_controlled:
 		_process_police_ai(delta)
 	else:
@@ -113,7 +122,7 @@ func _process_police_ai(delta: float) -> void:
 	var is_wanted: bool = target_player.wanted_level > 0
 	var dist_to_player: float = global_position.distance_to(target_player.global_position)
 
-	if is_wanted and dist_to_player < 160.0:
+	if is_wanted and dist_to_player < 260.0:
 		set_siren(true)
 		# Таъқиби ҷинояткор (Pursuit AI)
 		var local_target: Vector3 = to_local(target_player.global_position)

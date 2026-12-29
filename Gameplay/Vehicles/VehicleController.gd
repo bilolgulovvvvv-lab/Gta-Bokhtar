@@ -26,6 +26,27 @@ var obstacle_raycast: RayCast3D
 var stuck_timer: float = 0.0
 var radio_system: RadioSystem
 
+# Зарар ва таркиш
+@export var max_vehicle_health: float = 100.0
+var vehicle_health: float = 100.0
+var is_destroyed: bool = false
+var last_speed: float = 0.0
+var smoke_particles: GPUParticles3D
+var fire_particles: GPUParticles3D
+var crash_sound_player: AudioStreamPlayer3D
+var horn_sound_player: AudioStreamPlayer3D
+
+# Рақам ва чароғҳо
+var plate_text: String = ""
+var plate_labels: Array[Label3D] = []
+var headlights: Array[SpotLight3D] = []
+var night_check_timer: float = 0.0
+
+# Зеҳни роҳ (AI)
+var road_check_timer: float = 0.0
+var road_steer_target: float = 0.0
+var off_road_time: float = 0.0
+
 func _ready() -> void:
 	add_to_group("drivable")
 	mass = 900.0
@@ -36,6 +57,13 @@ func _ready() -> void:
 	_create_model()
 	_create_audio()
 	_create_traffic_sensors()
+	_create_damage_effects()
+	_create_plates()
+	_create_headlights()
+	vehicle_health = max_vehicle_health
+	contact_monitor = true
+	max_contacts_reported = 4
+	body_entered.connect(_on_body_entered)
 	radio_system = RadioSystem.new()
 	radio_system.name = "RadioSystem"
 	add_child(radio_system)
@@ -49,6 +77,15 @@ func _create_traffic_sensors() -> void:
 	add_child(obstacle_raycast)
 
 func _physics_process(delta: float) -> void:
+	night_check_timer -= delta
+	if night_check_timer <= 0.0:
+		night_check_timer = 1.0
+		_update_headlights()
+	if is_destroyed:
+		engine_force = 0.0
+		brake = 10.0
+		return
+	last_speed = linear_velocity.length()
 	if not is_controlled:
 		if ai_traffic_enabled:
 			_process_traffic_ai(delta)
@@ -128,15 +165,61 @@ func _process_traffic_ai(delta: float) -> void:
 			brake = 0.0
 	else:
 		stuck_timer = 0.0
-		steering = move_toward(steering, 0.0, 1.8 * delta)
-		if speed < traffic_speed_target:
+		road_check_timer -= delta
+		if road_check_timer <= 0.0:
+			road_check_timer = 0.15
+			_update_road_steering(speed)
+		steering = move_toward(steering, road_steer_target, 1.8 * delta)
+		# Дар гардишҳо ва берун аз роҳ оҳистатар
+		var target_speed: float = traffic_speed_target
+		if absf(road_steer_target) > 0.2:
+			target_speed *= 0.5
+		if off_road_time > 0.5:
+			target_speed = 5.0
+		if speed < target_speed:
 			engine_force = 1200.0
 			brake = 0.0
 		else:
 			engine_force = 0.0
 			brake = 1.5
 
+func _update_road_steering(speed: float) -> void:
+	var world: World3D = get_world_3d()
+	var forward: Vector3 = global_transform.basis.z
+	forward.y = 0.0
+	if forward.length() < 0.01:
+		return
+	forward = forward.normalized()
+	var look: float = 7.0 + speed * 0.6
+	var origin: Vector3 = global_position
+	# steering-и мусбат = чап (тарафи +25° дар атрофи Y)
+	var ahead: bool = WorldUtil.is_road(world, origin + forward * look)
+	var left: bool = WorldUtil.is_road(world, origin + forward.rotated(Vector3.UP, 0.45) * look)
+	var right: bool = WorldUtil.is_road(world, origin + forward.rotated(Vector3.UP, -0.45) * look)
+	var on_road: bool = WorldUtil.is_road(world, origin)
+	off_road_time = 0.0 if on_road else off_road_time + 0.15
+	if ahead:
+		# Роҳ рост давом дорад; аз канор дур мешавем
+		if left and not right:
+			road_steer_target = steering_limit * 0.25
+		elif right and not left:
+			road_steer_target = -steering_limit * 0.25
+		else:
+			road_steer_target = 0.0
+	elif left and not right:
+		road_steer_target = steering_limit
+	elif right and not left:
+		road_steer_target = -steering_limit
+	elif left and right:
+		road_steer_target = steering_limit if randf() < 0.5 else -steering_limit
+	else:
+		# Роҳ нест: тези ба як тараф мегардем то роҳро ёбем
+		var wide_left: bool = WorldUtil.is_road(world, origin + forward.rotated(Vector3.UP, 1.2) * 8.0)
+		road_steer_target = steering_limit if wide_left else -steering_limit
+
 func interact(player: PlayerController) -> void:
+	if is_destroyed:
+		return
 	if is_controlled:
 		if current_player == player:
 			exit_vehicle()
@@ -205,6 +288,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_R:
 			cycle_radio()
+		elif event.keycode == KEY_H:
+			honk()
 
 func _create_chassis_collision() -> void:
 	for child in get_children():
@@ -328,3 +413,230 @@ func _play_acceleration_sound() -> void:
 func _stop_acceleration_sound() -> void:
 	if acceleration_sound_player != null and acceleration_sound_player.playing:
 		acceleration_sound_player.stop()
+
+# ---------- Зарар, дуд ва таркиш ----------
+func take_damage(amount: float) -> void:
+	if is_destroyed:
+		return
+	vehicle_health = maxf(vehicle_health - amount, 0.0)
+	if smoke_particles != null:
+		smoke_particles.emitting = vehicle_health < max_vehicle_health * 0.45
+	if fire_particles != null:
+		fire_particles.emitting = vehicle_health < max_vehicle_health * 0.2
+	if vehicle_health <= 0.0:
+		explode()
+
+func _on_body_entered(body: Node) -> void:
+	if is_destroyed:
+		return
+	var impact_speed: float = maxf(last_speed, linear_velocity.length())
+	if body is VehicleController or body is StaticBody3D:
+		var speed_drop: float = last_speed - linear_velocity.length()
+		if speed_drop > 4.0:
+			take_damage(speed_drop * 2.2)
+			if crash_sound_player != null and not crash_sound_player.playing:
+				crash_sound_player.play()
+		if body is VehicleController and speed_drop > 4.0:
+			(body as VehicleController).take_damage(speed_drop * 1.5)
+	elif body.has_method("take_damage") and impact_speed > 6.0 and not (body is PlayerController and body == current_player):
+		# Бозигар каме бештар тоб меорад, то бозӣ хеле сахт набошад
+		var factor: float = 2.0 if body is PlayerController else 6.0
+		body.call("take_damage", impact_speed * factor)
+		if is_controlled and is_instance_valid(current_player) and (body is Pedestrian or (body is Enemy and (body as Enemy).is_police)):
+			current_player.add_crime_stars(1)
+
+func explode() -> void:
+	if is_destroyed:
+		return
+	is_destroyed = true
+	ai_traffic_enabled = false
+	var player_inside: PlayerController = current_player if is_controlled else null
+	if player_inside != null:
+		exit_vehicle()
+		player_inside.take_damage(1000.0)
+	if radio_system != null:
+		radio_system.stop_radio()
+	_stop_acceleration_sound()
+	# Мошини сӯхта
+	var burnt: StandardMaterial3D = _standard_material(Color(0.05, 0.05, 0.05), 1.0, 0.0)
+	for node in find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).material_override = burnt
+	for light in headlights:
+		light.visible = false
+	if fire_particles != null:
+		fire_particles.emitting = true
+	if smoke_particles != null:
+		smoke_particles.emitting = true
+	# Дурахши таркиш
+	var flash: OmniLight3D = OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.6, 0.2)
+	flash.light_energy = 12.0
+	flash.omni_range = 18.0
+	flash.position = Vector3(0.0, 1.5, 0.0)
+	add_child(flash)
+	var tween: Tween = create_tween()
+	tween.tween_property(flash, "light_energy", 0.0, 0.8)
+	tween.tween_callback(flash.queue_free)
+	if crash_sound_player != null:
+		crash_sound_player.volume_db = 6.0
+		crash_sound_player.play()
+	apply_central_impulse(Vector3(randf_range(-1.0, 1.0), 6.0, randf_range(-1.0, 1.0)) * mass)
+	# Зарар ба атроф
+	for node in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("pedestrians") + get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("drivable"):
+		if node == self or not (node is Node3D) or node == player_inside:
+			continue
+		var dist: float = global_position.distance_to((node as Node3D).global_position)
+		if dist < 7.0 and node.has_method("take_damage"):
+			var falloff: float = 1.0 - dist / 7.0
+			if node is VehicleController:
+				(node as VehicleController).take_damage(60.0 * falloff)
+			elif node is PlayerController:
+				if (node as PlayerController).current_vehicle == null:
+					node.call("take_damage", 90.0 * falloff)
+			else:
+				node.call("take_damage", 200.0 * falloff)
+	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+	if hud != null and hud.has_method("show_radio_banner") and player_inside == null and _is_near_player(40.0):
+		hud.call("show_radio_banner", "💥 ТАРКИШ!", "Мошин таркид")
+	# Баъд аз 25 сония мошини сӯхта нест мешавад
+	get_tree().create_timer(25.0).timeout.connect(func() -> void:
+		if is_instance_valid(self):
+			queue_free()
+	)
+
+func _is_near_player(radius: float) -> bool:
+	var player: Node3D = get_tree().get_first_node_in_group("player") as Node3D
+	return player != null and player.global_position.distance_to(global_position) < radius
+
+func repair() -> void:
+	vehicle_health = max_vehicle_health
+	if smoke_particles != null:
+		smoke_particles.emitting = false
+	if fire_particles != null:
+		fire_particles.emitting = false
+
+func _make_particles(color: Color, amount: int, lifetime: float, velocity_y: float, size: float) -> GPUParticles3D:
+	var particles: GPUParticles3D = GPUParticles3D.new()
+	particles.amount = amount
+	particles.lifetime = lifetime
+	particles.emitting = false
+	particles.position = Vector3(0.0, 1.0, 1.4)
+	var material: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	material.direction = Vector3(0.0, 1.0, 0.0)
+	material.spread = 18.0
+	material.initial_velocity_min = velocity_y * 0.6
+	material.initial_velocity_max = velocity_y
+	material.gravity = Vector3(0.0, 0.6, 0.0)
+	material.scale_min = size * 0.6
+	material.scale_max = size
+	material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	material.emission_sphere_radius = 0.4
+	particles.process_material = material
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(0.6, 0.6)
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	if color.r > 0.8:
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = 3.0
+	quad.material = mat
+	particles.draw_pass_1 = quad
+	add_child(particles)
+	return particles
+
+func _create_damage_effects() -> void:
+	smoke_particles = _make_particles(Color(0.25, 0.25, 0.25, 0.55), 24, 2.2, 2.5, 1.6)
+	fire_particles = _make_particles(Color(1.0, 0.45, 0.1, 0.85), 32, 0.7, 3.5, 1.0)
+	crash_sound_player = _create_audio_player("CrashSound", "res://Audio/Vehicles/car-crash.wav")
+	horn_sound_player = _create_audio_player("HornSound", "res://Audio/Vehicles/car-horn.wav")
+
+func honk() -> void:
+	if horn_sound_player != null and not horn_sound_player.playing:
+		horn_sound_player.play()
+
+# ---------- Рақами мошин (Тоҷикистон) ----------
+func _create_plates() -> void:
+	if plate_text.is_empty():
+		plate_text = WorldUtil.random_tajik_plate()
+	for side in [1.0, -1.0]:
+		var plate_root: Node3D = Node3D.new()
+		plate_root.name = "PlateFront" if side > 0.0 else "PlateRear"
+		plate_root.position = Vector3(0.0, 0.48, 2.13 * side)
+		if side < 0.0:
+			plate_root.rotation.y = PI
+		add_child(plate_root)
+
+		var board: MeshInstance3D = MeshInstance3D.new()
+		var quad: QuadMesh = QuadMesh.new()
+		quad.size = Vector2(0.52, 0.12)
+		board.mesh = quad
+		board.material_override = _standard_material(Color(0.97, 0.97, 0.97), 0.6, 0.0)
+		plate_root.add_child(board)
+
+		var flag: MeshInstance3D = MeshInstance3D.new()
+		var flag_quad: QuadMesh = QuadMesh.new()
+		flag_quad.size = Vector2(0.05, 0.035)
+		flag.mesh = flag_quad
+		flag.position = Vector3(-0.225, 0.02, 0.002)
+		flag.material_override = _flag_material()
+		plate_root.add_child(flag)
+
+		var tj: Label3D = Label3D.new()
+		tj.text = "TJ"
+		tj.font_size = 22
+		tj.pixel_size = 0.001
+		tj.modulate = Color(0.05, 0.1, 0.5)
+		tj.outline_size = 0
+		tj.position = Vector3(-0.225, -0.03, 0.003)
+		plate_root.add_child(tj)
+
+		var label: Label3D = Label3D.new()
+		label.text = plate_text
+		label.font_size = 64
+		label.pixel_size = 0.0012
+		label.modulate = Color(0.02, 0.02, 0.02)
+		label.outline_size = 0
+		label.position = Vector3(0.025, 0.0, 0.003)
+		plate_root.add_child(label)
+		plate_labels.append(label)
+
+func _flag_material() -> StandardMaterial3D:
+	# Байрақи Тоҷикистон: сурх / сафед / сабз
+	var image: Image = Image.create(1, 7, false, Image.FORMAT_RGB8)
+	var colors: Array[Color] = [Color("#CC0000"), Color("#CC0000"), Color.WHITE, Color.WHITE, Color.WHITE, Color("#006600"), Color("#006600")]
+	for y in range(7):
+		image.set_pixel(0, y, colors[y])
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(image)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	return mat
+
+func set_plate(text: String) -> void:
+	plate_text = WorldUtil.format_tajik_plate(text)
+	for label in plate_labels:
+		label.text = plate_text
+
+# ---------- Чароғҳои пеш (шабона) ----------
+func _create_headlights() -> void:
+	for x in [-0.65, 0.65]:
+		var light: SpotLight3D = SpotLight3D.new()
+		light.position = Vector3(x, 0.7, 2.1)
+		light.rotation.y = PI # SpotLight ба -Z нур мепартояд; мошин ба +Z меравад
+		light.rotation.x = deg_to_rad(-6.0)
+		light.spot_range = 28.0
+		light.spot_angle = 32.0
+		light.light_energy = 3.0
+		light.light_color = Color(1.0, 0.95, 0.85)
+		light.visible = false
+		add_child(light)
+		headlights.append(light)
+
+func _update_headlights() -> void:
+	var cycle: Node = get_tree().get_first_node_in_group("day_night")
+	var night: bool = cycle != null and bool(cycle.get("is_night"))
+	for light in headlights:
+		light.visible = night and not is_destroyed

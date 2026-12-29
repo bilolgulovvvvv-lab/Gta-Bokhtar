@@ -137,8 +137,9 @@ class RadarView extends Control:
 
 		# Нишонаи супориш (Миссия)
 		var mm = get_tree().get_first_node_in_group("mission_manager")
-		if mm != null and mm.mission_active:
-			var diff_m: Vector2 = Vector2(mm.target_destination.x - p_pos.x, mm.target_destination.z - p_pos.z)
+		var mission_target: Variant = mm.call("get_target_position") if mm != null and mm.has_method("get_target_position") else null
+		if mission_target is Vector3:
+			var diff_m: Vector2 = Vector2((mission_target as Vector3).x - p_pos.x, (mission_target as Vector3).z - p_pos.z)
 			var off_m: Vector2 = diff_m * radar_scale
 			if off_m.length() > radius - 6.0:
 				off_m = off_m.normalized() * (radius - 6.0)
@@ -155,6 +156,13 @@ class RadarView extends Control:
 					draw_circle(center + off_c, 3.5, Color(0.2, 0.5, 1.0))
 				else:
 					draw_rect(Rect2(center + off_c - Vector2(2, 2), Vector2(4, 4)), Color(0.2, 0.8, 0.9))
+
+		# Милитсияи пиёда
+		for officer in get_tree().get_nodes_in_group("police_officers"):
+			var diff_o: Vector2 = Vector2(officer.global_position.x - p_pos.x, officer.global_position.z - p_pos.z)
+			var off_o: Vector2 = diff_o * radar_scale
+			if off_o.length() < radius - 4.0:
+				draw_circle(center + off_o, 2.6, Color(0.3, 0.55, 1.0))
 
 		# Душманон
 		for enemy in get_tree().get_nodes_in_group("enemies"):
@@ -173,8 +181,57 @@ class RadarView extends Control:
 		var p3: Vector2 = center - Vector2(-arrow_dir.y, arrow_dir.x) * 4.0 - arrow_dir * 5.0
 		draw_colored_polygon(PackedVector2Array([p1, p2, center, p3]), Color(1.0, 1.0, 1.0, 0.95))
 
+class MapOverlay extends Control:
+	# Нишонаҳо болои харитаи воқеии 3D (аз боло)
+	var hud: MobileHUD
+	var map_center: Vector3 = Vector3.ZERO
+	var ortho_size: float = 600.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func world_to_map(pos: Vector3) -> Vector2:
+		var px_per_m: float = size.y / ortho_size
+		return size * 0.5 + Vector2(pos.x - map_center.x, pos.z - map_center.z) * px_per_m
+
+	func _draw_marker(pos: Vector3, color: Color, label: String, radius: float) -> void:
+		var p: Vector2 = world_to_map(pos)
+		var clamped: Vector2 = p.clamp(Vector2(10.0, 10.0), size - Vector2(10.0, 10.0))
+		draw_circle(clamped, radius + 2.0, Color(0.0, 0.0, 0.0, 0.7))
+		draw_circle(clamped, radius, color)
+		if not label.is_empty():
+			draw_string(ThemeDB.fallback_font, clamped + Vector2(radius + 4.0, 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+	func _draw() -> void:
+		for key in WorldUtil.LANDMARKS:
+			var data: Dictionary = WorldUtil.LANDMARKS[key]
+			var p: Vector2 = world_to_map(data["pos"])
+			if Rect2(Vector2.ZERO, size).has_point(p):
+				_draw_marker(data["pos"], Color(0.55, 0.8, 1.0), String(data["name"]), 4.0)
+		var mm = get_tree().get_first_node_in_group("mission_manager")
+		if mm != null and mm.has_method("get_target_position"):
+			var target: Variant = mm.call("get_target_position")
+			if target is Vector3:
+				_draw_marker(target, Color(1.0, 0.85, 0.15), "⭐ Супориш", 8.0)
+		for shop in get_tree().get_nodes_in_group("shop_markers"):
+			if shop is Node3D:
+				_draw_marker((shop as Node3D).global_position, Color(0.3, 1.0, 0.5), "", 4.0)
+		if hud != null and is_instance_valid(hud.player):
+			var c: Vector2 = world_to_map(hud.player.global_position)
+			var f: Vector3 = hud.player.get_view_forward()
+			var d: Vector2 = Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > 0.01 else Vector2.UP
+			var side: Vector2 = Vector2(-d.y, d.x)
+			draw_colored_polygon(PackedVector2Array([c + d * 14.0, c + side * 8.0 - d * 8.0, c - side * 8.0 - d * 8.0]), Color(0.2, 0.6, 1.0))
+		draw_string(ThemeDB.fallback_font, Vector2(12.0, 22.0), "N ↑   Масштаб: %d м" % int(ortho_size), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.9, 0.3))
+
 var player: PlayerController
 var hud_root: Control
+var map_viewport: SubViewport
+var map_camera: Camera3D
+var map_overlay: MapOverlay
+var map_zoom: float = 600.0
+var pause_modal: Panel
+var is_paused: bool = false
 var crosshair: CrosshairView
 var radar: RadarView
 var cash_label: Label
@@ -217,6 +274,7 @@ var edit_button: Button
 
 func _ready() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("mobile_hud")
 	_load_layout()
 	_build_hud()
@@ -257,6 +315,8 @@ func _process(delta: float) -> void:
 
 	if radar != null:
 		radar.queue_redraw()
+	if map_is_open:
+		_update_map_camera()
 
 	if banner_timer > 0.0:
 		banner_timer -= delta
@@ -270,6 +330,14 @@ func _input(event: InputEvent) -> void:
 			close_shop()
 		elif event.keycode == KEY_ESCAPE and map_is_open:
 			toggle_map()
+		elif event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
+			toggle_pause()
+		elif is_paused:
+			handled = true
+		elif map_is_open and (event.keycode == KEY_EQUAL or event.keycode == KEY_KP_ADD):
+			_zoom_map(0.7)
+		elif map_is_open and (event.keycode == KEY_MINUS or event.keycode == KEY_KP_SUBTRACT):
+			_zoom_map(1.4)
 		elif event.keycode == KEY_M:
 			toggle_map()
 		elif event.keycode == KEY_Q:
@@ -414,6 +482,13 @@ func _build_hud() -> void:
 	# Харитаи калон (Big Map Modal)
 	_build_map_modal()
 
+	# Тугмаи таваққуф (барои телефон)
+	var pause_btn: Button = _make_button("⏸", Color(0.08, 0.13, 0.21), Vector2(46.0, 42.0))
+	pause_btn.name = "PauseButton"
+	pause_btn.position = Vector2(266.0, 12.0)
+	pause_btn.pressed.connect(toggle_pause)
+	hud_root.add_child(pause_btn)
+
 	# Joystick
 	var joystick: CustomVirtualJoystick = CustomVirtualJoystick.new()
 	joystick.name = "MoveJoystick"
@@ -517,38 +592,74 @@ func _build_map_modal() -> void:
 	close_btn.pressed.connect(toggle_map)
 	map_modal.add_child(close_btn)
 
-	var info_box: VBoxContainer = VBoxContainer.new()
-	info_box.position = Vector2(35.0, 75.0)
-	info_box.size = Vector2(300.0, 400.0)
-	map_modal.add_child(info_box)
+	# Харитаи воқеӣ: камераи 3D аз боло ҳамон харитаи Бохтарро нишон медиҳад
+	var container: SubViewportContainer = SubViewportContainer.new()
+	container.name = "MapContainer"
+	container.stretch = true
+	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	container.offset_top = 75.0
+	container.offset_left = 20.0
+	container.offset_right = -20.0
+	container.offset_bottom = -20.0
+	map_modal.add_child(container)
 
-	var landmarks: Array[String] = [
-		"📍 Нишонаи кабуд: Шумо дар инҷо ҳастед",
-		"⭐ Нишонаи зард: Нуқтаи супориш (Миссия)",
-		"🏛️ Марказ: Муҷассамаи Исмоили Сомонӣ",
-		"🏢 Шимол: Донишгоҳи Давлатии Бохтар",
-		"🛒 Шарқ: Бозори Ҳоҷӣ Шариф",
-		"✈️ Ғарб: Фурудгоҳи Бохтар",
-		"🚓 Ҷануб: Шӯъбаи Милитсия (Полис)",
-		"🏥 Ҷануби ғарбӣ: Беморхонаи шаҳрӣ"
-	]
-	for lm in landmarks:
-		var lbl: Label = Label.new()
-		lbl.text = lm
-		lbl.add_theme_font_size_override("font_size", 14)
-		lbl.add_theme_color_override("font_color", Color(0.85, 0.92, 0.98))
-		info_box.add_child(lbl)
+	map_viewport = SubViewport.new()
+	map_viewport.name = "MapViewport"
+	map_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	map_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	container.add_child(map_viewport)
+
+	map_camera = Camera3D.new()
+	map_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	map_camera.size = map_zoom
+	map_camera.near = 1.0
+	map_camera.far = 1200.0
+	map_camera.rotation_degrees = Vector3(-90.0, 0.0, 0.0) # Шимол (-Z) ба боло
+	map_viewport.add_child(map_camera)
+
+	map_overlay = MapOverlay.new()
+	map_overlay.hud = self
+	map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	container.add_child(map_overlay)
+
+	var zoom_in: Button = _make_button("+", Color(0.16, 0.42, 0.65), Vector2(52.0, 46.0))
+	zoom_in.position = Vector2(get_viewport().get_visible_rect().size.x - 240.0, 22.0)
+	zoom_in.pressed.connect(_zoom_map.bind(0.7))
+	map_modal.add_child(zoom_in)
+	var zoom_out: Button = _make_button("−", Color(0.16, 0.42, 0.65), Vector2(52.0, 46.0))
+	zoom_out.position = Vector2(get_viewport().get_visible_rect().size.x - 296.0, 22.0)
+	zoom_out.pressed.connect(_zoom_map.bind(1.4))
+	map_modal.add_child(zoom_out)
+
+func _zoom_map(factor: float) -> void:
+	map_zoom = clampf(map_zoom * factor, 120.0, 6000.0)
+	_update_map_camera()
+
+func _update_map_camera() -> void:
+	if map_camera == null or not is_instance_valid(player):
+		return
+	var center: Vector3 = player.global_position
+	map_camera.size = map_zoom
+	map_camera.far = 1200.0
+	map_camera.global_position = Vector3(center.x, center.y + 500.0, center.z)
+	if map_overlay != null:
+		map_overlay.map_center = center
+		map_overlay.ortho_size = map_zoom
+		map_overlay.queue_redraw()
 
 func toggle_map() -> void:
 	map_is_open = not map_is_open
 	if map_modal != null:
 		map_modal.visible = map_is_open
+	if map_viewport != null:
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if map_is_open else SubViewport.UPDATE_DISABLED
+		_update_map_camera()
 	_update_mouse_mode()
 
 func _update_mouse_mode() -> void:
 	if not OS.has_feature("pc"):
 		return
-	var menu_open: bool = map_is_open or (shop_modal != null and shop_modal.visible)
+	var menu_open: bool = map_is_open or is_paused or (shop_modal != null and shop_modal.visible)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 
 func _on_save_pressed() -> void:
@@ -720,6 +831,85 @@ func show_weather_banner(msg: String) -> void:
 	notification_banner.visible = true
 	banner_timer = 3.0
 	_position_banner()
+
+func show_wasted_banner() -> void:
+	if notification_banner == null:
+		return
+	notification_title.text = "💀 WASTED / МУРДЕД"
+	notification_desc.text = "Шуморо ба беморхона бурданд. Хароҷот: $100"
+	notification_banner.visible = true
+	banner_timer = 5.0
+	_position_banner()
+
+func show_interaction_hint(text: String) -> void:
+	if notification_banner == null or (notification_banner.visible and banner_timer > 1.0):
+		return
+	notification_title.text = "💡 МАСЛИҲАТ"
+	notification_desc.text = text
+	notification_banner.visible = true
+	banner_timer = 2.0
+	_position_banner()
+
+# ---------- Менюи таваққуф (Pause) ----------
+func toggle_pause() -> void:
+	if pause_modal == null:
+		_build_pause_modal()
+	is_paused = not is_paused
+	pause_modal.visible = is_paused
+	get_tree().paused = is_paused
+	_update_mouse_mode()
+
+func _build_pause_modal() -> void:
+	pause_modal = Panel.new()
+	pause_modal.name = "PauseMenu"
+	pause_modal.visible = false
+	pause_modal.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.72)
+	pause_modal.add_theme_stylebox_override("panel", style)
+	hud_root.add_child(pause_modal)
+
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	box.custom_minimum_size = Vector2(320.0, 0.0)
+	box.position = Vector2((hud_root.size.x - 320.0) * 0.5, hud_root.size.y * 0.22)
+	pause_modal.add_child(box)
+
+	var title: Label = Label.new()
+	title.text = "⏸ ТАВАҚҚУФ"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
+	box.add_child(title)
+
+	var entries: Array = [
+		["▶ ИДОМА", Color(0.10, 0.48, 0.39), toggle_pause],
+		["💾 САБТ КАРДАН", Color(0.10, 0.36, 0.55), _on_save_pressed],
+		["🏠 МЕНЮИ АСОСӢ", Color(0.45, 0.30, 0.10), _on_pause_main_menu],
+		["✖ БАРОМАДАН АЗ БОЗӢ", Color(0.62, 0.18, 0.16), _on_pause_quit],
+	]
+	for entry in entries:
+		var btn: Button = _make_button(String(entry[0]), entry[1], Vector2(320.0, 56.0))
+		btn.process_mode = Node.PROCESS_MODE_ALWAYS
+		btn.pressed.connect(entry[2])
+		box.add_child(btn)
+
+func _on_pause_main_menu() -> void:
+	if is_instance_valid(player):
+		var mm: Node = get_tree().get_first_node_in_group("mission_manager")
+		SaveManager.save_game(player, mm, false)
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://UI/MainMenu/MainMenu.tscn")
+	queue_free()
+
+func _on_pause_quit() -> void:
+	if is_instance_valid(player):
+		var mm: Node = get_tree().get_first_node_in_group("mission_manager")
+		SaveManager.save_game(player, mm, false)
+	get_tree().quit()
 
 func show_busted_banner() -> void:
 	if notification_banner == null:

@@ -19,12 +19,20 @@ var rain_audio_player: AudioStreamPlayer
 var thunder_audio_player: AudioStreamPlayer
 var thunder_light: DirectionalLight3D
 var thunder_timer: float = 0.0
+var is_night: bool = false
+var rain_particles: GPUParticles3D
+var weather_change_timer: float = 0.0
+var lamp_relocate_timer: float = 0.0
+const MAX_STREET_LIGHTS: int = 14
 
 func _ready() -> void:
 	current_hour = start_time_hours
+	add_to_group("day_night")
 	_setup_audio()
 	_find_environment_nodes()
 	_create_street_lights()
+	_create_rain_particles()
+	weather_change_timer = randf_range(150.0, 300.0)
 
 func _find_environment_nodes() -> void:
 	sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
@@ -53,24 +61,70 @@ func _setup_audio() -> void:
 	add_child(thunder_audio_player)
 
 func _create_street_lights() -> void:
-	# Чароғакҳои кӯчаҳои шаҳри Бохтар (дар шаб фаъол мешаванд)
-	var lamp_positions: Array[Vector3] = [
-		Vector3(7.0, 4.2, 0.0),
-		Vector3(-7.0, 4.2, 0.0),
-		Vector3(7.0, 4.2, 20.0),
-		Vector3(-7.0, 4.2, 20.0),
-		Vector3(7.0, 4.2, -20.0),
-		Vector3(-7.0, 4.2, -20.0),
-	]
-	for pos in lamp_positions:
+	# Ҳавзи чароғҳои кӯча: шабона дар канори роҳҳои наздик ба бозигар ҷой мегиранд
+	for i in range(MAX_STREET_LIGHTS):
 		var light: OmniLight3D = OmniLight3D.new()
-		light.position = pos
-		light.light_color = Color(1.0, 0.88, 0.65)
+		light.name = "StreetLight%d" % i
+		light.light_color = Color(1.0, 0.82, 0.55)
 		light.light_energy = 0.0
-		light.omni_range = 16.0
+		light.omni_range = 18.0
+		light.omni_attenuation = 1.4
 		light.shadow_enabled = false
+		light.visible = false
 		add_child(light)
 		street_lights.append(light)
+
+func _relocate_street_lights() -> void:
+	var player: Node3D = get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return
+	var world: World3D = player.get_world_3d()
+	var spacing: float = 28.0
+	var base: Vector3 = (player.global_position / spacing).floor() * spacing
+	var spots: Array[Vector3] = []
+	for ring in range(0, 5):
+		for gx in range(-ring, ring + 1):
+			for gz in range(-ring, ring + 1):
+				if maxi(absi(gx), absi(gz)) != ring or spots.size() >= MAX_STREET_LIGHTS:
+					continue
+				var probe: Vector3 = Vector3(base.x + gx * spacing, player.global_position.y, base.z + gz * spacing)
+				if WorldUtil.is_road(world, probe):
+					probe.y = WorldUtil.ground_height(world, probe, probe.y) + 6.5
+					spots.append(probe)
+	for i in range(street_lights.size()):
+		var lamp: OmniLight3D = street_lights[i]
+		if i < spots.size():
+			lamp.global_position = spots[i]
+			lamp.visible = true
+		else:
+			lamp.visible = false
+
+func _create_rain_particles() -> void:
+	rain_particles = GPUParticles3D.new()
+	rain_particles.name = "RainParticles"
+	rain_particles.amount = 1400 if OS.has_feature("mobile") else 3200
+	rain_particles.lifetime = 1.1
+	rain_particles.emitting = false
+	rain_particles.visibility_aabb = AABB(Vector3(-30.0, -30.0, -30.0), Vector3(60.0, 50.0, 60.0))
+	var material: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	material.emission_box_extents = Vector3(22.0, 1.0, 22.0)
+	material.direction = Vector3(0.08, -1.0, 0.0)
+	material.spread = 3.0
+	material.initial_velocity_min = 22.0
+	material.initial_velocity_max = 28.0
+	material.gravity = Vector3(0.0, -9.8, 0.0)
+	rain_particles.process_material = material
+	var drop: QuadMesh = QuadMesh.new()
+	drop.size = Vector2(0.025, 0.55)
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.75, 0.82, 0.95, 0.45)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	drop.material = mat
+	rain_particles.draw_pass_1 = drop
+	add_child(rain_particles)
 
 func _process(delta: float) -> void:
 	# Афзоиши вақт (24 соат)
@@ -80,6 +134,24 @@ func _process(delta: float) -> void:
 	_update_sun_and_sky()
 	_update_weather(delta)
 
+	# Борони намоён бозигарро пайравӣ мекунад
+	if rain_particles != null and is_raining:
+		var cam: Camera3D = get_viewport().get_camera_3d()
+		if cam != null:
+			rain_particles.global_position = cam.global_position + Vector3(0.0, 14.0, 0.0)
+
+	# Обу ҳаво худкор иваз мешавад
+	weather_change_timer -= delta
+	if weather_change_timer <= 0.0:
+		weather_change_timer = randf_range(150.0, 300.0) if not is_raining else randf_range(60.0, 120.0)
+		set_rain(not is_raining and randf() < 0.6)
+
+	if is_night:
+		lamp_relocate_timer -= delta
+		if lamp_relocate_timer <= 0.0:
+			lamp_relocate_timer = 3.0
+			_relocate_street_lights()
+
 func _update_sun_and_sky() -> void:
 	# Ҳисоби кунҷи офтоб аз рӯи вақт (соати 12 офтоб дар авҷ аст)
 	var sun_angle_deg: float = ((current_hour - 6.0) / 24.0) * 360.0
@@ -88,7 +160,7 @@ func _update_sun_and_sky() -> void:
 		sun.rotation_degrees.y = -sun_angle_deg
 
 		# Муайян кардани вақти рӯз (Саҳар, Рӯз, Шом, Шаб)
-		var is_night: bool = current_hour < 5.5 or current_hour > 19.5
+		is_night = current_hour < 5.5 or current_hour > 19.5
 		var is_dawn: bool = current_hour >= 5.5 and current_hour < 7.5
 		var is_dusk: bool = current_hour >= 18.0 and current_hour <= 19.5
 
@@ -114,7 +186,6 @@ func _update_sun_and_sky() -> void:
 
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
-		var is_night: bool = current_hour < 5.5 or current_hour > 19.5
 		if is_night:
 			env.background_color = Color(0.04, 0.06, 0.12)
 			env.ambient_light_color = Color(0.12, 0.16, 0.24)
@@ -125,12 +196,20 @@ func _update_sun_and_sky() -> void:
 			env.ambient_light_color = Color(0.74, 0.82, 0.88)
 			env.ambient_light_energy = 0.55
 			env.fog_light_color = Color(0.66, 0.76, 0.82)
+		if is_raining:
+			# Ҳавои абрнок: равшании камтар
+			env.background_color = env.background_color.darkened(0.45)
+			env.ambient_light_energy *= 0.7
+			if sun != null:
+				sun.light_energy *= 0.45
 
 func toggle_weather() -> void:
 	set_rain(not is_raining)
 
 func set_rain(active: bool) -> void:
 	is_raining = active
+	if rain_particles != null:
+		rain_particles.emitting = active
 	if is_raining:
 		if rain_audio_player != null and not rain_audio_player.playing:
 			rain_audio_player.play()

@@ -5,6 +5,8 @@ const MOBILE_HUD_SCENE: PackedScene = preload("res://UI/MobileControls/MobileHUD
 
 signal shot_fired(target)
 signal interaction_completed(target)
+signal died
+signal arrested
 
 # GTA-BOKHTAR
 # Gameplay/Player/PlayerController.gd
@@ -64,6 +66,8 @@ const FALL_LIMIT_Y: float = -60.0
 
 # Садоҳои аслиҳа
 var weapon_sounds: Dictionary = {}
+var footstep_player: AudioStreamPlayer3D
+var footstep_timer: float = 0.0
 
 # Аз MobileControls меояд
 var mobile_move_input: Vector2 = Vector2.ZERO
@@ -103,6 +107,13 @@ func _setup_audio() -> void:
 		weapon_sounds[WeaponType.AK47] = load("res://Audio/Weapons/ak47-shot.wav")
 	if ResourceLoader.exists("res://Audio/Weapons/shotgun-shot.wav"):
 		weapon_sounds[WeaponType.SHOTGUN] = load("res://Audio/Weapons/shotgun-shot.wav")
+	footstep_player = AudioStreamPlayer3D.new()
+	footstep_player.name = "FootstepAudio"
+	footstep_player.volume_db = -8.0
+	footstep_player.max_distance = 20.0
+	if ResourceLoader.exists("res://Audio/Player/footstep.wav"):
+		footstep_player.stream = load("res://Audio/Player/footstep.wav")
+	add_child(footstep_player)
 	if ResourceLoader.exists("res://Audio/Weapons/punch.wav"):
 		weapon_sounds[WeaponType.FISTS] = load("res://Audio/Weapons/punch.wav")
 
@@ -194,6 +205,7 @@ func _physics_process(delta: float) -> void:
 	update_camera()
 	update_animation()
 	move_and_slide()
+	_update_footsteps(delta)
 	if global_position.y < FALL_LIMIT_Y:
 		_teleport_to(respawn_position)
 
@@ -413,12 +425,25 @@ func _fire_in_camera_direction() -> void:
 				hit_pedestrian = true
 
 	if hit_pedestrian:
-		add_crime_stars(1) # Зарба ба шаҳрвандон = як ситора барои ҳар тир (на барои ҳар сочма)
+		add_crime_stars(1)
+	elif current_weapon != WeaponType.FISTS and wanted_level == 0 and _police_nearby(35.0):
+		add_crime_stars(1) # Тирпарронӣ дар назди милитсия # Зарба ба шаҳрвандон = як ситора барои ҳар тир (на барои ҳар сочма)
 
 	if hit_enemy:
 		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 		if hud != null and hud.has_method("notify_hit"):
 			hud.call("notify_hit")
+
+func _update_footsteps(delta: float) -> void:
+	var horizontal_speed: float = Vector2(velocity.x, velocity.z).length()
+	if not is_on_floor() or horizontal_speed < 1.0 or footstep_player == null:
+		footstep_timer = 0.0
+		return
+	footstep_timer -= delta
+	if footstep_timer <= 0.0:
+		footstep_timer = 0.3 if horizontal_speed > walk_speed + 0.5 else 0.48
+		footstep_player.pitch_scale = randf_range(0.9, 1.1)
+		footstep_player.play()
 
 func add_crime_stars(amount: int) -> void:
 	wanted_level = clampi(wanted_level + amount, 0, 5)
@@ -442,6 +467,10 @@ func _on_player_died() -> void:
 	wanted_level = 0
 	crime_cooldown_timer = 0.0
 	_teleport_to(respawn_position)
+	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+	if hud != null and hud.has_method("show_wasted_banner"):
+		hud.call("show_wasted_banner")
+	died.emit()
 
 func get_arrested() -> void:
 	# Бозигар аз тарафи полис дастгир шуд (BUSTED)
@@ -454,6 +483,7 @@ func get_arrested() -> void:
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_busted_banner"):
 		hud.call("show_busted_banner")
+	arrested.emit()
 
 func _teleport_to(target_position: Vector3) -> void:
 	if is_instance_valid(current_vehicle):
@@ -480,3 +510,9 @@ func _get_player_camera() -> Camera3D:
 	if camera_pivot == null:
 		return null
 	return camera_pivot.get_node_or_null("Camera3D") as Camera3D
+
+func _police_nearby(radius: float) -> bool:
+	for node in get_tree().get_nodes_in_group("police"):
+		if node is Node3D and (node as Node3D).global_position.distance_to(global_position) < radius:
+			return true
+	return false
