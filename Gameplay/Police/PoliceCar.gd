@@ -20,6 +20,7 @@ var ram_damage: float = 25.0
 func _ready() -> void:
 	super._ready()
 	add_to_group("police_vehicles")
+	add_to_group("police")
 	engine_power = 2600.0 # Мошини тезтар барои таъқиб
 	traffic_speed_target = 18.0
 	_setup_police_siren()
@@ -119,7 +120,8 @@ func _process_police_ai(delta: float) -> void:
 		var target_steer: float = clampf(local_target.x * 0.18, -steering_limit, steering_limit)
 		steering = move_toward(steering, target_steer, 3.0 * delta)
 
-		var forward_dot: float = -transform.basis.z.dot((target_player.global_position - global_position).normalized())
+		# Пеши мошин +Z аст (на -Z)
+		var forward_dot: float = global_transform.basis.z.dot((target_player.global_position - global_position).normalized())
 		if forward_dot > -0.2:
 			engine_force = engine_power * 1.05
 			brake = 0.0
@@ -135,6 +137,9 @@ func _process_police_ai(delta: float) -> void:
 		set_siren(false)
 		# Рафтори муқаррарии патрул дар шаҳр
 		_process_traffic_ai(delta)
+
+func on_crime_committed(_criminal: Node) -> void:
+	set_siren(true)
 
 func _attempt_arrest() -> void:
 	if target_player != null and target_player.wanted_level > 0:

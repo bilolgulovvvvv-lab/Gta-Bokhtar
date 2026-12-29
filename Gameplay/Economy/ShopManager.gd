@@ -179,13 +179,17 @@ func buy_garage_service() -> bool:
 	if player.cash >= cost:
 		player.cash -= cost
 		player.wanted_level = 0 # Тоза кардани ситораҳои милитсия!
+		player.crime_cooldown_timer = 0.0
 		if player.current_vehicle != null:
 			# Таъмир ва рангкунии тасодуфии мошин
 			var colors: Array[Color] = [Color.RED, Color.DODGER_BLUE, Color.GOLD, Color.WEB_GREEN, Color.WHITE, Color.BLACK]
 			var rnd_col: Color = colors[randi() % colors.size()]
-			var body_mesh: MeshInstance3D = player.current_vehicle.get_node_or_null("Model/Body") as MeshInstance3D
+			var body_mesh: MeshInstance3D = player.current_vehicle.get_node_or_null("VehicleModel/Body") as MeshInstance3D
 			if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
-				(body_mesh.material_override as StandardMaterial3D).albedo_color = rnd_col
+				# Нусхаи нави материал, то мошинҳои дигар ранг иваз накунанд
+				var paint: StandardMaterial3D = (body_mesh.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+				paint.albedo_color = rnd_col
+				body_mesh.material_override = paint
 		_save_progress()
 		return true
 	return false

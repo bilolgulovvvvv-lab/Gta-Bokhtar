@@ -191,7 +191,7 @@ func on_gunshot_heard(gun_pos: Vector3) -> void:
 func take_damage(amount: float) -> void:
 	health -= amount
 	current_state = State.CHASE
-	if is_instance_valid(target_player):
+	if not is_instance_valid(target_player):
 		target_player = get_tree().get_first_node_in_group("player") as PlayerController
 
 	if health <= 0.0:

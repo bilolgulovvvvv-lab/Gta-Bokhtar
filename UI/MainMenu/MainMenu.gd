@@ -17,7 +17,33 @@ var sens_slider: HSlider
 var shadows_check: CheckBox
 var fog_check: CheckBox
 
+const SETTINGS_PATH: String = "user://settings.cfg"
+
+static func get_setting(key: String, default_value: Variant) -> Variant:
+	var config: ConfigFile = ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return default_value
+	return config.get_value("settings", key, default_value)
+
+static func apply_audio_settings() -> void:
+	var master: float = float(get_setting("master_volume", 0.8))
+	var sfx: float = float(get_setting("sfx_volume", 0.9))
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master * sfx, 0.0001)))
+
+func _save_settings() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("settings", "master_volume", master_slider.value)
+	config.set_value("settings", "sfx_volume", sfx_slider.value)
+	config.set_value("settings", "sensitivity", sens_slider.value)
+	config.set_value("settings", "shadows", shadows_check.button_pressed)
+	var error: Error = config.save(SETTINGS_PATH)
+	if error != OK:
+		push_error("Танзимот сабт нашуд: %s" % error_string(error))
+	apply_audio_settings()
+
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	apply_audio_settings()
 	_setup_audio()
 	_build_ui()
 
@@ -161,7 +187,8 @@ func _build_settings_panel() -> void:
 	master_slider = HSlider.new()
 	master_slider.min_value = 0.0
 	master_slider.max_value = 1.0
-	master_slider.value = 0.8
+	master_slider.step = 0.05
+	master_slider.value = float(get_setting("master_volume", 0.8))
 	vbox.add_child(master_slider)
 
 	# SFX Volume
@@ -171,7 +198,8 @@ func _build_settings_panel() -> void:
 	sfx_slider = HSlider.new()
 	sfx_slider.min_value = 0.0
 	sfx_slider.max_value = 1.0
-	sfx_slider.value = 0.9
+	sfx_slider.step = 0.05
+	sfx_slider.value = float(get_setting("sfx_volume", 0.9))
 	vbox.add_child(sfx_slider)
 
 	# Camera Sensitivity
@@ -181,13 +209,14 @@ func _build_settings_panel() -> void:
 	sens_slider = HSlider.new()
 	sens_slider.min_value = 0.5
 	sens_slider.max_value = 2.5
-	sens_slider.value = 1.0
+	sens_slider.step = 0.05
+	sens_slider.value = float(get_setting("sensitivity", 1.0))
 	vbox.add_child(sens_slider)
 
 	# Shadows Checkbox
 	shadows_check = CheckBox.new()
 	shadows_check.text = "Сояҳои воқеии 3D (Shadows On/Off)"
-	shadows_check.button_pressed = true
+	shadows_check.button_pressed = bool(get_setting("shadows", true))
 	vbox.add_child(shadows_check)
 
 	# Close button
@@ -197,6 +226,7 @@ func _build_settings_panel() -> void:
 	btn_back.size = Vector2(410.0, 44.0)
 	btn_back.pressed.connect(func():
 		_play_click()
+		_save_settings()
 		settings_panel.visible = false
 	)
 	settings_panel.add_child(btn_back)

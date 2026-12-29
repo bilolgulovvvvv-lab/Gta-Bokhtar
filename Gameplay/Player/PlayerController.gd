@@ -58,6 +58,9 @@ var interaction_queued: bool = false
 var current_vehicle: VehicleController
 var gunshot_sound_player: AudioStreamPlayer3D
 var crime_cooldown_timer: float = 0.0
+var respawn_position: Vector3 = Vector3(0.0, 1.5, 8.0)
+const ARREST_POSITION: Vector3 = Vector3(12.0, 1.5, 4.0) # Пойгоҳи шӯъбаи милитсия
+const FALL_LIMIT_Y: float = -60.0
 
 # Садоҳои аслиҳа
 var weapon_sounds: Dictionary = {}
@@ -75,6 +78,9 @@ var mobile_crouch_pressed: bool = false
 
 func _ready() -> void:
 	add_to_group("player")
+	var sensitivity_scale: float = float(MainMenu.get_setting("sensitivity", 1.0))
+	mouse_sensitivity *= sensitivity_scale
+	touch_sensitivity *= sensitivity_scale
 	_setup_audio()
 	# Ҳамеша HUD-ро барои Crosshair, Health, ва Назорати бозӣ бор мекунем
 	if get_tree().get_first_node_in_group("mobile_hud") == null:
@@ -153,6 +159,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			cycle_weapon()
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# Ламси экран (touch) дар мобилӣ тир намепаррад — барои он тугмаи FIRE ҳаст
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		if OS.has_feature("pc") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
 		fire()
 
 func _physics_process(delta: float) -> void:
@@ -165,6 +177,9 @@ func _physics_process(delta: float) -> void:
 				crime_cooldown_timer = 20.0
 
 	if is_instance_valid(current_vehicle):
+		# Бозигар бо мошин ҳаракат мекунад (барои миссия, дӯкон, полис, радар ва сабт)
+		global_position = current_vehicle.global_position
+		velocity = Vector3.ZERO
 		current_vehicle.set_mobile_move_input(mobile_move_input)
 		current_vehicle.set_mobile_run_pressed(mobile_run_pressed)
 		current_vehicle.set_mobile_brake_pressed(mobile_brake_pressed)
@@ -179,6 +194,8 @@ func _physics_process(delta: float) -> void:
 	update_camera()
 	update_animation()
 	move_and_slide()
+	if global_position.y < FALL_LIMIT_Y:
+		_teleport_to(respawn_position)
 
 # ---------- Функсияҳои худи Player ----------
 
@@ -254,7 +271,17 @@ func move(delta: float) -> void:
 func update_camera() -> void:
 	if camera_pivot == null:
 		return
-	camera_pivot.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
+	var yaw: float = camera_yaw
+	if is_instance_valid(current_vehicle):
+		# Мошин ба +Z меравад, камера бояд аз қафои мошин нигоҳ кунад
+		yaw += PI
+	camera_pivot.rotation = Vector3(camera_pitch, yaw, 0.0)
+
+func get_view_forward() -> Vector3:
+	var camera: Camera3D = _get_player_camera()
+	if camera == null:
+		return Vector3.FORWARD
+	return -camera.global_transform.basis.z
 
 func update_animation() -> void:
 	if animation_player == null:
@@ -363,6 +390,7 @@ func _fire_in_camera_direction() -> void:
 		WeaponType.SHOTGUN: damage = 16.0 # 16 x 6 pellets = 96 max damage!
 
 	var hit_enemy: bool = false
+	var hit_pedestrian: bool = false
 	for p in range(pellets_count):
 		var spread: Vector3 = Vector3.ZERO
 		if current_weapon == WeaponType.SHOTGUN:
@@ -382,7 +410,10 @@ func _fire_in_camera_direction() -> void:
 			target.call("take_damage", damage)
 			hit_enemy = true
 			if target is Pedestrian:
-				add_crime_stars(1) # Зарба ба шаҳрвандон = ситораи полис!
+				hit_pedestrian = true
+
+	if hit_pedestrian:
+		add_crime_stars(1) # Зарба ба шаҳрвандон = як ситора барои ҳар тир (на барои ҳар сочма)
 
 	if hit_enemy:
 		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
@@ -408,7 +439,9 @@ func _on_player_died() -> void:
 	health = max_health
 	armor = 50.0
 	cash = maxi(cash - 100, 0)
-	position = Vector3(0.0, 1.5, 8.0)
+	wanted_level = 0
+	crime_cooldown_timer = 0.0
+	_teleport_to(respawn_position)
 
 func get_arrested() -> void:
 	# Бозигар аз тарафи полис дастгир шуд (BUSTED)
@@ -417,10 +450,16 @@ func get_arrested() -> void:
 	cash = maxi(cash - 250, 0)
 	health = max_health
 	armor = 25.0
-	position = Vector3(12.0, 1.5, 4.0) # Пойгоҳи шӯъбаи милитсия
+	_teleport_to(ARREST_POSITION)
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_busted_banner"):
 		hud.call("show_busted_banner")
+
+func _teleport_to(target_position: Vector3) -> void:
+	if is_instance_valid(current_vehicle):
+		current_vehicle.exit_vehicle()
+	global_position = target_position
+	velocity = Vector3.ZERO
 
 func _interact_in_camera_direction() -> void:
 	var camera: Camera3D = _get_player_camera()

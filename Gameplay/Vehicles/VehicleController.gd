@@ -88,7 +88,8 @@ func _physics_process(delta: float) -> void:
 		brake = 2.0
 		_stop_acceleration_sound()
 
-	var steering_input: float = input.x
+	# Дар VehicleBody3D steering-и мусбат = ба чап; барои ҳамин D (рост) манфӣ аст
+	var steering_input: float = -input.x
 	var target_steering: float = clampf(steering_input * steering_limit * speed_scale, -steering_limit, steering_limit)
 	steering = move_toward(steering, target_steering, 2.2 * delta)
 
@@ -147,6 +148,7 @@ func enter_vehicle(player: PlayerController) -> void:
 	is_controlled = true
 	ai_traffic_enabled = false
 	player.current_vehicle = self
+	player.camera_yaw = 0.0
 	player.velocity = Vector3.ZERO
 	player.visible = false
 	player.set_collision_layer_value(1, false)
@@ -176,6 +178,8 @@ func exit_vehicle() -> void:
 	if camera_pivot != null:
 		camera_pivot.reparent(player)
 		camera_pivot.position = Vector3(0.0, 1.7, 0.0)
+	# Самти камераро баъд аз фуромадан ҳамон тавр нигоҳ медорем
+	player.camera_yaw = rotation.y + PI + player.camera_yaw
 
 	var exit_basis: Basis = global_transform.basis
 	var exit_position: Vector3 = global_position + exit_basis.x * 2.2 + Vector3(0.0, 1.0, 0.0)

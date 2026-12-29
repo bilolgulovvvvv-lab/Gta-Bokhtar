@@ -184,8 +184,9 @@ func _spawn_mission_targets() -> void:
 		var enemy: Enemy = Enemy.new()
 		enemy.name = "TurfWarTarget%d" % i
 		enemy.is_mission_target = true
+		# Мавқеъро пеш аз add_child медиҳем, то патрул аз ҳамин ҷо сар шавад
+		enemy.position = target_destination + offsets[i]
 		get_parent().add_child(enemy)
-		enemy.global_position = target_destination + offsets[i]
 
 func _clear_mission_targets() -> void:
 	for enemy in get_tree().get_nodes_in_group("mission_targets"):

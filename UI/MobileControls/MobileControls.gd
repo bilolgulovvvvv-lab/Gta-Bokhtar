@@ -164,8 +164,10 @@ class RadarView extends Control:
 				draw_circle(center + off_e, 3.0, Color(1.0, 0.2, 0.2))
 
 		# Нишондиҳандаи бозигар
-		var cam_yaw: float = hud.player.camera_yaw
-		var arrow_dir: Vector2 = Vector2(sin(cam_yaw), -cos(cam_yaw)).normalized()
+		# Самти воқеии камера дар ҷаҳон (ҳам пиёда, ҳам дар мошин)
+		var view_forward: Vector3 = hud.player.get_view_forward()
+		var arrow_dir: Vector2 = Vector2(view_forward.x, view_forward.z)
+		arrow_dir = arrow_dir.normalized() if arrow_dir.length() > 0.001 else Vector2.UP
 		var p1: Vector2 = center + arrow_dir * 8.0
 		var p2: Vector2 = center + Vector2(-arrow_dir.y, arrow_dir.x) * 4.0 - arrow_dir * 5.0
 		var p3: Vector2 = center - Vector2(-arrow_dir.y, arrow_dir.x) * 4.0 - arrow_dir * 5.0
@@ -263,14 +265,25 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_M:
+		var handled: bool = true
+		if event.keycode == KEY_ESCAPE and shop_modal != null and shop_modal.visible:
+			close_shop()
+		elif event.keycode == KEY_ESCAPE and map_is_open:
+			toggle_map()
+		elif event.keycode == KEY_M:
 			toggle_map()
 		elif event.keycode == KEY_Q:
+			# Танҳо ин ҷо иҷро мешавад — пештар PlayerController ҳам Q-ро мегирифт ва силоҳ ду маротиба иваз мешуд
 			_on_weapon_cycle()
 		elif event.keycode == KEY_F5:
 			_on_save_pressed()
-		elif event.keycode == KEY_E and shop_prompt_button != null and shop_prompt_button.visible:
+		elif event.keycode == KEY_E and shop_prompt_button != null and shop_prompt_button.visible and (shop_modal == null or not shop_modal.visible):
 			open_shop()
+		else:
+			handled = false
+		if handled:
+			get_viewport().set_input_as_handled()
+			return
 
 	if not layout_mode:
 		return
@@ -530,6 +543,13 @@ func toggle_map() -> void:
 	map_is_open = not map_is_open
 	if map_modal != null:
 		map_modal.visible = map_is_open
+	_update_mouse_mode()
+
+func _update_mouse_mode() -> void:
+	if not OS.has_feature("pc"):
+		return
+	var menu_open: bool = map_is_open or (shop_modal != null and shop_modal.visible)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 
 func _on_save_pressed() -> void:
 	if is_instance_valid(player):
@@ -584,6 +604,8 @@ func _build_shop_modal() -> void:
 func set_shop_prompt(active: bool, s_name: String, s_type: int) -> void:
 	active_shop_type = s_type
 	active_shop_name = s_name
+	if not active and shop_modal != null and shop_modal.visible:
+		close_shop()
 	if shop_prompt_button != null:
 		shop_prompt_button.visible = active
 		if active:
@@ -618,6 +640,7 @@ func open_shop() -> void:
 			_add_shop_item_btn(item_text, _purchase_vehicle.bind(vehicle_id), not owned)
 
 	shop_modal.visible = true
+	_update_mouse_mode()
 
 func _purchase_vehicle(vehicle_id: String) -> void:
 	var shop_manager: ShopManager = get_tree().get_first_node_in_group("shop_manager") as ShopManager
@@ -636,6 +659,7 @@ func _add_shop_item_btn(text: String, callback: Callable, enabled: bool = true) 
 func close_shop() -> void:
 	if shop_modal != null:
 		shop_modal.visible = false
+	_update_mouse_mode()
 
 func _on_weapon_cycle() -> void:
 	if is_instance_valid(player):
@@ -762,6 +786,15 @@ func _add_action_button(key: String, text: String, color: Color, pressed: Callab
 	button.button_down.connect(pressed)
 	if released.is_valid():
 		button.button_up.connect(released)
+	# Ангушти дуюм/сеюм: Button танҳо ангушти аввалро (ҳамчун муш) мефаҳмад,
+	# барои ҳамин дар вақти истифодаи джойстик FIRE/RUN кор намекард
+	button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventScreenTouch and event.index != 0:
+			if event.pressed:
+				pressed.call()
+			elif released.is_valid():
+				released.call()
+	)
 	_add_game_control(key, button)
 
 func _make_button(text: String, color: Color, button_size: Vector2) -> Button:

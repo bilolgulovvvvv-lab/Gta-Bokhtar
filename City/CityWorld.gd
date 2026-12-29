@@ -152,7 +152,7 @@ func _create_lighting() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
 	sun.light_energy = 1.3
-	sun.shadow_enabled = true
+	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
 	add_child(sun)
 
 	var day_night: DayNightCycle = DayNightCycleScript.new()
@@ -183,8 +183,9 @@ func _create_player(spawn_position: Vector3) -> void:
 	player.name = "Player"
 	player.set_script(PlayerControllerScript)
 	player.position = spawn_position
-	add_child(player)
+	player.set("respawn_position", spawn_position)
 
+	# Қисмҳои бозигарро ПЕШ аз add_child месозем, то @onready (CameraPivot, Model) дуруст пайдо шаванд
 	var body_collision: CollisionShape3D = CollisionShape3D.new()
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
 	capsule.radius = 0.35
@@ -214,6 +215,8 @@ func _create_player(spawn_position: Vector3) -> void:
 	camera.current = true
 	camera_pivot.add_child(camera)
 	camera_pivot.position.y = 1.7
+
+	add_child(player)
 
 func _standard_material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
