@@ -19,6 +19,7 @@ const DayNightCycleScript: GDScript = preload("res://City/DayNightCycle.gd")
 const ShopManagerScript: GDScript = preload("res://Gameplay/Economy/ShopManager.gd")
 const PedestrianScript: GDScript = preload("res://Gameplay/Pedestrians/Pedestrian.gd")
 const EnemyScript: GDScript = preload("res://Gameplay/Enemies/Enemy.gd")
+const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLight.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
 	"res://Gameplay/Vehicles/red-sports-car.glb",
@@ -44,6 +45,7 @@ func _ready() -> void:
 		spawn_position.y = _get_ground_height(spawn_position, spawn_position.y) + 1.0
 	_create_player(spawn_position)
 	_create_trees(map_loaded)
+	_create_traffic_lights(map_loaded)
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
 	_create_enemies(map_loaded)
@@ -297,6 +299,24 @@ func _create_trees(map_loaded: bool) -> void:
 				tree_3d.position.y = _get_ground_height(tree_3d.position, 0.0)
 			tree_3d.scale = Vector3.ONE * 0.7
 		add_child(tree)
+
+func _create_traffic_lights(map_loaded: bool) -> void:
+	# 4 светофор дар чорроҳаи марказӣ, дуто-дуто навбатӣ кор мекунанд
+	var spots: Array = [
+		[Vector3(6.0, 0.0, 6.0), 0.0, 0.0],
+		[Vector3(-6.0, 0.0, -6.0), PI, 0.0],
+		[Vector3(6.0, 0.0, -6.0), -PI * 0.5, 8.0],
+		[Vector3(-6.0, 0.0, 6.0), PI * 0.5, 8.0],
+	]
+	for i in range(spots.size()):
+		var light: Node3D = TrafficLightScript.new()
+		light.name = "TrafficLight%d" % i
+		light.position = spots[i][0]
+		if map_loaded:
+			light.position.y = _get_ground_height(light.position, 0.0)
+		light.rotation.y = spots[i][1]
+		light.set("phase_offset", spots[i][2])
+		add_child(light)
 
 func _create_pedestrians(map_loaded: bool) -> void:
 	var ped_spawns: Array[Vector3] = [
