@@ -16,6 +16,8 @@ const TRAFFIC_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/red-sports-car.glb",
 	"res://Gameplay/Vehicles/black-sports-car.glb",
 	"res://Gameplay/Vehicles/gold-sports-car.glb",
+	"res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb",
+	"res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb",
 ]
 
 @export var max_traffic: int = 10
