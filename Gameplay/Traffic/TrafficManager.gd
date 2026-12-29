@@ -20,9 +20,9 @@ const TRAFFIC_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb",
 ]
 
-@export var max_traffic: int = 10
-@export var spawn_min_distance: float = 55.0
-@export var spawn_max_distance: float = 140.0
+@export var max_traffic: int = 14
+@export var spawn_min_distance: float = 35.0
+@export var spawn_max_distance: float = 170.0
 @export var despawn_distance: float = 230.0
 
 var player: PlayerController
@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 	tick_timer -= delta
 	if tick_timer > 0.0:
 		return
-	tick_timer = 1.0
+	tick_timer = 0.5
 	if not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player") as PlayerController
 		if player == null:
@@ -72,7 +72,7 @@ func _cleanup() -> void:
 
 func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 	var world: World3D = player.get_world_3d()
-	for attempt in range(24):
+	for attempt in range(80):
 		var angle: float = randf() * TAU
 		var dist: float = randf_range(min_dist, max_dist)
 		var probe: Vector3 = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * dist
@@ -91,6 +91,10 @@ func _vehicle_near(pos: Vector3, radius: float) -> bool:
 	return false
 
 func _update_traffic() -> void:
+	for n in range(2):
+		_spawn_one_traffic_car()
+
+func _spawn_one_traffic_car() -> void:
 	if traffic_cars.size() >= max_traffic:
 		return
 	var spot: Dictionary = _find_spawn_point(spawn_min_distance, spawn_max_distance)
