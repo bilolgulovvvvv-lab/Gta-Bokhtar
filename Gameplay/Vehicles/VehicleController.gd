@@ -351,14 +351,33 @@ func _create_wheels() -> void:
 		var wheel_mesh: MeshInstance3D = MeshInstance3D.new()
 		wheel_mesh.name = "Mesh"
 		var wheel_cylinder: CylinderMesh = CylinderMesh.new()
-		wheel_cylinder.top_radius = 0.38
-		wheel_cylinder.bottom_radius = 0.38
-		wheel_cylinder.height = 0.24
-		wheel_cylinder.radial_segments = 16
+		wheel_cylinder.top_radius = 0.34
+		wheel_cylinder.bottom_radius = 0.34
+		wheel_cylinder.height = 0.22
+		wheel_cylinder.radial_segments = 24
 		wheel_mesh.mesh = wheel_cylinder
 		wheel_mesh.rotation_degrees.z = 90.0
-		wheel_mesh.material_override = _standard_material(Color(0.035, 0.035, 0.045), 0.4, 0.05)
+		wheel_mesh.material_override = _standard_material(Color(0.03, 0.03, 0.035), 0.9, 0.0)
 		wheel.add_child(wheel_mesh)
+		# Диски нуқрагӣ бо спитсаҳо
+		var rim: MeshInstance3D = MeshInstance3D.new()
+		var rim_cylinder: CylinderMesh = CylinderMesh.new()
+		rim_cylinder.top_radius = 0.20
+		rim_cylinder.bottom_radius = 0.20
+		rim_cylinder.height = 0.23
+		rim_cylinder.radial_segments = 20
+		rim.mesh = rim_cylinder
+		rim.rotation_degrees.z = 90.0
+		rim.material_override = _standard_material(Color(0.75, 0.77, 0.80), 0.25, 0.9)
+		wheel.add_child(rim)
+		for k in range(5):
+			var spoke: MeshInstance3D = MeshInstance3D.new()
+			var spoke_mesh: BoxMesh = BoxMesh.new()
+			spoke_mesh.size = Vector3(0.24, 0.34, 0.06)
+			spoke.mesh = spoke_mesh
+			spoke.rotation.x = TAU * float(k) / 5.0
+			spoke.material_override = _standard_material(Color(0.15, 0.15, 0.17), 0.4, 0.6)
+			wheel.add_child(spoke)
 
 func _create_model() -> void:
 	var model: Node3D = Node3D.new()
@@ -429,8 +448,26 @@ func _standard_material(color: Color, roughness: float, metallic: float) -> Stan
 	return material
 
 func _sanitize_loaded_meshes(node: Node) -> void:
+	# Ранги тана: агар модел хокистарӣ бошад, ранги зинда медиҳем
+	var paints: Array[Color] = [Color(0.65, 0.05, 0.05), Color(0.05, 0.20, 0.65),
+		Color(0.90, 0.90, 0.92), Color(0.05, 0.05, 0.07), Color(0.85, 0.60, 0.05),
+		Color(0.05, 0.45, 0.25)]
+	var paint: Color = paints[abs(hash(model_resource_path)) % paints.size()]
 	for child in node.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance: MeshInstance3D = child as MeshInstance3D
+		if mesh_instance != null and mesh_instance.mesh != null:
+			for s in range(mesh_instance.mesh.get_surface_count()):
+				var mat: Material = mesh_instance.mesh.surface_get_material(s)
+				if mat is BaseMaterial3D:
+					var base := mat as BaseMaterial3D
+					var c: Color = base.albedo_color
+					var sat: float = maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))
+					if sat < 0.12 and c.r > 0.30:
+						var copy := base.duplicate() as BaseMaterial3D
+						copy.albedo_color = paint
+						copy.metallic = 0.6
+						copy.roughness = 0.3
+						mesh_instance.set_surface_override_material(s, copy)
 		if mesh_instance != null and mesh_instance.mesh == null:
 			var fallback_mesh: BoxMesh = BoxMesh.new()
 			fallback_mesh.size = Vector3(1.5, 0.5, 3.5)
