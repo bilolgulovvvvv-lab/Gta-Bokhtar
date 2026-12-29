@@ -96,11 +96,42 @@ func _load_bokhtar_map() -> bool:
 		# Коллизия барои ҳамаи харитаҳо, на танҳо DEM:
 		# бе он бозигар ва мошин аз замин меафтанд.
 		_add_terrain_collision(map_instance)
+		_beautify_map(map_instance)
 		add_child(map_instance)
 		return true
 	else:
 		push_error("Unsupported Bokhtar map resource: " + map_path)
 		return false
+
+# Ранги роҳ/заминро ториктар мекунем, то сафед нашавад
+func _beautify_map(map_root: Node) -> void:
+	for node in map_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var tint := Color.WHITE
+		if mi.name.contains("Road_Asphalt"):
+			tint = Color(0.32, 0.32, 0.35)
+		elif mi.name.contains("Road_Gravel"):
+			tint = Color(0.55, 0.48, 0.38)
+		elif mi.name.contains("Sidewalk"):
+			tint = Color(0.62, 0.62, 0.60)
+		elif mi.name.contains("Plaza") or mi.name.contains("Square"):
+			tint = Color(0.58, 0.54, 0.48)
+		elif mi.name.contains("Ground") or mi.name.contains("Terrain") or mi.name.contains("Landuse") or mi.name.contains("Pedestrian"):
+			tint = Color(0.62, 0.56, 0.44)
+		elif mi.name.contains("Trees") or mi.name.contains("Park"):
+			tint = Color(0.55, 0.85, 0.45)
+		if tint == Color.WHITE:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_surface_override_material(s)
+			if mat == null:
+				mat = mi.mesh.surface_get_material(s)
+			if mat is BaseMaterial3D:
+				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+				copy.albedo_color = tint
+				mi.set_surface_override_material(s, copy)
 
 func _add_terrain_collision(map_root: Node) -> void:
 	var mesh_nodes: Array[Node] = map_root.find_children("*", "MeshInstance3D", true, false)
@@ -143,15 +174,32 @@ func _create_lighting() -> void:
 	var world_environment: WorldEnvironment = WorldEnvironment.new()
 	world_environment.name = "WorldEnvironment"
 	var environment: Environment = Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.42, 0.68, 0.88)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_color = Color(0.74, 0.82, 0.88)
-	environment.ambient_light_energy = 0.55
+	# Осмони градиентӣ мисли GTA: кабуд дар боло, гарм дар уфуқ
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.42, 0.78)
+	sky_material.sky_horizon_color = Color(0.72, 0.82, 0.90)
+	sky_material.ground_bottom_color = Color(0.32, 0.28, 0.22)
+	sky_material.ground_horizon_color = Color(0.72, 0.80, 0.86)
+	sky_material.sun_angle_max = 18.0
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.55, 0.65, 0.75)
+	environment.ambient_light_energy = 0.45
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.66, 0.76, 0.82)
-	environment.fog_density = 0.004
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_light_color = Color(0.70, 0.80, 0.88)
+	environment.fog_depth_begin = 180.0
+	environment.fog_depth_end = 650.0
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = 0.92
+	environment.adjustment_enabled = true
+	environment.adjustment_brightness = 1.0
+	environment.adjustment_contrast = 1.08
+	environment.adjustment_saturation = 1.18
 	# Дар телефон эффектҳои вазнин хомӯшанд, то бозӣ лаг накунад
 	var is_mobile: bool = OS.has_feature("mobile")
 	environment.ssao_enabled = not is_mobile
@@ -169,7 +217,8 @@ func _create_lighting() -> void:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
-	sun.light_energy = 1.3
+	sun.light_energy = 1.05
+	sun.light_color = Color(1.0, 0.94, 0.84)
 	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
 	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
