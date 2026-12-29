@@ -121,9 +121,9 @@ func _beautify_map(map_root: Node) -> void:
 		elif mi.name.contains("Sidewalk"):
 			tint = Color(0.62, 0.62, 0.60)
 		elif mi.name.contains("Plaza") or mi.name.contains("Square"):
-			tint = Color(0.58, 0.54, 0.48)
+			tint = Color(0.45, 0.42, 0.37)
 		elif mi.name.contains("Ground") or mi.name.contains("Terrain") or mi.name.contains("Landuse") or mi.name.contains("Pedestrian"):
-			tint = Color(0.62, 0.56, 0.44)
+			tint = Color(0.48, 0.43, 0.34)
 		elif mi.name.contains("Trees") or mi.name.contains("Park"):
 			tint = Color(0.55, 0.85, 0.45)
 		elif mi.name.contains("Building") and mi.name.contains("Glass"):
@@ -199,7 +199,7 @@ func _create_lighting() -> void:
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.55, 0.65, 0.75)
-	environment.ambient_light_energy = 0.45
+	environment.ambient_light_energy = 0.32
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
@@ -207,7 +207,7 @@ func _create_lighting() -> void:
 	environment.fog_depth_begin = 180.0
 	environment.fog_depth_end = 650.0
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 0.92
+	environment.tonemap_exposure = 0.80
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.0
 	environment.adjustment_contrast = 1.08
@@ -498,16 +498,11 @@ func _create_traffic_lights(map_loaded: bool) -> void:
 		add_child(light)
 
 func _create_pedestrians(map_loaded: bool) -> void:
-	var ped_spawns: Array[Vector3] = [
-		Vector3(8.0, 0.5, 6.0),
-		Vector3(-8.0, 0.5, 12.0),
-		Vector3(12.0, 0.5, 18.0),
-		Vector3(-12.0, 0.5, -6.0),
-		Vector3(6.0, 0.5, -16.0),
-		Vector3(-7.0, 0.5, 26.0),
-		Vector3(15.0, 0.5, -12.0),
-		Vector3(-14.0, 0.5, -20.0),
-	]
+	var ped_spawns: Array[Vector3] = []
+	for i in range(16):
+		var angle: float = TAU * float(i) / 16.0
+		var radius: float = 12.0 + 9.0 * float(i % 5)
+		ped_spawns.append(Vector3(cos(angle) * radius, 0.5, sin(angle) * radius))
 	for i in range(ped_spawns.size()):
 		var ped: CharacterBody3D = PedestrianScript.new()
 		ped.name = "Pedestrian%d" % i
