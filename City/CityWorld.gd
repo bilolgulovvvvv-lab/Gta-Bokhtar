@@ -108,6 +108,10 @@ func _beautify_map(map_root: Node) -> void:
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
+		# Дарахтҳои чоркунҷаи харитаро пинҳон мекунем, ба ҷояшон дарахти реалистӣ мегузорем
+		if mi.name.contains("Tree_Conifer") or mi.name.contains("Tree_Chinar"):
+			mi.visible = false
+			continue
 		var tint := Color.WHITE
 		if mi.name.contains("Road_Asphalt"):
 			tint = Color(0.32, 0.32, 0.35)
@@ -369,6 +373,48 @@ func _create_trees(map_loaded: bool) -> void:
 					copy.roughness = 0.9
 					mi.set_surface_override_material(s, copy)
 		add_child(tree)
+
+	# Дарахтҳо дар канори роҳҳо дар тамоми маркази шаҳр, на танҳо майдон
+	if map_loaded:
+		await get_tree().physics_frame
+		var world: World3D = get_world_3d()
+		var placed: int = 0
+		for gx in range(-160, 161, 32):
+			for gz in range(-160, 161, 32):
+				if placed >= 36:
+					break
+				var probe := Vector3(float(gx), 2.0, float(gz))
+				if not WorldUtil.is_road(world, probe):
+					continue
+				var spot := probe + Vector3(7.0, 0.0, 7.0)
+				if WorldUtil.is_road(world, spot):
+					continue
+				var road_tree: Node = (resource as PackedScene).instantiate()
+				road_tree.name = "RoadTree%d" % placed
+				if road_tree is Node3D:
+					var rt := road_tree as Node3D
+					rt.position = Vector3(spot.x, _get_ground_height(spot, 0.0), spot.z)
+					rt.scale = Vector3.ONE * (0.6 + 0.07 * float(placed % 3))
+					rt.rotation.y = float(placed) * 0.77
+				_tint_tree(road_tree)
+				add_child(road_tree)
+				placed += 1
+
+func _tint_tree(tree: Node) -> void:
+	for node in tree.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.mesh.surface_get_material(s)
+			if mat is BaseMaterial3D:
+				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+				if copy.resource_name.to_lower().contains("leav"):
+					copy.albedo_color = Color(0.25, 0.62, 0.22)
+				elif copy.resource_name.to_lower().contains("bark"):
+					copy.albedo_color = Color(0.42, 0.28, 0.16)
+				copy.roughness = 0.9
+				mi.set_surface_override_material(s, copy)
 
 func _create_traffic_lights(map_loaded: bool) -> void:
 	# 4 светофор дар чорроҳаи марказӣ, дуто-дуто навбатӣ кор мекунанд
