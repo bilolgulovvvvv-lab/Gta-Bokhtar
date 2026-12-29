@@ -9,8 +9,8 @@ run/main_scene="res://UI/MainMenu/MainMenu.tscn"
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
+window/size/viewport_width=1280
+window/size/viewport_height=720
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
@@ -19,3 +19,12 @@ window/stretch/aspect="expand"
 [input_devices]
 
 pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+scaling_3d/scale=0.85
+anti_aliasing/quality/msaa_3d=0
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.42, 0.68, 0.88, 1)
