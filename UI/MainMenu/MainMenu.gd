@@ -1,0 +1,291 @@
+extends Control
+class_name MainMenu
+
+# GTA-BOKHTAR
+# UI/MainMenu/MainMenu.gd
+# Менюи асосӣ ва танзимот бо сабки GTA San Andreas (Шаҳри Бохтар)
+
+@onready var main_buttons_container: VBoxContainer
+@onready var settings_panel: Panel
+@onready var controls_panel: Panel
+@onready var about_panel: Panel
+@onready var click_audio: AudioStreamPlayer
+
+var master_slider: HSlider
+var sfx_slider: HSlider
+var sens_slider: HSlider
+var shadows_check: CheckBox
+var fog_check: CheckBox
+
+func _ready() -> void:
+	_setup_audio()
+	_build_ui()
+
+func _setup_audio() -> void:
+	click_audio = AudioStreamPlayer.new()
+	click_audio.name = "ClickAudio"
+	if ResourceLoader.exists("res://Audio/UI/click.wav"):
+		click_audio.stream = load("res://Audio/UI/click.wav")
+	click_audio.volume_db = -2.0
+	add_child(click_audio)
+
+func _play_click() -> void:
+	if click_audio != null:
+		click_audio.play()
+
+func _build_ui() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# Заминаи сиёҳтоби GTA бо винетка
+	var bg: ColorRect = ColorRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.04, 0.07, 0.11, 0.96)
+	add_child(bg)
+
+	# Сарлавҳаи боҳашамати GTA: BOKHTAR
+	var title_box: VBoxContainer = VBoxContainer.new()
+	title_box.position = Vector2(80.0, 70.0)
+	add_child(title_box)
+
+	var title: Label = Label.new()
+	title.text = "GTA: BOKHTAR"
+	title.add_theme_font_size_override("font_size", 54)
+	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22)) # Ранги тиллоии GTA
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
+	title.add_theme_constant_override("shadow_offset_x", 4)
+	title.add_theme_constant_override("shadow_offset_y", 4)
+	title_box.add_child(title)
+
+	var subtitle: Label = Label.new()
+	subtitle.text = "ШАҲРИ БОХТАР — SAN ANDREAS EDITION"
+	subtitle.add_theme_font_size_override("font_size", 18)
+	subtitle.add_theme_color_override("font_color", Color(0.38, 0.74, 0.96))
+	subtitle.add_theme_constant_override("shadow_offset_x", 2)
+	subtitle.add_theme_constant_override("shadow_offset_y", 2)
+	title_box.add_child(subtitle)
+
+	# Менюи тугмаҳои асосӣ
+	main_buttons_container = VBoxContainer.new()
+	main_buttons_container.position = Vector2(80.0, 240.0)
+	main_buttons_container.add_theme_constant_override("separation", 14)
+	add_child(main_buttons_container)
+
+	if SaveManager.has_save_file():
+		_add_menu_button("▶  ИДОМАИ БОЗӢ (CONTINUE)", _on_start_pressed)
+		_add_menu_button("🔄  БОЗИИ НАВ (NEW GAME)", _on_new_game_pressed)
+	else:
+		_add_menu_button("▶  ОҒОЗИ БОЗӢ (START GAME)", _on_start_pressed)
+
+	_add_menu_button("⚙  ТАНЗИМОТ (SETTINGS)", _on_settings_pressed)
+	_add_menu_button("🎮  ИДОРАКУНӢ (CONTROLS)", _on_controls_pressed)
+	_add_menu_button("ℹ  ДАР БОРАИ БОЗӢ (ABOUT)", _on_about_pressed)
+	_add_menu_button("✖  БАРОМАД (EXIT)", _on_exit_pressed)
+
+	_build_settings_panel()
+	_build_controls_panel()
+	_build_about_panel()
+
+func _add_menu_button(text: String, callback: Callable) -> Button:
+	var btn: Button = Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(360.0, 52.0)
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.24)) # Зард ҳангоми нишон додан
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.focus_mode = Control.FOCUS_NONE
+
+	var normal: StyleBoxFlat = StyleBoxFlat.new()
+	normal.bg_color = Color(0.08, 0.14, 0.22, 0.75)
+	normal.corner_radius_top_left = 8
+	normal.corner_radius_top_right = 8
+	normal.corner_radius_bottom_left = 8
+	normal.corner_radius_bottom_right = 8
+	normal.border_width_left = 4
+	normal.border_color = Color(0.38, 0.74, 0.96, 0.5)
+	normal.content_margin_left = 18
+	btn.add_theme_stylebox_override("normal", normal)
+
+	var hover: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.14, 0.26, 0.40, 0.95)
+	hover.border_color = Color(0.96, 0.76, 0.22)
+	hover.border_width_left = 8
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+
+	btn.pressed.connect(func():
+		_play_click()
+		callback.call()
+	)
+	btn.mouse_entered.connect(_play_click)
+	main_buttons_container.add_child(btn)
+	return btn
+
+func _build_settings_panel() -> void:
+	settings_panel = Panel.new()
+	settings_panel.position = Vector2(480.0, 160.0)
+	settings_panel.size = Vector2(460.0, 420.0)
+	settings_panel.visible = false
+
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.10, 0.16, 0.96)
+	style.corner_radius_top_left = 16
+	style.corner_radius_top_right = 16
+	style.corner_radius_bottom_left = 16
+	style.corner_radius_bottom_right = 16
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color(0.96, 0.76, 0.22, 0.6)
+	settings_panel.add_theme_stylebox_override("panel", style)
+	add_child(settings_panel)
+
+	var title: Label = Label.new()
+	title.text = "ТАНЗИМОТИ БОЗӢ (SETTINGS)"
+	title.position = Vector2(24.0, 20.0)
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22))
+	settings_panel.add_child(title)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.position = Vector2(24.0, 70.0)
+	vbox.size = Vector2(410.0, 260.0)
+	vbox.add_theme_constant_override("separation", 16)
+	settings_panel.add_child(vbox)
+
+	# Master Volume
+	var lbl_vol: Label = Label.new()
+	lbl_vol.text = "Садои умумӣ (Master Volume):"
+	vbox.add_child(lbl_vol)
+	master_slider = HSlider.new()
+	master_slider.min_value = 0.0
+	master_slider.max_value = 1.0
+	master_slider.value = 0.8
+	vbox.add_child(master_slider)
+
+	# SFX Volume
+	var lbl_sfx: Label = Label.new()
+	lbl_sfx.text = "Эффектҳои тиру муҳаррик (SFX Volume):"
+	vbox.add_child(lbl_sfx)
+	sfx_slider = HSlider.new()
+	sfx_slider.min_value = 0.0
+	sfx_slider.max_value = 1.0
+	sfx_slider.value = 0.9
+	vbox.add_child(sfx_slider)
+
+	# Camera Sensitivity
+	var lbl_sens: Label = Label.new()
+	lbl_sens.text = "Ҳассосияти муш ва сенсор (Sensitivity):"
+	vbox.add_child(lbl_sens)
+	sens_slider = HSlider.new()
+	sens_slider.min_value = 0.5
+	sens_slider.max_value = 2.5
+	sens_slider.value = 1.0
+	vbox.add_child(sens_slider)
+
+	# Shadows Checkbox
+	shadows_check = CheckBox.new()
+	shadows_check.text = "Сояҳои воқеии 3D (Shadows On/Off)"
+	shadows_check.button_pressed = true
+	vbox.add_child(shadows_check)
+
+	# Close button
+	var btn_back: Button = Button.new()
+	btn_back.text = "САБТ КАРДАН ВА БОЗГАШТ"
+	btn_back.position = Vector2(24.0, 350.0)
+	btn_back.size = Vector2(410.0, 44.0)
+	btn_back.pressed.connect(func():
+		_play_click()
+		settings_panel.visible = false
+	)
+	settings_panel.add_child(btn_back)
+
+func _build_controls_panel() -> void:
+	controls_panel = Panel.new()
+	controls_panel.position = Vector2(480.0, 160.0)
+	controls_panel.size = Vector2(460.0, 420.0)
+	controls_panel.visible = false
+	controls_panel.add_theme_stylebox_override("panel", settings_panel.get_theme_stylebox("panel"))
+	add_child(controls_panel)
+
+	var title: Label = Label.new()
+	title.text = "ИДОРАКУНИИ GTA: BOKHTAR"
+	title.position = Vector2(24.0, 20.0)
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22))
+	controls_panel.add_child(title)
+
+	var info: Label = Label.new()
+	info.position = Vector2(24.0, 65.0)
+	info.size = Vector2(410.0, 270.0)
+	info.text = "• W / A / S / D — Ҳаракат / Ронандагӣ\n• Shift — Давидан / Суръати бештар (Nitro)\n• Space — Ҷаҳиш / Тормози дастӣ (Handbrake)\n• E ё тугмаи USE — Савор шудан ба ҳамаи мошинҳо\n• Муш (Left Click) ё FIRE — Тирпарронӣ бо пистолет\n• Ctrl ё CROUCH — Нишастан\n• Муш ё кашидани экран — Гардиши камера\n• Ҳамаи мошинҳо дар кӯчаҳо худкор ҳаракат мекунанд!"
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls_panel.add_child(info)
+
+	var btn_back: Button = Button.new()
+	btn_back.text = "ФАҲМИДАМ (БОЗГАШТ)"
+	btn_back.position = Vector2(24.0, 350.0)
+	btn_back.size = Vector2(410.0, 44.0)
+	btn_back.pressed.connect(func():
+		_play_click()
+		controls_panel.visible = false
+	)
+	controls_panel.add_child(btn_back)
+
+func _build_about_panel() -> void:
+	about_panel = Panel.new()
+	about_panel.position = Vector2(480.0, 160.0)
+	about_panel.size = Vector2(460.0, 420.0)
+	about_panel.visible = false
+	about_panel.add_theme_stylebox_override("panel", settings_panel.get_theme_stylebox("panel"))
+	add_child(about_panel)
+
+	var title: Label = Label.new()
+	title.text = "ДАР БОРАИ БОЗӢ (ABOUT)"
+	title.position = Vector2(24.0, 20.0)
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22))
+	about_panel.add_child(title)
+
+	var info: Label = Label.new()
+	info.position = Vector2(24.0, 65.0)
+	info.size = Vector2(410.0, 270.0)
+	info.text = "Бозии 'GTA: BOKHTAR' дар асоси харитаи воқеии 3D-и шаҳри Бохтар (масоҳати 20.6 км x 20.2 км) аз OpenStreetMap сохта шудааст.\n\nХусусиятҳо:\n• 7 модели мошинҳои пешрафтаи варзишӣ\n• Трафики худкори мошинҳо ва пиёдагардони шаҳр\n• Душманони мусаллаҳи шаҳрӣ ва мукофоти пулӣ\n• Физикаи воқеии овезаҳо ва ронандагӣ"
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about_panel.add_child(info)
+
+	var btn_back: Button = Button.new()
+	btn_back.text = "БОЗГАШТ"
+	btn_back.position = Vector2(24.0, 350.0)
+	btn_back.size = Vector2(410.0, 44.0)
+	btn_back.pressed.connect(func():
+		_play_click()
+		about_panel.visible = false
+	)
+	about_panel.add_child(btn_back)
+
+func _on_start_pressed() -> void:
+	get_tree().change_scene_to_file("res://City/Main.tscn")
+
+func _on_new_game_pressed() -> void:
+	SaveManager.delete_save_file()
+	get_tree().change_scene_to_file("res://City/Main.tscn")
+
+func _on_settings_pressed() -> void:
+	controls_panel.visible = false
+	about_panel.visible = false
+	settings_panel.visible = true
+
+func _on_controls_pressed() -> void:
+	settings_panel.visible = false
+	about_panel.visible = false
+	controls_panel.visible = true
+
+func _on_about_pressed() -> void:
+	settings_panel.visible = false
+	controls_panel.visible = false
+	about_panel.visible = true
+
+func _on_exit_pressed() -> void:
+	get_tree().quit()

@@ -9,6 +9,8 @@ class_name VehicleController
 @export var model_scale: float = 1.0
 @export var start_sound_path: String = ""
 @export var acceleration_sound_path: String = ""
+@export var ai_traffic_enabled: bool = true
+@export var traffic_speed_target: float = 16.0
 
 var is_controlled: bool = false
 var current_player: PlayerController
@@ -19,6 +21,9 @@ var mobile_brake_pressed: bool = false
 var model_resource_path: String = ""
 var start_sound_player: AudioStreamPlayer3D
 var acceleration_sound_player: AudioStreamPlayer3D
+var obstacle_raycast: RayCast3D
+var stuck_timer: float = 0.0
+var radio_system: RadioSystem
 
 func _ready() -> void:
 	add_to_group("drivable")
@@ -29,12 +34,27 @@ func _ready() -> void:
 	_create_wheels()
 	_create_model()
 	_create_audio()
+	_create_traffic_sensors()
+	radio_system = RadioSystem.new()
+	radio_system.name = "RadioSystem"
+	add_child(radio_system)
+
+func _create_traffic_sensors() -> void:
+	obstacle_raycast = RayCast3D.new()
+	obstacle_raycast.name = "FrontObstacleRay"
+	obstacle_raycast.position = Vector3(0.0, 0.5, 2.2)
+	obstacle_raycast.target_position = Vector3(0.0, 0.0, 8.5)
+	obstacle_raycast.enabled = true
+	add_child(obstacle_raycast)
 
 func _physics_process(delta: float) -> void:
 	if not is_controlled:
-		engine_force = move_toward(engine_force, 0.0, brake_power * 18.0 * delta)
-		brake = move_toward(brake, 0.0, 20.0 * delta)
-		steering = move_toward(steering, 0.0, 2.0 * delta)
+		if ai_traffic_enabled:
+			_process_traffic_ai(delta)
+		else:
+			engine_force = move_toward(engine_force, 0.0, brake_power * 18.0 * delta)
+			brake = move_toward(brake, 0.0, 20.0 * delta)
+			steering = move_toward(steering, 0.0, 2.0 * delta)
 		return
 
 	var input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -90,6 +110,30 @@ func set_mobile_jump_pressed(value: bool) -> void:
 	if value and is_controlled:
 		exit_vehicle()
 
+func _process_traffic_ai(delta: float) -> void:
+	var speed: float = linear_velocity.length()
+	var has_obstacle: bool = obstacle_raycast != null and obstacle_raycast.is_colliding()
+
+	if has_obstacle:
+		# Дар пеш монеа (пиёдагард, мошин ё бозигар) ҳаст: тормоз мекунем
+		engine_force = 0.0
+		brake = brake_power * 1.6
+		stuck_timer += delta
+		if stuck_timer > 3.0:
+			# Агар роҳ муддати дароз банд бошад, ба қафо гардиш мекунем
+			engine_force = -reverse_power * 0.6
+			steering = steering_limit * 0.7
+			brake = 0.0
+	else:
+		stuck_timer = 0.0
+		steering = move_toward(steering, 0.0, 1.8 * delta)
+		if speed < traffic_speed_target:
+			engine_force = 1200.0
+			brake = 0.0
+		else:
+			engine_force = 0.0
+			brake = 1.5
+
 func interact(player: PlayerController) -> void:
 	if is_controlled:
 		if current_player == player:
@@ -100,6 +144,7 @@ func interact(player: PlayerController) -> void:
 func enter_vehicle(player: PlayerController) -> void:
 	current_player = player
 	is_controlled = true
+	ai_traffic_enabled = false
 	player.current_vehicle = self
 	player.velocity = Vector3.ZERO
 	player.visible = false
@@ -107,6 +152,8 @@ func enter_vehicle(player: PlayerController) -> void:
 	player.set_collision_mask_value(1, false)
 	if start_sound_player != null and not start_sound_player.playing:
 		start_sound_player.play()
+	if radio_system != null:
+		radio_system.start_radio()
 
 	var camera_pivot: Node3D = player.camera_pivot
 	if camera_pivot != null:
@@ -120,6 +167,8 @@ func exit_vehicle() -> void:
 		return
 
 	_stop_acceleration_sound()
+	if radio_system != null:
+		radio_system.stop_radio()
 
 	var player: PlayerController = current_player
 	var camera_pivot: Node3D = player.camera_pivot
@@ -137,8 +186,20 @@ func exit_vehicle() -> void:
 	player.current_vehicle = null
 	current_player = null
 	is_controlled = false
+	ai_traffic_enabled = true
 	engine_force = 0.0
-	brake = 20.0
+	brake = 5.0
+
+func cycle_radio() -> void:
+	if radio_system != null and is_controlled:
+		radio_system.next_station()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_controlled:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_R:
+			cycle_radio()
 
 func _create_chassis_collision() -> void:
 	for child in get_children():

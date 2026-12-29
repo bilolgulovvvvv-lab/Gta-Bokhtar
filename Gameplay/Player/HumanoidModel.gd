@@ -1,0 +1,540 @@
+extends Node
+class_name HumanoidModel
+
+# GTA-BOKHTAR
+# Gameplay/Player/HumanoidModel.gd
+# Созандаи модели мукаммали 3D инсон бо скелети узвҳо ва AnimationPlayer барои Godot 4
+
+static func create_humanoid(
+	is_player: bool = false,
+	jacket_color: Color = Color(0.12, 0.28, 0.48),
+	pants_color: Color = Color(0.15, 0.18, 0.22),
+	skin_color: Color = Color(0.82, 0.62, 0.48),
+	hair_color: Color = Color(0.10, 0.08, 0.07),
+	has_pistol: bool = true
+) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.name = "Model"
+
+	# Pelvis / Hips (Маркази ҳаракат ва вазн)
+	var pelvis: Node3D = Node3D.new()
+	pelvis.name = "Pelvis"
+	pelvis.position = Vector3(0.0, 0.92, 0.0)
+	root.add_child(pelvis)
+
+	var pelvis_mesh: MeshInstance3D = MeshInstance3D.new()
+	pelvis_mesh.name = "PelvisMesh"
+	var p_mesh: BoxMesh = BoxMesh.new()
+	p_mesh.size = Vector3(0.36, 0.16, 0.24)
+	pelvis_mesh.mesh = p_mesh
+	pelvis_mesh.material_override = _mat(pants_color, 0.6, 0.05)
+	pelvis.add_child(pelvis_mesh)
+
+	# --- ТОРС (Torso / Chest & Jacket) ---
+	var spine: Node3D = Node3D.new()
+	spine.name = "Spine"
+	spine.position = Vector3(0.0, 0.1, 0.0)
+	pelvis.add_child(spine)
+
+	var chest: MeshInstance3D = MeshInstance3D.new()
+	chest.name = "Chest"
+	var chest_mesh: BoxMesh = BoxMesh.new()
+	chest_mesh.size = Vector3(0.42, 0.46, 0.26)
+	chest.mesh = chest_mesh
+	chest.position = Vector3(0.0, 0.25, 0.0)
+	chest.material_override = _mat(jacket_color, 0.45, 0.15)
+	spine.add_child(chest)
+
+	# Шарф ё қайтарии гардан
+	var collar: MeshInstance3D = MeshInstance3D.new()
+	collar.name = "Collar"
+	var col_mesh: BoxMesh = BoxMesh.new()
+	col_mesh.size = Vector3(0.24, 0.08, 0.22)
+	collar.mesh = col_mesh
+	collar.position = Vector3(0.0, 0.48, 0.0)
+	collar.material_override = _mat(jacket_color.darkened(0.25), 0.5, 0.1)
+	spine.add_child(collar)
+
+	# --- САР ВА РӮЙ (Head, Hair, Eyes) ---
+	var head_pivot: Node3D = Node3D.new()
+	head_pivot.name = "HeadPivot"
+	head_pivot.position = Vector3(0.0, 0.55, 0.0)
+	spine.add_child(head_pivot)
+
+	var head_mesh: MeshInstance3D = MeshInstance3D.new()
+	head_mesh.name = "Head"
+	var h_mesh: BoxMesh = BoxMesh.new()
+	h_mesh.size = Vector3(0.24, 0.26, 0.24)
+	head_mesh.mesh = h_mesh
+	head_mesh.position = Vector3(0.0, 0.14, 0.0)
+	head_mesh.material_override = _mat(skin_color, 0.65, 0.02)
+	head_pivot.add_child(head_mesh)
+
+	# Мӯй (Hair)
+	var hair: MeshInstance3D = MeshInstance3D.new()
+	hair.name = "Hair"
+	var hair_box: BoxMesh = BoxMesh.new()
+	hair_box.size = Vector3(0.26, 0.12, 0.26)
+	hair.mesh = hair_box
+	hair.position = Vector3(0.0, 0.24, -0.01)
+	hair.material_override = _mat(hair_color, 0.85, 0.0)
+	head_pivot.add_child(hair)
+
+	# Чашмҳо (Eyes)
+	var left_eye: MeshInstance3D = MeshInstance3D.new()
+	var eye_box: BoxMesh = BoxMesh.new()
+	eye_box.size = Vector3(0.04, 0.03, 0.02)
+	var eye_mat: StandardMaterial3D = _mat(Color(0.1, 0.15, 0.2), 0.2, 0.0)
+	left_eye.mesh = eye_box
+	left_eye.material_override = eye_mat
+	left_eye.position = Vector3(-0.06, 0.16, -0.125)
+	head_pivot.add_child(left_eye)
+
+	var right_eye: MeshInstance3D = MeshInstance3D.new()
+	right_eye.mesh = eye_box
+	right_eye.material_override = eye_mat
+	right_eye.position = Vector3(0.06, 0.16, -0.125)
+	head_pivot.add_child(right_eye)
+
+	# --- ДАСТИ ЧАП (Left Arm) ---
+	var left_shoulder: Node3D = Node3D.new()
+	left_shoulder.name = "LeftShoulder"
+	left_shoulder.position = Vector3(-0.26, 0.44, 0.0)
+	spine.add_child(left_shoulder)
+
+	var left_upper_arm: MeshInstance3D = MeshInstance3D.new()
+	var arm_mesh: BoxMesh = BoxMesh.new()
+	arm_mesh.size = Vector3(0.12, 0.26, 0.12)
+	left_upper_arm.mesh = arm_mesh
+	left_upper_arm.position = Vector3(0.0, -0.13, 0.0)
+	left_upper_arm.material_override = _mat(jacket_color, 0.45, 0.15)
+	left_shoulder.add_child(left_upper_arm)
+
+	var left_elbow: Node3D = Node3D.new()
+	left_elbow.name = "LeftElbow"
+	left_elbow.position = Vector3(0.0, -0.26, 0.0)
+	left_shoulder.add_child(left_elbow)
+
+	var left_forearm: MeshInstance3D = MeshInstance3D.new()
+	var forearm_mesh: BoxMesh = BoxMesh.new()
+	forearm_mesh.size = Vector3(0.10, 0.24, 0.10)
+	left_forearm.mesh = forearm_mesh
+	left_forearm.position = Vector3(0.0, -0.12, 0.0)
+	left_forearm.material_override = _mat(skin_color, 0.65, 0.02)
+	left_elbow.add_child(left_forearm)
+
+	var left_hand: MeshInstance3D = MeshInstance3D.new()
+	var hand_mesh: BoxMesh = BoxMesh.new()
+	hand_mesh.size = Vector3(0.08, 0.09, 0.08)
+	left_hand.mesh = hand_mesh
+	left_hand.position = Vector3(0.0, -0.26, 0.0)
+	left_hand.material_override = _mat(skin_color, 0.65, 0.02)
+	left_elbow.add_child(left_hand)
+
+	# --- ДАСТИ РОСТ (Right Arm) бо АСЛИҲА ---
+	var right_shoulder: Node3D = Node3D.new()
+	right_shoulder.name = "RightShoulder"
+	right_shoulder.position = Vector3(0.26, 0.44, 0.0)
+	spine.add_child(right_shoulder)
+
+	var right_upper_arm: MeshInstance3D = MeshInstance3D.new()
+	right_upper_arm.mesh = arm_mesh
+	right_upper_arm.position = Vector3(0.0, -0.13, 0.0)
+	right_upper_arm.material_override = _mat(jacket_color, 0.45, 0.15)
+	right_shoulder.add_child(right_upper_arm)
+
+	var right_elbow: Node3D = Node3D.new()
+	right_elbow.name = "RightElbow"
+	right_elbow.position = Vector3(0.0, -0.26, 0.0)
+	right_shoulder.add_child(right_elbow)
+
+	var right_forearm: MeshInstance3D = MeshInstance3D.new()
+	right_forearm.mesh = forearm_mesh
+	right_forearm.position = Vector3(0.0, -0.12, 0.0)
+	right_forearm.material_override = _mat(skin_color, 0.65, 0.02)
+	right_elbow.add_child(right_forearm)
+
+	var right_hand: MeshInstance3D = MeshInstance3D.new()
+	right_hand.name = "RightHand"
+	right_hand.mesh = hand_mesh
+	right_hand.position = Vector3(0.0, -0.26, 0.0)
+	right_hand.material_override = _mat(skin_color, 0.65, 0.02)
+	right_elbow.add_child(right_hand)
+
+	# Аслиҳаҳои дасти рост (Weapons Arsenal)
+	var weapons: Node3D = Node3D.new()
+	weapons.name = "Weapons"
+	right_hand.add_child(weapons)
+
+	if is_player:
+		var pistol: Node3D = _create_pistol_mesh()
+		pistol.name = "Pistol"
+		pistol.position = Vector3(0.0, -0.06, -0.10)
+		pistol.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		weapons.add_child(pistol)
+
+		var ak47: Node3D = _create_ak47_mesh()
+		ak47.name = "AK47"
+		ak47.position = Vector3(0.0, -0.06, -0.15)
+		ak47.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		ak47.visible = false
+		weapons.add_child(ak47)
+
+		var shotgun: Node3D = _create_shotgun_mesh()
+		shotgun.name = "Shotgun"
+		shotgun.position = Vector3(0.0, -0.06, -0.18)
+		shotgun.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		shotgun.visible = false
+		weapons.add_child(shotgun)
+	elif has_pistol:
+		var pistol: Node3D = _create_pistol_mesh()
+		pistol.name = "Pistol"
+		pistol.position = Vector3(0.0, -0.06, -0.10)
+		pistol.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		weapons.add_child(pistol)
+
+	# --- ПОИ ЧАП (Left Leg) ---
+	var left_hip: Node3D = Node3D.new()
+	left_hip.name = "LeftHip"
+	left_hip.position = Vector3(-0.12, -0.05, 0.0)
+	pelvis.add_child(left_hip)
+
+	var left_thigh: MeshInstance3D = MeshInstance3D.new()
+	var leg_mesh: BoxMesh = BoxMesh.new()
+	leg_mesh.size = Vector3(0.14, 0.40, 0.14)
+	left_thigh.mesh = leg_mesh
+	left_thigh.position = Vector3(0.0, -0.20, 0.0)
+	left_thigh.material_override = _mat(pants_color, 0.6, 0.05)
+	left_hip.add_child(left_thigh)
+
+	var left_knee: Node3D = Node3D.new()
+	left_knee.name = "LeftKnee"
+	left_knee.position = Vector3(0.0, -0.40, 0.0)
+	left_hip.add_child(left_knee)
+
+	var left_shin: MeshInstance3D = MeshInstance3D.new()
+	var shin_mesh: BoxMesh = BoxMesh.new()
+	shin_mesh.size = Vector3(0.12, 0.40, 0.12)
+	left_shin.mesh = shin_mesh
+	left_shin.position = Vector3(0.0, -0.20, 0.0)
+	left_shin.material_override = _mat(pants_color, 0.6, 0.05)
+	left_knee.add_child(left_shin)
+
+	var left_shoe: MeshInstance3D = MeshInstance3D.new()
+	var shoe_mesh: BoxMesh = BoxMesh.new()
+	shoe_mesh.size = Vector3(0.13, 0.10, 0.24)
+	left_shoe.mesh = shoe_mesh
+	left_shoe.position = Vector3(0.0, -0.42, -0.05)
+	left_shoe.material_override = _mat(Color(0.88, 0.88, 0.92), 0.3, 0.1)
+	left_knee.add_child(left_shoe)
+
+	# --- ПОИ РОСТ (Right Leg) ---
+	var right_hip: Node3D = Node3D.new()
+	right_hip.name = "RightHip"
+	right_hip.position = Vector3(0.12, -0.05, 0.0)
+	pelvis.add_child(right_hip)
+
+	var right_thigh: MeshInstance3D = MeshInstance3D.new()
+	right_thigh.mesh = leg_mesh
+	right_thigh.position = Vector3(0.0, -0.20, 0.0)
+	right_thigh.material_override = _mat(pants_color, 0.6, 0.05)
+	right_hip.add_child(right_thigh)
+
+	var right_knee: Node3D = Node3D.new()
+	right_knee.name = "RightKnee"
+	right_knee.position = Vector3(0.0, -0.40, 0.0)
+	right_hip.add_child(right_knee)
+
+	var right_shin: MeshInstance3D = MeshInstance3D.new()
+	right_shin.mesh = shin_mesh
+	right_shin.position = Vector3(0.0, -0.20, 0.0)
+	right_shin.material_override = _mat(pants_color, 0.6, 0.05)
+	right_knee.add_child(right_shin)
+
+	var right_shoe: MeshInstance3D = MeshInstance3D.new()
+	right_shoe.mesh = shoe_mesh
+	right_shoe.position = Vector3(0.0, -0.42, -0.05)
+	right_shoe.material_override = _mat(Color(0.88, 0.88, 0.92), 0.3, 0.1)
+	right_knee.add_child(right_shoe)
+
+	# --- ANIMATION PLAYER & ANIMATIONS ---
+	var anim_player: AnimationPlayer = AnimationPlayer.new()
+	anim_player.name = "AnimationPlayer"
+	root.add_child(anim_player)
+
+	var anim_lib: AnimationLibrary = AnimationLibrary.new()
+
+	# 1. IDLE Animation
+	var anim_idle: Animation = Animation.new()
+	anim_idle.length = 2.0
+	anim_idle.loop_mode = Animation.LOOP_LINEAR
+	_add_track_v3(anim_idle, "Pelvis:position", [
+		Vector2(0.0, 0.92), Vector2(1.0, 0.94), Vector2(2.0, 0.92)
+	])
+	_add_track_rot(anim_idle, "Pelvis/Spine/LeftShoulder:rotation", [
+		Vector2(0.0, 0.05), Vector2(1.0, 0.08), Vector2(2.0, 0.05)
+	], "z")
+	_add_track_rot(anim_idle, "Pelvis/Spine/RightShoulder:rotation", [
+		Vector2(0.0, -0.05), Vector2(1.0, -0.08), Vector2(2.0, -0.05)
+	], "z")
+	anim_lib.add_animation("idle", anim_idle)
+
+	# 2. WALK Animation
+	var anim_walk: Animation = Animation.new()
+	anim_walk.length = 0.8
+	anim_walk.loop_mode = Animation.LOOP_LINEAR
+	_add_track_rot(anim_walk, "Pelvis/LeftHip:rotation", [
+		Vector2(0.0, 0.45), Vector2(0.4, -0.45), Vector2(0.8, 0.45)
+	], "x")
+	_add_track_rot(anim_walk, "Pelvis/RightHip:rotation", [
+		Vector2(0.0, -0.45), Vector2(0.4, 0.45), Vector2(0.8, -0.45)
+	], "x")
+	_add_track_rot(anim_walk, "Pelvis/LeftHip/LeftKnee:rotation", [
+		Vector2(0.0, 0.05), Vector2(0.2, 0.35), Vector2(0.4, 0.0), Vector2(0.8, 0.05)
+	], "x")
+	_add_track_rot(anim_walk, "Pelvis/RightHip/RightKnee:rotation", [
+		Vector2(0.0, 0.0), Vector2(0.4, 0.05), Vector2(0.6, 0.35), Vector2(0.8, 0.0)
+	], "x")
+	_add_track_rot(anim_walk, "Pelvis/Spine/LeftShoulder:rotation", [
+		Vector2(0.0, -0.35), Vector2(0.4, 0.35), Vector2(0.8, -0.35)
+	], "x")
+	_add_track_rot(anim_walk, "Pelvis/Spine/RightShoulder:rotation", [
+		Vector2(0.0, 0.35), Vector2(0.4, -0.35), Vector2(0.8, 0.35)
+	], "x")
+	anim_lib.add_animation("walk", anim_walk)
+
+	# 3. RUN Animation
+	var anim_run: Animation = Animation.new()
+	anim_run.length = 0.55
+	anim_run.loop_mode = Animation.LOOP_LINEAR
+	_add_track_rot(anim_run, "Pelvis/Spine:rotation", [
+		Vector2(0.0, 0.16), Vector2(0.28, 0.14), Vector2(0.55, 0.16)
+	], "x")
+	_add_track_rot(anim_run, "Pelvis/LeftHip:rotation", [
+		Vector2(0.0, 0.75), Vector2(0.275, -0.70), Vector2(0.55, 0.75)
+	], "x")
+	_add_track_rot(anim_run, "Pelvis/RightHip:rotation", [
+		Vector2(0.0, -0.70), Vector2(0.275, 0.75), Vector2(0.55, -0.70)
+	], "x")
+	_add_track_rot(anim_run, "Pelvis/LeftHip/LeftKnee:rotation", [
+		Vector2(0.0, 0.1), Vector2(0.14, 0.65), Vector2(0.275, 0.0), Vector2(0.55, 0.1)
+	], "x")
+	_add_track_rot(anim_run, "Pelvis/RightHip/RightKnee:rotation", [
+		Vector2(0.0, 0.0), Vector2(0.275, 0.1), Vector2(0.41, 0.65), Vector2(0.55, 0.0)
+	], "x")
+	_add_track_rot(anim_run, "Pelvis/Spine/LeftShoulder:rotation", [
+		Vector2(0.0, -0.65), Vector2(0.275, 0.65), Vector2(0.55, -0.65)
+	], "x")
+	_add_track_rot(anim_run, "Pelvis/Spine/RightShoulder:rotation", [
+		Vector2(0.0, 0.65), Vector2(0.275, -0.65), Vector2(0.55, 0.65)
+	], "x")
+	anim_lib.add_animation("run", anim_run)
+
+	# 4. JUMP Animation
+	var anim_jump: Animation = Animation.new()
+	anim_jump.length = 0.6
+	anim_jump.loop_mode = Animation.LOOP_NONE
+	_add_track_rot(anim_jump, "Pelvis/LeftHip:rotation", [Vector2(0.0, 0.4), Vector2(0.6, 0.4)], "x")
+	_add_track_rot(anim_jump, "Pelvis/RightHip:rotation", [Vector2(0.0, 0.4), Vector2(0.6, 0.4)], "x")
+	_add_track_rot(anim_jump, "Pelvis/LeftHip/LeftKnee:rotation", [Vector2(0.0, 0.6), Vector2(0.6, 0.6)], "x")
+	_add_track_rot(anim_jump, "Pelvis/RightHip/RightKnee:rotation", [Vector2(0.0, 0.6), Vector2(0.6, 0.6)], "x")
+	_add_track_rot(anim_jump, "Pelvis/Spine/LeftShoulder:rotation", [Vector2(0.0, -0.8), Vector2(0.6, -0.8)], "x")
+	_add_track_rot(anim_jump, "Pelvis/Spine/RightShoulder:rotation", [Vector2(0.0, -0.8), Vector2(0.6, -0.8)], "x")
+	anim_lib.add_animation("jump", anim_jump)
+
+	# 5. CROUCH Animation
+	var anim_crouch: Animation = Animation.new()
+	anim_crouch.length = 0.5
+	anim_crouch.loop_mode = Animation.LOOP_LINEAR
+	_add_track_v3(anim_crouch, "Pelvis:position", [Vector2(0.0, 0.65), Vector2(0.5, 0.65)])
+	_add_track_rot(anim_crouch, "Pelvis/LeftHip:rotation", [Vector2(0.0, 0.6), Vector2(0.5, 0.6)], "x")
+	_add_track_rot(anim_crouch, "Pelvis/RightHip:rotation", [Vector2(0.0, 0.6), Vector2(0.5, 0.6)], "x")
+	_add_track_rot(anim_crouch, "Pelvis/LeftHip/LeftKnee:rotation", [Vector2(0.0, 0.9), Vector2(0.5, 0.9)], "x")
+	_add_track_rot(anim_crouch, "Pelvis/RightHip/RightKnee:rotation", [Vector2(0.0, 0.9), Vector2(0.5, 0.9)], "x")
+	anim_lib.add_animation("crouch", anim_crouch)
+
+	# 6. SHOOT / RECOIL Animation
+	var anim_shoot: Animation = Animation.new()
+	anim_shoot.length = 0.2
+	anim_shoot.loop_mode = Animation.LOOP_NONE
+	_add_track_rot(anim_shoot, "Pelvis/Spine/RightShoulder:rotation", [
+		Vector2(0.0, -1.57), Vector2(0.05, -1.8), Vector2(0.2, -1.57)
+	], "x")
+	anim_lib.add_animation("shoot", anim_shoot)
+
+	anim_player.add_animation_library("", anim_lib)
+	anim_player.play("idle")
+
+	return root
+
+static func _create_pistol_mesh() -> Node3D:
+	var gun: Node3D = Node3D.new()
+	gun.name = "PistolMesh"
+
+	# Slide / Barrel (Филизии сиёҳтоб)
+	var slide: MeshInstance3D = MeshInstance3D.new()
+	var slide_box: BoxMesh = BoxMesh.new()
+	slide_box.size = Vector3(0.045, 0.055, 0.22)
+	slide.mesh = slide_box
+	slide.position = Vector3(0.0, 0.05, 0.04)
+	slide.material_override = _mat(Color(0.12, 0.12, 0.14), 0.25, 0.85)
+	gun.add_child(slide)
+
+	# Grip / Дастаки таппонча
+	var grip: MeshInstance3D = MeshInstance3D.new()
+	var grip_box: BoxMesh = BoxMesh.new()
+	grip_box.size = Vector3(0.04, 0.12, 0.06)
+	grip.mesh = grip_box
+	grip.position = Vector3(0.0, -0.03, -0.03)
+	grip.rotation_degrees.x = -15.0
+	grip.material_override = _mat(Color(0.20, 0.15, 0.12), 0.8, 0.1) # Қаҳваранг
+	gun.add_child(grip)
+
+	# Muzzle Flash Point (Барои эффекти тирпарронӣ)
+	var flash_point: Node3D = Node3D.new()
+	flash_point.name = "MuzzleFlashPoint"
+	flash_point.position = Vector3(0.0, 0.05, 0.16)
+	gun.add_child(flash_point)
+
+	var muzzle_light: OmniLight3D = OmniLight3D.new()
+	muzzle_light.name = "MuzzleLight"
+	muzzle_light.light_color = Color(1.0, 0.85, 0.4)
+	muzzle_light.light_energy = 3.5
+	muzzle_light.omni_range = 8.0
+	muzzle_light.visible = false
+	flash_point.add_child(muzzle_light)
+
+	return gun
+
+static func _create_ak47_mesh() -> Node3D:
+	var gun: Node3D = Node3D.new()
+	gun.name = "AK47Mesh"
+
+	var body: MeshInstance3D = MeshInstance3D.new()
+	var b_box: BoxMesh = BoxMesh.new()
+	b_box.size = Vector3(0.055, 0.08, 0.38)
+	body.mesh = b_box
+	body.position = Vector3(0.0, 0.05, 0.05)
+	body.material_override = _mat(Color(0.14, 0.14, 0.16), 0.3, 0.8)
+	gun.add_child(body)
+
+	var stock: MeshInstance3D = MeshInstance3D.new()
+	var s_box: BoxMesh = BoxMesh.new()
+	s_box.size = Vector3(0.05, 0.10, 0.24)
+	stock.mesh = s_box
+	stock.position = Vector3(0.0, 0.03, -0.22)
+	stock.material_override = _mat(Color(0.42, 0.22, 0.12), 0.7, 0.05)
+	gun.add_child(stock)
+
+	var guard: MeshInstance3D = MeshInstance3D.new()
+	var g_box: BoxMesh = BoxMesh.new()
+	g_box.size = Vector3(0.05, 0.07, 0.16)
+	guard.mesh = g_box
+	guard.position = Vector3(0.0, 0.05, 0.28)
+	guard.material_override = _mat(Color(0.42, 0.22, 0.12), 0.7, 0.05)
+	gun.add_child(guard)
+
+	var barrel: MeshInstance3D = MeshInstance3D.new()
+	var bar_box: BoxMesh = BoxMesh.new()
+	bar_box.size = Vector3(0.03, 0.03, 0.35)
+	barrel.mesh = bar_box
+	barrel.position = Vector3(0.0, 0.06, 0.50)
+	barrel.material_override = _mat(Color(0.12, 0.12, 0.14), 0.2, 0.9)
+	gun.add_child(barrel)
+
+	var mag: MeshInstance3D = MeshInstance3D.new()
+	var m_box: BoxMesh = BoxMesh.new()
+	m_box.size = Vector3(0.04, 0.18, 0.08)
+	mag.mesh = m_box
+	mag.position = Vector3(0.0, -0.07, 0.12)
+	mag.rotation_degrees.x = -20.0
+	mag.material_override = _mat(Color(0.18, 0.18, 0.20), 0.4, 0.7)
+	gun.add_child(mag)
+
+	var flash_point: Node3D = Node3D.new()
+	flash_point.name = "MuzzleFlashPoint"
+	flash_point.position = Vector3(0.0, 0.06, 0.68)
+	gun.add_child(flash_point)
+
+	var muzzle_light: OmniLight3D = OmniLight3D.new()
+	muzzle_light.name = "MuzzleLight"
+	muzzle_light.light_color = Color(1.0, 0.8, 0.3)
+	muzzle_light.light_energy = 4.5
+	muzzle_light.omni_range = 10.0
+	muzzle_light.visible = false
+	flash_point.add_child(muzzle_light)
+
+	return gun
+
+static func _create_shotgun_mesh() -> Node3D:
+	var gun: Node3D = Node3D.new()
+	gun.name = "ShotgunMesh"
+
+	var barrel: MeshInstance3D = MeshInstance3D.new()
+	var bar_box: BoxMesh = BoxMesh.new()
+	bar_box.size = Vector3(0.055, 0.06, 0.65)
+	barrel.mesh = bar_box
+	barrel.position = Vector3(0.0, 0.05, 0.25)
+	barrel.material_override = _mat(Color(0.12, 0.12, 0.14), 0.25, 0.85)
+	gun.add_child(barrel)
+
+	var pump: MeshInstance3D = MeshInstance3D.new()
+	var p_box: BoxMesh = BoxMesh.new()
+	p_box.size = Vector3(0.065, 0.07, 0.15)
+	pump.mesh = p_box
+	pump.position = Vector3(0.0, 0.04, 0.28)
+	pump.material_override = _mat(Color(0.35, 0.20, 0.12), 0.75, 0.05)
+	gun.add_child(pump)
+
+	var stock: MeshInstance3D = MeshInstance3D.new()
+	var s_box: BoxMesh = BoxMesh.new()
+	s_box.size = Vector3(0.05, 0.11, 0.30)
+	stock.mesh = s_box
+	stock.position = Vector3(0.0, 0.01, -0.20)
+	stock.material_override = _mat(Color(0.35, 0.20, 0.12), 0.75, 0.05)
+	gun.add_child(stock)
+
+	var flash_point: Node3D = Node3D.new()
+	flash_point.name = "MuzzleFlashPoint"
+	flash_point.position = Vector3(0.0, 0.05, 0.58)
+	gun.add_child(flash_point)
+
+	var muzzle_light: OmniLight3D = OmniLight3D.new()
+	muzzle_light.name = "MuzzleLight"
+	muzzle_light.light_color = Color(1.0, 0.7, 0.2)
+	muzzle_light.light_energy = 5.5
+	muzzle_light.omni_range = 12.0
+	muzzle_light.visible = false
+	flash_point.add_child(muzzle_light)
+
+	return gun
+
+static func _mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = roughness
+	m.metallic = metallic
+	return m
+
+static func _add_track_v3(anim: Animation, track_path: String, keyframes: Array) -> void:
+	var idx: int = anim.add_track(Animation.TYPE_VALUE)
+	anim.track_set_path(idx, track_path)
+	for k in keyframes:
+		var time: float = k.x
+		var y_val: float = k.y
+		anim.track_insert_key(idx, time, Vector3(0.0, y_val, 0.0))
+
+static func _add_track_rot(anim: Animation, track_path: String, keyframes: Array, axis: String) -> void:
+	var idx: int = anim.add_track(Animation.TYPE_VALUE)
+	anim.track_set_path(idx, track_path)
+	for k in keyframes:
+		var time: float = k.x
+		var val: float = k.y
+		var rot: Vector3 = Vector3.ZERO
+		if axis == "x":
+			rot.x = val
+		elif axis == "y":
+			rot.y = val
+		elif axis == "z":
+			rot.z = val
+		anim.track_insert_key(idx, time, rot)
