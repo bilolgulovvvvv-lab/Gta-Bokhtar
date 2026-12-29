@@ -351,6 +351,8 @@ func _create_model() -> void:
 			loaded.name = "LoadedModel"
 			_sanitize_loaded_meshes(loaded)
 			model.add_child(loaded)
+			if loaded is Node3D:
+				_normalize_model(model, loaded as Node3D)
 		return
 
 	var body: MeshInstance3D = MeshInstance3D.new()
@@ -370,6 +372,32 @@ func _create_model() -> void:
 	cabin.position = Vector3(0.0, 1.12, -0.25)
 	cabin.material_override = _standard_material(Color(0.08, 0.12, 0.16), 0.12, 0.55)
 	model.add_child(cabin)
+
+# Ҳар моделро ба андозаи мошини ҳақиқӣ (дарозӣ 4.2 м) меорем:
+# моделҳои гуногун миқёси гуногун доранд (Supra хурд, McLaren калон).
+func _normalize_model(model: Node3D, loaded: Node3D) -> void:
+	var bounds: AABB = AABB()
+	var has_bounds: bool = false
+	var inverse: Transform3D = model.global_transform.affine_inverse()
+	for child in loaded.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance: MeshInstance3D = child as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		var rel: Transform3D = inverse * mesh_instance.global_transform
+		var local_bounds: AABB = rel * mesh_instance.mesh.get_aabb()
+		bounds = local_bounds if not has_bounds else bounds.merge(local_bounds)
+		has_bounds = true
+	if not has_bounds:
+		return
+	var length: float = maxf(bounds.size.x, bounds.size.z)
+	if length <= 0.001:
+		return
+	var factor: float = clampf(4.2 / length, 0.01, 200.0)
+	var center: Vector3 = bounds.get_center()
+	var target_center: Vector3 = Vector3(0.0, 0.05 + bounds.size.y * factor * 0.5, 0.0)
+	var origin: Vector3 = loaded.position
+	loaded.scale = loaded.scale * factor
+	loaded.position = target_center - (center - origin) * factor
 
 func _standard_material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
