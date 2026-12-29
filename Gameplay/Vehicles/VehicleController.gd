@@ -1,7 +1,6 @@
 extends VehicleBody3D
 class_name VehicleController
 
-const MercedesCLS63Script: GDScript = preload("res://Gameplay/Vehicles/MercedesCLS63.gd")
 
 @export var engine_power: float = 2200.0
 @export var reverse_power: float = 900.0
@@ -367,9 +366,6 @@ func _create_model() -> void:
 	model.scale = Vector3.ONE * model_scale
 	add_child(model)
 
-	if model_resource_path == "cls63":
-		MercedesCLS63Script.build(model)
-		return
 	if not model_resource_path.is_empty() and ResourceLoader.exists(model_resource_path):
 		var resource: Resource = load(model_resource_path)
 		if resource is PackedScene:
