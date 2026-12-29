@@ -46,6 +46,7 @@ func _ready() -> void:
 	_create_player(spawn_position)
 	_create_trees(map_loaded)
 	_create_traffic_lights(map_loaded)
+	_create_towers(map_loaded)
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
 	_create_enemies(map_loaded)
@@ -125,6 +126,14 @@ func _beautify_map(map_root: Node) -> void:
 			tint = Color(0.62, 0.56, 0.44)
 		elif mi.name.contains("Trees") or mi.name.contains("Park"):
 			tint = Color(0.55, 0.85, 0.45)
+		elif mi.name.contains("Building") and mi.name.contains("Glass"):
+			tint = Color(0.35, 0.55, 0.75)
+		elif mi.name.contains("Building") and mi.name.contains("Roof"):
+			tint = Color(0.45, 0.30, 0.25)
+		elif mi.name.contains("Building"):
+			var walls: Array[Color] = [Color(0.92, 0.85, 0.72), Color(0.88, 0.75, 0.62),
+				Color(0.80, 0.82, 0.85), Color(0.90, 0.80, 0.78), Color(0.85, 0.88, 0.78)]
+			tint = walls[abs(hash(mi.name)) % walls.size()]
 		if tint == Color.WHITE:
 			continue
 		for s in range(mi.mesh.get_surface_count()):
@@ -416,13 +425,67 @@ func _tint_tree(tree: Node) -> void:
 				copy.roughness = 0.9
 				mi.set_surface_override_material(s, copy)
 
-func _create_traffic_lights(map_loaded: bool) -> void:
-	# 4 светофор дар чорроҳаи марказӣ, дуто-дуто навбатӣ кор мекунанд
+func _create_towers(map_loaded: bool) -> void:
+	# Биноҳои баланди бисёрошёна атрофи марказ, бо тирезаҳо
+	var img := Image.create(128, 256, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.88, 0.84, 0.76))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	for floor_i in range(16):
+		for col in range(6):
+			var lit: bool = rng.randf() < 0.25
+			var c := Color(0.95, 0.80, 0.45) if lit else Color(0.16, 0.28, 0.42)
+			img.fill_rect(Rect2i(8 + col * 20, 8 + floor_i * 15, 12, 9), c)
+	var tex := ImageTexture.create_from_image(img)
 	var spots: Array = [
-		[Vector3(6.0, 0.0, 6.0), 0.0, 0.0],
-		[Vector3(-6.0, 0.0, -6.0), PI, 0.0],
-		[Vector3(6.0, 0.0, -6.0), -PI * 0.5, 8.0],
-		[Vector3(-6.0, 0.0, 6.0), PI * 0.5, 8.0],
+		[Vector3(-70.0, 0.0, -60.0), 48.0], [Vector3(80.0, 0.0, -70.0), 60.0],
+		[Vector3(-90.0, 0.0, 40.0), 42.0], [Vector3(95.0, 0.0, 55.0), 54.0],
+		[Vector3(-40.0, 0.0, -110.0), 66.0], [Vector3(45.0, 0.0, 110.0), 45.0],
+	]
+	for i in range(spots.size()):
+		var pos: Vector3 = spots[i][0]
+		var height: float = spots[i][1]
+		var tower := MeshInstance3D.new()
+		tower.name = "Tower%d" % i
+		var box := BoxMesh.new()
+		box.size = Vector3(22.0, height, 22.0)
+		tower.mesh = box
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = tex
+		mat.roughness = 0.85
+		tower.material_override = mat
+		var gy: float = _get_ground_height(pos, 0.0) if map_loaded else 0.0
+		tower.position = Vector3(pos.x, gy + height * 0.5, pos.z)
+		tower.rotation.y = float(i) * 0.4
+		add_child(tower)
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var col := BoxShape3D.new()
+		col.size = box.size
+		shape.shape = col
+		body.add_child(shape)
+		tower.add_child(body)
+
+func _create_traffic_lights(map_loaded: bool) -> void:
+	# Светофорҳо дар роҳи ҳақиқӣ: нуқтаи роҳи наздиктарин ба марказро меёбем
+	var centre := Vector3.ZERO
+	if map_loaded:
+		await get_tree().physics_frame
+		var world: World3D = get_world_3d()
+		var best_dist: float = 1e9
+		for gx in range(-200, 201, 8):
+			for gz in range(-200, 201, 8):
+				var probe := Vector3(float(gx), 2.0, float(gz))
+				if WorldUtil.is_road(world, probe):
+					var d: float = probe.length()
+					if d < best_dist:
+						best_dist = d
+						centre = Vector3(probe.x, 0.0, probe.z)
+	var spots: Array = [
+		[centre + Vector3(7.0, 0.0, 7.0), 0.0, 0.0],
+		[centre + Vector3(-7.0, 0.0, -7.0), PI, 0.0],
+		[centre + Vector3(7.0, 0.0, -7.0), -PI * 0.5, 8.0],
+		[centre + Vector3(-7.0, 0.0, 7.0), PI * 0.5, 8.0],
 	]
 	for i in range(spots.size()):
 		var light: Node3D = TrafficLightScript.new()
