@@ -1,7 +1,14 @@
+# Godot 4
 .godot/
-*.uid
-*.import
-City/Exports/bokhtar_full_osm_visual_complete_v6_godot48_[0-9]*.png
-*_diffuse.jpg
-*_normal.jpg
-*_orm.jpg
+.nomedia
+
+# Экспорт
+*.apk
+*.aab
+/android/
+
+# Система
+.DS_Store
+Thumbs.db
+
+# Эзоҳ: *.import ва *.uid бояд дар Git бошанд, онҳоро пӯшондан мумкин нест.
