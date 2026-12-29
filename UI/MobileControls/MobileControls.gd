@@ -19,8 +19,8 @@ const DEFAULT_POSITIONS: Dictionary = {
 	"crouch": Vector2(0.82, 0.83),
 	"fire": Vector2(0.91, 0.83),
 	"weapon": Vector2(0.73, 0.83),
-	"map": Vector2(0.025, 0.15),
-	"save": Vector2(0.025, 0.26),
+	"map": Vector2(0.025, 0.30),
+	"save": Vector2(0.025, 0.42),
 }
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
@@ -313,6 +313,18 @@ func _process(delta: float) -> void:
 			else:
 				wanted_stars_label.add_theme_color_override("font_color", Color(0.45, 0.50, 0.55))
 
+	# Кнопкаҳо мисли GTA: дар мошин танҳо ронандагӣ, дар роҳ — пиёда
+	if is_instance_valid(player):
+		var driving: bool = player.current_vehicle != null
+		for key in ["run", "jump", "crouch", "fire", "weapon"]:
+			if controls.has(key):
+				(controls[key] as Control).visible = not driving
+		if controls.has("brake"):
+			(controls["brake"] as Control).visible = driving
+		if controls.has("interact"):
+			var use_btn := controls["interact"] as Button
+			use_btn.visible = true
+			use_btn.text = "EXIT" if driving else "USE"
 	if radar != null:
 		radar.queue_redraw()
 	if map_is_open:
@@ -400,7 +412,7 @@ func _build_hud() -> void:
 	radar = RadarView.new()
 	radar.name = "MinimapRadar"
 	radar.hud = self
-	radar.position = Vector2(20.0, get_viewport().get_visible_rect().size.y - 150.0)
+	radar.position = Vector2(18.0, 64.0)
 	radar.size = Vector2(130.0, 130.0)
 	hud_root.add_child(radar)
 
@@ -950,10 +962,10 @@ func _layout_controls() -> void:
 		stats_box.position = Vector2(maxf(available.x - 240.0, 10.0), 16.0)
 
 	if radar != null:
-		radar.position = Vector2(20.0, available.y - 150.0)
+		radar.position = Vector2(18.0, 64.0)
 
 	var setup_y: float = clampf(available.y * 0.12, 75.0, 110.0)
-	var setup_x: float = 18.0
+	var setup_x: float = 160.0
 	if edit_button != null:
 		edit_button.position = Vector2(setup_x, setup_y)
 	if size_down_button != null:
