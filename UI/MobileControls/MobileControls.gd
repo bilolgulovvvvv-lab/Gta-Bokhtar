@@ -9,18 +9,22 @@ signal fire_requested
 signal interact_requested
 
 const LAYOUT_PATH: String = "user://hud_layout.cfg"
-const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save"]
+const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "steer_left", "steer_right", "gas", "pedal_brake"]
 const DEFAULT_POSITIONS: Dictionary = {
 	"joystick": Vector2(0.02, 0.76),
-	"run": Vector2(0.83, 0.58),
-	"jump": Vector2(0.925, 0.58),
+	"run": Vector2(0.83, 0.50),
+	"jump": Vector2(0.925, 0.50),
 	"brake": Vector2(0.83, 0.73),
-	"interact": Vector2(0.925, 0.73),
+	"interact": Vector2(0.925, 0.66),
 	"crouch": Vector2(0.83, 0.88),
 	"fire": Vector2(0.925, 0.88),
 	"weapon": Vector2(0.735, 0.88),
-	"map": Vector2(0.025, 0.30),
-	"save": Vector2(0.025, 0.42),
+	"map": Vector2(0.02, 0.29),
+	"save": Vector2(0.02, 0.385),
+	"steer_left": Vector2(0.01, 0.96),
+	"steer_right": Vector2(0.105, 0.96),
+	"gas": Vector2(0.985, 0.80),
+	"pedal_brake": Vector2(0.985, 0.96),
 }
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
@@ -181,6 +185,34 @@ class RadarView extends Control:
 		var p3: Vector2 = center - Vector2(-arrow_dir.y, arrow_dir.x) * 4.0 - arrow_dir * 5.0
 		draw_colored_polygon(PackedVector2Array([p1, p2, center, p3]), Color(1.0, 1.0, 1.0, 0.95))
 
+class SpeedometerView extends Control:
+	var speed_kmh: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var center: Vector2 = size * 0.5
+		var radius: float = minf(size.x, size.y) * 0.47
+		draw_circle(center, radius, Color(0.02, 0.04, 0.07, 0.55))
+		draw_arc(center, radius, 0.0, TAU, 64, Color(1.0, 1.0, 1.0, 0.65), 2.0, true)
+		# Шкала 0..200 км/соат, аз 135° то 405°
+		for i in range(11):
+			var t: float = float(i) / 10.0
+			var ang: float = deg_to_rad(135.0 + t * 270.0)
+			var dir: Vector2 = Vector2(cos(ang), sin(ang))
+			var col: Color = Color(0.35, 0.95, 0.45, 0.9) if t < 0.6 else (Color(1.0, 0.8, 0.25, 0.9) if t < 0.85 else Color(1.0, 0.3, 0.25, 0.95))
+			draw_line(center + dir * radius * 0.82, center + dir * radius * 0.94, col, 3.0, true)
+			var num_pos: Vector2 = center + dir * radius * 0.64 - Vector2(15.0, -5.0)
+			draw_string(ThemeDB.fallback_font, num_pos, str(i * 20), HORIZONTAL_ALIGNMENT_CENTER, 30.0, 11, Color(1.0, 1.0, 1.0, 0.85))
+		var needle_t: float = clampf(speed_kmh / 200.0, 0.0, 1.0)
+		var needle_ang: float = deg_to_rad(135.0 + needle_t * 270.0)
+		var needle_dir: Vector2 = Vector2(cos(needle_ang), sin(needle_ang))
+		draw_line(center - needle_dir * radius * 0.12, center + needle_dir * radius * 0.78, Color(1.0, 0.35, 0.3, 0.95), 3.0, true)
+		draw_circle(center, 6.0, Color(0.05, 0.05, 0.08, 0.9))
+		draw_arc(center, 6.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.8), 1.5, true)
+		draw_string(ThemeDB.fallback_font, center + Vector2(-45.0, radius * 0.40), "%d км/соат" % int(round(speed_kmh)), HORIZONTAL_ALIGNMENT_CENTER, 90.0, 15, Color.WHITE)
+
 class MapOverlay extends Control:
 	# Нишонаҳо болои харитаи воқеии 3D (аз боло)
 	var hud: MobileHUD
@@ -234,6 +266,12 @@ var pause_modal: Panel
 var is_paused: bool = false
 var crosshair: CrosshairView
 var radar: RadarView
+var speedometer: SpeedometerView
+var steer_left_held: bool = false
+var steer_right_held: bool = false
+var gas_held: bool = false
+var pedal_brake_held: bool = false
+var was_driving: bool = false
 var cash_label: Label
 var ammo_label: Label
 var wanted_stars_label: Label
@@ -316,11 +354,25 @@ func _process(delta: float) -> void:
 	# Кнопкаҳо мисли GTA: дар мошин танҳо ронандагӣ, дар роҳ — пиёда
 	if is_instance_valid(player):
 		var driving: bool = player.current_vehicle != null
-		for key in ["run", "jump", "crouch", "fire", "weapon"]:
+		for key in ["run", "jump", "crouch", "fire", "weapon", "joystick"]:
 			if controls.has(key):
 				(controls[key] as Control).visible = not driving
-		if controls.has("brake"):
-			(controls["brake"] as Control).visible = driving
+		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake"]:
+			if controls.has(key):
+				(controls[key] as Control).visible = driving
+		if speedometer != null:
+			speedometer.visible = driving
+			if driving:
+				speedometer.speed_kmh = player.current_vehicle.linear_velocity.length() * 3.6
+				speedometer.queue_redraw()
+				_apply_drive_input()
+		if was_driving and not driving:
+			steer_left_held = false
+			steer_right_held = false
+			gas_held = false
+			pedal_brake_held = false
+			player.set_mobile_move_input(Vector2.ZERO)
+		was_driving = driving
 		if controls.has("interact"):
 			var use_btn := controls["interact"] as Button
 			use_btn.visible = true
@@ -415,6 +467,13 @@ func _build_hud() -> void:
 	radar.position = Vector2(18.0, 64.0)
 	radar.size = Vector2(130.0, 130.0)
 	hud_root.add_child(radar)
+
+	# Спидометр боло-рост (танҳо дар мошин), мисли акси намуна
+	speedometer = SpeedometerView.new()
+	speedometer.name = "Speedometer"
+	speedometer.size = Vector2(164.0, 164.0)
+	speedometer.visible = false
+	hud_root.add_child(speedometer)
 
 	# Панели омор (StatsBox) дар GTA Style
 	var stats_box: VBoxContainer = VBoxContainer.new()
@@ -518,6 +577,11 @@ func _build_hud() -> void:
 	_add_action_button("weapon", "Q", Color(0.05, 0.07, 0.10), _on_weapon_cycle)
 	_add_action_button("map", "MAP", Color(0.05, 0.07, 0.10), toggle_map)
 	_add_action_button("save", "SAVE", Color(0.05, 0.07, 0.10), _on_save_pressed)
+	# Ронандагӣ мисли акси намуна: гардиш поён-чап, педалҳо поён-рост
+	_add_drive_button("steer_left", "‹", false, func() -> void: steer_left_held = true, func() -> void: steer_left_held = false)
+	_add_drive_button("steer_right", "›", false, func() -> void: steer_right_held = true, func() -> void: steer_right_held = false)
+	_add_drive_button("gas", "∧\n∧", true, func() -> void: gas_held = true, func() -> void: gas_held = false)
+	_add_drive_button("pedal_brake", "∨\n∨", true, func() -> void: pedal_brake_held = true, func() -> void: pedal_brake_held = false)
 
 	shop_prompt_button = _make_button("🛒 ВОРИД ШУДАН БА ДӮКОН [E]", Color(0.12, 0.52, 0.38), Vector2(340.0, 44.0))
 	shop_prompt_button.name = "ShopPromptButton"
@@ -950,16 +1014,36 @@ func _layout_controls() -> void:
 
 	for key in controls:
 		var control: Control = controls[key]
-		var base_size: Vector2 = Vector2(joystick_size, joystick_size) if key == "joystick" else Vector2(button_size, button_size)
+		var base_size: Vector2 = Vector2(button_size, button_size)
+		if key == "joystick":
+			base_size = Vector2(joystick_size, joystick_size)
+		elif key in ["steer_left", "steer_right"]:
+			base_size = Vector2(button_size * 1.45, button_size * 1.45)
+		elif key in ["gas", "pedal_brake"]:
+			base_size = Vector2(button_size * 2.3, button_size * 1.15)
+		elif key in ["map", "save"]:
+			base_size = Vector2(button_size * 0.78, button_size * 0.78)
 		var scale_value: float = scales.get(key, 1.0)
 		control.size = base_size * scale_value
 		var ratio: Vector2 = positions.get(key, DEFAULT_POSITIONS.get(key, Vector2(0.5, 0.5)))
 		var max_position: Vector2 = (available - control.size).max(Vector2.ZERO)
 		control.position = Vector2(max_position.x * ratio.x, max_position.y * ratio.y)
+		# Радиуси кунҷ = нисфи андоза, вагарна дар мобайни кнопка хати безеб мебарояд
+		if control is Button and key not in ["gas", "pedal_brake"]:
+			var corner: int = int(minf(control.size.x, control.size.y) * 0.5)
+			for style_name in ["normal", "pressed", "hover"]:
+				var style := (control as Button).get_theme_stylebox(style_name) as StyleBoxFlat
+				if style != null:
+					style.corner_radius_top_left = corner
+					style.corner_radius_top_right = corner
+					style.corner_radius_bottom_left = corner
+					style.corner_radius_bottom_right = corner
 
 	var stats_box: Control = hud_root.get_node_or_null("StatsBox") as Control
 	if stats_box != null:
-		stats_box.position = Vector2(maxf(available.x - 240.0, 10.0), 16.0)
+		stats_box.position = Vector2(maxf(available.x - 430.0, 10.0), 16.0)
+	if speedometer != null:
+		speedometer.position = Vector2(maxf(available.x - 180.0, 10.0), 12.0)
 
 	if radar != null:
 		radar.position = Vector2(18.0, 64.0)
@@ -984,6 +1068,7 @@ func _add_game_control(key: String, control: Control) -> void:
 
 func _add_action_button(key: String, text: String, color: Color, pressed: Callable, released: Callable = Callable()) -> void:
 	var button: Button = _make_button(text, color, BUTTON_SIZE)
+	button.custom_minimum_size = Vector2.ZERO
 	button.name = key.capitalize() + "Button"
 	button.button_down.connect(pressed)
 	if released.is_valid():
@@ -999,23 +1084,47 @@ func _add_action_button(key: String, text: String, color: Color, pressed: Callab
 	)
 	_add_game_control(key, button)
 
-func _make_button(text: String, color: Color, button_size: Vector2) -> Button:
+func _add_drive_button(key: String, text: String, rectangular: bool, pressed: Callable, released: Callable) -> void:
+	var button: Button = _make_button(text, Color(1.0, 1.0, 1.0), BUTTON_SIZE, rectangular, 44 if not rectangular else 26, 0.08)
+	button.custom_minimum_size = Vector2.ZERO
+	button.name = key.capitalize() + "Button"
+	button.visible = false
+	button.button_down.connect(pressed)
+	button.button_up.connect(released)
+	button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventScreenTouch and event.index != 0:
+			if event.pressed:
+				pressed.call()
+			else:
+				released.call()
+	)
+	_add_game_control(key, button)
+
+func _apply_drive_input() -> void:
+	if not is_instance_valid(player):
+		return
+	var x: float = (1.0 if steer_right_held else 0.0) - (1.0 if steer_left_held else 0.0)
+	var y: float = (1.0 if pedal_brake_held else 0.0) - (1.0 if gas_held else 0.0)
+	player.set_mobile_move_input(Vector2(x, y))
+
+func _make_button(text: String, color: Color, button_size: Vector2, rectangular: bool = false, font_size: int = 12, bg_alpha: float = 0.30) -> Button:
 	var button: Button = Button.new()
 	button.text = text
 	button.custom_minimum_size = button_size
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_font_size_override("font_size", font_size)
 	button.add_theme_color_override("font_color", Color(0.93, 0.97, 1.0))
 	button.add_theme_color_override("font_hover_color", Color.WHITE)
 	button.add_theme_color_override("font_pressed_color", Color.WHITE)
 
 	var normal: StyleBoxFlat = StyleBoxFlat.new()
 	# Услуби GTA mobile: доираи шаффоф, канори сафеди борик
-	normal.bg_color = Color(color.r, color.g, color.b, 0.45)
-	normal.corner_radius_top_left = 999
-	normal.corner_radius_top_right = 999
-	normal.corner_radius_bottom_left = 999
-	normal.corner_radius_bottom_right = 999
+	normal.bg_color = Color(color.r, color.g, color.b, bg_alpha)
+	var corner: int = 18 if rectangular else 999
+	normal.corner_radius_top_left = corner
+	normal.corner_radius_top_right = corner
+	normal.corner_radius_bottom_left = corner
+	normal.corner_radius_bottom_right = corner
 	normal.border_width_left = 2
 	normal.border_width_top = 2
 	normal.border_width_right = 2
@@ -1026,7 +1135,7 @@ func _make_button(text: String, color: Color, button_size: Vector2) -> Button:
 	button.add_theme_stylebox_override("normal", normal)
 
 	var pressed: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(color.r, color.g, color.b, 0.75)
+	pressed.bg_color = Color(color.r, color.g, color.b, minf(bg_alpha + 0.25, 0.85))
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover", pressed)
 	return button
@@ -1035,7 +1144,7 @@ func _find_player() -> void:
 	player = get_tree().get_first_node_in_group("player") as PlayerController
 
 func _on_move_input(val: Vector2) -> void:
-	if is_instance_valid(player):
+	if is_instance_valid(player) and player.current_vehicle == null:
 		player.set_mobile_move_input(val)
 
 func _on_run_down() -> void:
