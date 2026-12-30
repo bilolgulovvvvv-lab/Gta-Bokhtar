@@ -116,6 +116,7 @@ func _beautify_map(map_root: Node) -> void:
 			mi.visible = false
 			continue
 		var tint := Color.WHITE
+		var glow: float = 0.0
 		if mi.name.contains("Road_Asphalt"):
 			tint = Color(0.32, 0.32, 0.35)
 		elif mi.name.contains("Road_Gravel"):
@@ -130,6 +131,7 @@ func _beautify_map(map_root: Node) -> void:
 			tint = Color(0.55, 0.85, 0.45)
 		elif mi.name.contains("Building") and mi.name.contains("Glass"):
 			tint = Color(0.35, 0.55, 0.75)
+			glow = 0.45 # тирезаҳо равшан, мисли шаҳри зинда
 		elif mi.name.contains("Building") and mi.name.contains("Roof"):
 			tint = Color(0.45, 0.30, 0.25)
 		elif mi.name.contains("Building"):
@@ -145,6 +147,10 @@ func _beautify_map(map_root: Node) -> void:
 			if mat is BaseMaterial3D:
 				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				copy.albedo_color = tint
+				if glow > 0.0:
+					copy.emission_enabled = true
+					copy.emission = tint
+					copy.emission_energy_multiplier = glow
 				mi.set_surface_override_material(s, copy)
 
 func _add_terrain_collision(map_root: Node) -> void:
@@ -469,37 +475,61 @@ func _create_plaza(map_loaded: bool) -> void:
 	add_child(plaza)
 
 func _create_towers(map_loaded: bool) -> void:
-	# Биноҳои баланди бисёрошёна атрофи марказ, бо тирезаҳо
-	var img := Image.create(128, 256, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.88, 0.84, 0.76))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
-	for floor_i in range(16):
-		for col in range(6):
-			var lit: bool = rng.randf() < 0.25
-			var c := Color(0.95, 0.80, 0.45) if lit else Color(0.16, 0.28, 0.42)
-			img.fill_rect(Rect2i(8 + col * 20, 8 + floor_i * 15, 12, 9), c)
-	var tex := ImageTexture.create_from_image(img)
+	# Биноҳои баланди бисёрошёна: тирезаҳои равшан (emission), бом, мағоза ва лавҳа
+	var wall_colors: Array[Color] = [Color(0.96, 0.91, 0.81), Color(0.92, 0.76, 0.62), Color(0.82, 0.88, 0.94)]
+	var sign_texts: Array[String] = ["БОХТАР", "МАҒОЗА", "КАФЕ", "МЕҲМОНХОНА", "БОЗОР", "КИНО"]
+	var sign_colors: Array[Color] = [Color(1.0, 0.35, 0.25), Color(0.25, 0.85, 0.45), Color(1.0, 0.75, 0.25), Color(0.35, 0.65, 1.0), Color(1.0, 0.5, 0.9), Color(0.4, 0.95, 0.95)]
 	var spots: Array = [
 		[Vector3(-70.0, 0.0, -60.0), 48.0], [Vector3(80.0, 0.0, -70.0), 60.0],
 		[Vector3(-90.0, 0.0, 40.0), 42.0], [Vector3(95.0, 0.0, 55.0), 54.0],
 		[Vector3(-40.0, 0.0, -110.0), 66.0], [Vector3(45.0, 0.0, 110.0), 45.0],
 	]
+	var roof_mat := _standard_material(Color(0.30, 0.27, 0.25), 0.95, 0.0)
+	var shop_mat := StandardMaterial3D.new()
+	shop_mat.albedo_color = Color(1.0, 0.82, 0.50)
+	shop_mat.emission_enabled = true
+	shop_mat.emission = Color(1.0, 0.72, 0.38)
+	shop_mat.emission_energy_multiplier = 1.6
+	shop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for i in range(spots.size()):
 		var pos: Vector3 = spots[i][0]
 		var height: float = spots[i][1]
+		# Фасад: девор + тирезаҳо; харитаи emission танҳо тирезаҳои равшанро дорад
+		var img := Image.create(128, 256, false, Image.FORMAT_RGBA8)
+		var emit := Image.create(128, 256, false, Image.FORMAT_RGBA8)
+		img.fill(wall_colors[i % wall_colors.size()])
+		emit.fill(Color.BLACK)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 42 + i * 17
+		for floor_i in range(16):
+			for col in range(6):
+				var lit: bool = rng.randf() < 0.30
+				var rect := Rect2i(8 + col * 20, 8 + floor_i * 15, 12, 9)
+				img.fill_rect(Rect2i(rect.position.x - 1, rect.position.y - 1, 14, 11), Color(0.35, 0.33, 0.30))
+				img.fill_rect(rect, Color(0.98, 0.82, 0.48) if lit else Color(0.15, 0.27, 0.42))
+				if lit:
+					emit.fill_rect(rect, Color(1.0, 0.78, 0.42))
 		var tower := MeshInstance3D.new()
 		tower.name = "Tower%d" % i
 		var box := BoxMesh.new()
 		box.size = Vector3(22.0, height, 22.0)
 		tower.mesh = box
 		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = tex
+		mat.albedo_texture = ImageTexture.create_from_image(img)
+		mat.emission_enabled = true
+		mat.emission = Color.WHITE
+		mat.emission_texture = ImageTexture.create_from_image(emit)
+		mat.emission_energy_multiplier = 1.4
+		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY # ADD дар Compatibility фаса­дро сафед мекунад
 		mat.roughness = 0.85
+		# BoxMesh UV ҳар рӯйро 1/3x1/2-и текстура медиҳад — пурра такрор мекунем
+		mat.texture_repeat = 1 # TEXTURE_REPEAT_ENABLED
+		mat.uv1_scale = Vector3(3.0, 2.0, 1.0)
 		tower.material_override = mat
 		var gy: float = _get_ground_height(pos, 0.0) if map_loaded else 0.0
 		tower.position = Vector3(pos.x, gy + height * 0.5, pos.z)
-		tower.rotation.y = float(i) * 0.4
+		# Фасади пеш (-Z) ба маркази шаҳр нигоҳ кунад, то лавҳа дида шавад
+		tower.rotation.y = atan2(pos.x, pos.z)
 		add_child(tower)
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
@@ -508,6 +538,50 @@ func _create_towers(map_loaded: bool) -> void:
 		shape.shape = col
 		body.add_child(shape)
 		tower.add_child(body)
+		# Бом: плитаи торик + қуттии лифт (тиреза дар бом безеб буд)
+		var roof := MeshInstance3D.new()
+		var roof_mesh := BoxMesh.new()
+		roof_mesh.size = Vector3(23.0, 0.7, 23.0)
+		roof.mesh = roof_mesh
+		roof.material_override = roof_mat
+		roof.position.y = height * 0.5 + 0.35
+		tower.add_child(roof)
+		var lift := MeshInstance3D.new()
+		var lift_mesh := BoxMesh.new()
+		lift_mesh.size = Vector3(5.0, 2.6, 5.0)
+		lift.mesh = lift_mesh
+		lift.material_override = roof_mat
+		lift.position = Vector3(4.0, height * 0.5 + 1.3, 3.0)
+		tower.add_child(lift)
+		# Мағоза дар ошёнаи якум: шишаи равшан + соябон
+		var shop := MeshInstance3D.new()
+		var shop_mesh := BoxMesh.new()
+		shop_mesh.size = Vector3(16.0, 3.2, 0.3)
+		shop.mesh = shop_mesh
+		shop.material_override = shop_mat
+		shop.position = Vector3(0.0, -height * 0.5 + 1.7, -11.1)
+		tower.add_child(shop)
+		var awning := MeshInstance3D.new()
+		var awning_mesh := BoxMesh.new()
+		awning_mesh.size = Vector3(17.0, 0.25, 2.2)
+		awning.mesh = awning_mesh
+		awning.material_override = _standard_material(sign_colors[i % sign_colors.size()].darkened(0.25), 0.8, 0.0)
+		awning.position = Vector3(0.0, -height * 0.5 + 3.6, -11.9)
+		tower.add_child(awning)
+		# Лавҳаи равшан дар фасад
+		var sign := Label3D.new()
+		sign.name = "Sign%d" % i
+		sign.text = sign_texts[i % sign_texts.size()]
+		sign.font_size = 160
+		sign.pixel_size = 0.02
+		sign.modulate = sign_colors[i % sign_colors.size()]
+		sign.outline_size = 24
+		sign.outline_modulate = Color(0.05, 0.05, 0.08)
+		sign.shaded = false
+		sign.no_depth_test = false
+		sign.position = Vector3(0.0, height * 0.28, -11.3)
+		sign.rotation.y = PI
+		tower.add_child(sign)
 
 func _create_traffic_lights(map_loaded: bool) -> void:
 	# Светофорҳо дар роҳи ҳақиқӣ: нуқтаи роҳи наздиктарин ба марказро меёбем
