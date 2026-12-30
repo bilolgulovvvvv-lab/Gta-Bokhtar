@@ -47,6 +47,7 @@ func _ready() -> void:
 	_create_plaza(map_loaded)
 	_create_trees(map_loaded)
 	_create_traffic_lights(map_loaded)
+	_create_street_lamps_and_markings(map_loaded)
 	_create_towers(map_loaded)
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
@@ -567,3 +568,77 @@ func _create_enemies(map_loaded: bool) -> void:
 		if map_loaded:
 			enemy.position.y = _get_ground_height(enemy.position, enemy.position.y) + 0.9
 		add_child(enemy)
+
+func _create_street_lamps_and_markings(map_loaded: bool) -> void:
+	# Чароғҳои кӯча дар канори роҳи ҳақиқӣ + хатҳои сафеди роҳ (мисли GTA)
+	if not map_loaded:
+		return
+	await get_tree().physics_frame
+	var world: World3D = get_world_3d()
+	var pole_mat := _standard_material(Color(0.22, 0.24, 0.27), 0.6, 0.4)
+	var head_mat := StandardMaterial3D.new()
+	head_mat.albedo_color = Color(1.0, 0.85, 0.55)
+	head_mat.emission_enabled = true
+	head_mat.emission = Color(1.0, 0.78, 0.42)
+	head_mat.emission_energy_multiplier = 3.5
+	head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var dash_mat := _standard_material(Color(0.92, 0.90, 0.82), 0.85, 0.0)
+	var lamps: int = 0
+	var dashes: int = 0
+	for gx in range(-240, 241, 16):
+		for gz in range(-240, 241, 16):
+			var probe := Vector3(float(gx), 2.0, float(gz))
+			if not WorldUtil.is_road(world, probe):
+				continue
+			var dir: Vector3 = WorldUtil.road_direction(world, probe)
+			var side := Vector3(-dir.z, 0.0, dir.x)
+			# Хати роҳ дар мобайни асфалти торик
+			if dashes < 220 and WorldUtil.is_road(world, probe + side * 2.5) and WorldUtil.is_road(world, probe - side * 2.5):
+				var dash := MeshInstance3D.new()
+				dash.name = "RoadDash%d" % dashes
+				var db := BoxMesh.new()
+				db.size = Vector3(0.18, 0.02, 3.0)
+				dash.mesh = db
+				dash.material_override = dash_mat
+				dash.position = Vector3(probe.x, _get_ground_height(probe, 0.0) + 0.04, probe.z)
+				dash.rotation.y = atan2(dir.x, dir.z)
+				add_child(dash)
+				dashes += 1
+			# Чароғ: дар канор, на дар роҳ; танҳо ҳар дуюм нуқта
+			if lamps >= 48 or (gx / 16 + gz / 16) % 2 != 0:
+				continue
+			var spot: Vector3 = probe + side * 6.5
+			if WorldUtil.is_road(world, spot):
+				spot = probe - side * 6.5
+				if WorldUtil.is_road(world, spot):
+					continue
+			var lamp := Node3D.new()
+			lamp.name = "StreetLamp%d" % lamps
+			lamp.position = Vector3(spot.x, _get_ground_height(spot, 0.0), spot.z)
+			lamp.look_at_from_position(lamp.position, Vector3(probe.x, lamp.position.y, probe.z), Vector3.UP)
+			var pole := MeshInstance3D.new()
+			var pole_mesh := CylinderMesh.new()
+			pole_mesh.top_radius = 0.07
+			pole_mesh.bottom_radius = 0.11
+			pole_mesh.height = 6.0
+			pole.mesh = pole_mesh
+			pole.material_override = pole_mat
+			pole.position.y = 3.0
+			lamp.add_child(pole)
+			var arm := MeshInstance3D.new()
+			var arm_mesh := BoxMesh.new()
+			arm_mesh.size = Vector3(0.07, 0.07, 1.4)
+			arm.mesh = arm_mesh
+			arm.material_override = pole_mat
+			arm.position = Vector3(0.0, 5.95, -0.65)
+			lamp.add_child(arm)
+			var head := MeshInstance3D.new()
+			var head_mesh := BoxMesh.new()
+			head_mesh.size = Vector3(0.26, 0.10, 0.65)
+			head.mesh = head_mesh
+			head.material_override = head_mat
+			head.position = Vector3(0.0, 5.90, -1.30)
+			lamp.add_child(head)
+			add_child(lamp)
+			lamps += 1
+	print("LAMPS ", lamps, " DASHES ", dashes)
