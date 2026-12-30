@@ -108,6 +108,7 @@ func _load_bokhtar_map() -> bool:
 
 # Ранги роҳ/заминро ториктар мекунем, то сафед нашавад
 func _beautify_map(map_root: Node) -> void:
+	var facade_cache: Dictionary = {}
 	for node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null:
@@ -130,11 +131,15 @@ func _beautify_map(map_root: Node) -> void:
 			tint = Color(0.48, 0.43, 0.34)
 		elif mi.name.contains("Trees") or mi.name.contains("Park"):
 			tint = Color(0.55, 0.85, 0.45)
-		elif mi.name.contains("Building") and mi.name.contains("Glass"):
-			tint = Color(0.35, 0.55, 0.75)
-			glow = 0.45 # тирезаҳо равшан, мисли шаҳри зинда
-		elif mi.name.contains("Building") and mi.name.contains("Roof"):
-			tint = Color(0.45, 0.30, 0.25)
+		elif mi.name.to_lower().begins_with("buildings_wall_glass"):
+			# Номҳо хурданд (glass, на Glass) — пеш шиша ҳам ранги девор мегирифт
+			tint = Color(0.42, 0.62, 0.80)
+		elif mi.name.to_lower().begins_with("roofs_roof"):
+			# Бом сафеди ҳамвор набошад: текстураашро торик мекунем
+			tint = Color(0.46, 0.43, 0.41)
+		elif mi.name.to_lower().begins_with("buildings_wall_plaster"):
+			# Биноҳои марказии OSM: фасади ҳақиқӣ бо тиреза (triplanar, поён)
+			tint = Color(0.99, 0.99, 0.99)
 		elif mi.name.contains("Building"):
 			var walls: Array[Color] = [Color(0.92, 0.85, 0.72), Color(0.88, 0.75, 0.62),
 				Color(0.80, 0.82, 0.85), Color(0.90, 0.80, 0.78), Color(0.85, 0.88, 0.78)]
@@ -148,6 +153,30 @@ func _beautify_map(map_root: Node) -> void:
 			if mat is BaseMaterial3D:
 				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				copy.albedo_color = tint
+				if mi.name.to_lower().begins_with("buildings_wall_plaster"):
+					# Ҳамон фасади BoxCity, вале triplanar: тиреза ҳар 3 м, ошёна
+					# ҳар 3 м, дар ҳама деворҳои марказ — бино дигар қуттии
+					# ҳамвори сафед нест. Ранг аз худи бино гирифта мешавад.
+					if not facade_cache.has(mi.name):
+						var base: Color = (mat as BaseMaterial3D).albedo_color.lerp(Color(0.92, 0.88, 0.80), 0.48)
+						var tex: Dictionary = _facade_textures(base, 4000 + abs(hash(mi.name)) % 9000)
+						facade_cache[mi.name] = ImageTexture.create_from_image(tex["albedo"])
+					copy.albedo_texture = facade_cache[mi.name]
+					copy.albedo_color = Color.WHITE
+					copy.uv1_triplanar = true
+					copy.uv1_world_triplanar = true
+					# Диагонал деворда triplanar чўзади — горизонтал зичроқ, ошёна 3.3 м
+					copy.uv1_scale = Vector3(1.0 / 8.5, 1.0 / 13.2, 1.0 / 8.5)
+					copy.texture_repeat = 1
+					copy.roughness = 0.90
+					copy.metallic = 0.0
+				elif mi.name.to_lower().begins_with("buildings_wall_glass"):
+					copy.metallic = 0.65
+					copy.roughness = 0.16
+				elif mi.name.to_lower().begins_with("roofs_roof"):
+					# Металл осмонни акс этиб, бомни оқ қиларди
+					copy.metallic = 0.05
+					copy.roughness = 0.92
 				if glow > 0.0:
 					copy.emission_enabled = true
 					copy.emission = tint
