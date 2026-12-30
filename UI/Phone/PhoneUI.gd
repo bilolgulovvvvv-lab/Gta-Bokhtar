@@ -184,7 +184,7 @@ func _update_header() -> void:
 	var clock: String = String(manager.call("_clock_text"))
 	var player: PlayerController = manager.get("player") as PlayerController
 	var cash: int = player.cash if player != null else 0
-	header_label.text = "📶 Tcell   %s   💰 $%d" % [clock, cash]
+	header_label.text = "📶 Tcell   %s   💰 %d смн" % [clock, cash]
 
 func _refresh() -> void:
 	for child in content.get_children():
@@ -206,7 +206,7 @@ func _refresh() -> void:
 				var offer: Dictionary = msg.get("offer", {})
 				if not offer.is_empty():
 					var is_wp: bool = String(offer.get("type", "")) == "waypoint"
-					var b: Button = _button("📍 Нишон додан дар GPS" if is_wp else "✅ Қабул кардан — $%d" % int(offer.get("reward", 0)), Color(0.1, 0.45, 0.3), Vector2(310.0, 40.0), 14)
+					var b: Button = _button("📍 Нишон додан дар GPS" if is_wp else "✅ Қабул кардан — %d смн" % int(offer.get("reward", 0)), Color(0.1, 0.45, 0.3), Vector2(310.0, 40.0), 14)
 					b.pressed.connect(func() -> void:
 						manager.call("accept_offer", i)
 						_refresh()

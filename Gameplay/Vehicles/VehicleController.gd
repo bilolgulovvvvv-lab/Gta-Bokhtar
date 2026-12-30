@@ -23,6 +23,8 @@ var model_resource_path: String = ""
 var catalog_vehicle_id: String = ""
 var start_sound_player: AudioStreamPlayer3D
 var acceleration_sound_player: AudioStreamPlayer3D
+var engine_audio: Node
+const EngineAudioScript = preload("res://Gameplay/Vehicles/EngineAudio.gd")
 var obstacle_raycast: RayCast3D
 var stuck_timer: float = 0.0
 var radio_system: RadioSystem
@@ -528,9 +530,10 @@ func _sanitize_loaded_meshes(node: Node) -> void:
 
 func _create_audio() -> void:
 	start_sound_player = _create_audio_player("StartSound", start_sound_path)
-	acceleration_sound_player = _create_audio_player("AccelerationSound", acceleration_sound_path)
-	if acceleration_sound_player != null:
-		acceleration_sound_player.stream_paused = true
+	# Ба ҷои як mp3-и умумӣ ҳар мошин садои муҳаррики худро дорад
+	engine_audio = EngineAudioScript.new()
+	engine_audio.setup(self)
+	add_child(engine_audio)
 
 func _create_audio_player(player_name: String, resource_path: String) -> AudioStreamPlayer3D:
 	if resource_path.is_empty() or not ResourceLoader.exists(resource_path):
@@ -855,6 +858,18 @@ func setup_job_vehicle(kind: String) -> void:
 		mat.emission_energy_multiplier = 1.4
 		label.text = "TAXI"
 		label.modulate = Color(1.0, 0.85, 0.1)
+		# Таксометр дар дохили салон (дар паҳлӯи панели асбобҳо)
+		var meter: Label3D = Label3D.new()
+		meter.name = "TaxiMeter"
+		meter.text = "0.00 смн"
+		meter.pixel_size = 0.0022
+		meter.font_size = 40
+		meter.outline_size = 6
+		meter.modulate = Color(1.0, 0.25, 0.2)
+		meter.position = Vector3(0.3, 1.08, 0.45)
+		meter.rotation.y = PI
+		meter.no_depth_test = false
+		add_child(meter)
 	else:
 		mesh.size = Vector3(1.2, 0.14, 0.32)
 		mat.albedo_color = Color(0.95, 0.95, 0.95)

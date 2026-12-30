@@ -296,6 +296,8 @@ var gas_held: bool = false
 var pedal_brake_held: bool = false
 var was_driving: bool = false
 var cash_label: Label
+var clock_label: Label
+var day_night_node: Node
 var ammo_label: Label
 var wanted_stars_label: Label
 var health_bar: ProgressBar
@@ -345,12 +347,32 @@ func notify_hit() -> void:
 	if crosshair != null:
 		crosshair.notify_hit()
 
+func _update_clock() -> void:
+	if clock_label == null:
+		return
+	if not is_instance_valid(day_night_node):
+		day_night_node = get_tree().get_first_node_in_group("day_night")
+		if day_night_node == null:
+			return
+	var h: float = float(day_night_node.get("current_hour"))
+	var hh: int = int(h) % 24
+	var mm: int = int((h - floorf(h)) * 60.0)
+	var part: String = "🌙"
+	if hh >= 5 and hh < 11:
+		part = "🌅"
+	elif hh >= 11 and hh < 17:
+		part = "☀️"
+	elif hh >= 17 and hh < 20:
+		part = "🌇"
+	clock_label.text = "%s %02d:%02d" % [part, hh, mm]
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
 		_find_player()
 	else:
 		if cash_label != null:
-			cash_label.text = "$%d" % player.cash
+			cash_label.text = "%d смн" % player.cash
+		_update_clock()
 		if ammo_label != null:
 			var w_name: String = "Мушт"
 			match player.current_weapon:
@@ -507,8 +529,19 @@ func _build_hud() -> void:
 	stats_box.size = Vector2(220.0, 130.0)
 	hud_root.add_child(stats_box)
 
+	# Соат дар боло (вақти бозӣ: субҳ, рӯз, шом, шаб)
+	clock_label = Label.new()
+	clock_label.name = "ClockLabel"
+	clock_label.text = "12:00"
+	clock_label.add_theme_font_size_override("font_size", 26)
+	clock_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	clock_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	clock_label.add_theme_constant_override("outline_size", 6)
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	stats_box.add_child(clock_label)
+
 	cash_label = Label.new()
-	cash_label.text = "$2500"
+	cash_label.text = "2500 смн"
 	cash_label.add_theme_font_size_override("font_size", 22)
 	cash_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.35))
 	stats_box.add_child(cash_label)
@@ -834,21 +867,21 @@ func open_shop() -> void:
 
 	var sm: ShopManager = get_tree().get_first_node_in_group("shop_manager") as ShopManager
 	if active_shop_type == 0: # GUN_SHOP
-		_add_shop_item_btn("🔫 30 Тири Пистолет — $50", func(): if sm: sm.buy_gun_item(0))
-		_add_shop_item_btn("🪖 Автомати AK-47 бо 90 тир — $750", func(): if sm: sm.buy_gun_item(1))
-		_add_shop_item_btn("💥 Дробовик бо 25 тир — $450", func(): if sm: sm.buy_gun_item(2))
-		_add_shop_item_btn("🛡️ Бронежилети нав (100% Armor) — $200", func(): if sm: sm.buy_gun_item(3))
+		_add_shop_item_btn("🔫 30 Тири Пистолет — 50 смн", func(): if sm: sm.buy_gun_item(0))
+		_add_shop_item_btn("🪖 Автомати AK-47 бо 90 тир — 750 смн", func(): if sm: sm.buy_gun_item(1))
+		_add_shop_item_btn("💥 Дробовик бо 25 тир — 450 смн", func(): if sm: sm.buy_gun_item(2))
+		_add_shop_item_btn("🛡️ Бронежилети нав (100% Armor) — 200 смн", func(): if sm: sm.buy_gun_item(3))
 	elif active_shop_type == 1: # PAY_N_SPRAY
-		_add_shop_item_btn("🚗 Таъмир, рангкунӣ ва тоза кардани ситораҳо — $150", func(): if sm: sm.buy_garage_service())
+		_add_shop_item_btn("🚗 Таъмир, рангкунӣ ва тоза кардани ситораҳо — 150 смн", func(): if sm: sm.buy_garage_service())
 	elif active_shop_type == 2: # FOOD_CHAIKHANA
-		_add_shop_item_btn("🥟 Самбӯсаи варақӣ (+35 Ҷон) — $15", func(): if sm: sm.buy_food_item(0))
-		_add_shop_item_btn("🍛 Оши палави Бохтар (100% Ҷон) — $45", func(): if sm: sm.buy_food_item(1))
-		_add_shop_item_btn("☕ Чойи кабуди ташнагишикан (+20 Броня) — $8", func(): if sm: sm.buy_food_item(2))
+		_add_shop_item_btn("🥟 Самбӯсаи варақӣ (+35 Ҷон) — 15 смн", func(): if sm: sm.buy_food_item(0))
+		_add_shop_item_btn("🍛 Оши палави Бохтар (100% Ҷон) — 45 смн", func(): if sm: sm.buy_food_item(1))
+		_add_shop_item_btn("☕ Чойи кабуди ташнагишикан (+20 Броня) — 8 смн", func(): if sm: sm.buy_food_item(2))
 	elif active_shop_type == 3: # CAR_DEALERSHIP
 		for entry in ShopManager.VEHICLE_CATALOG:
 			var vehicle_id: String = String(entry["id"])
 			var owned: bool = sm != null and sm.player != null and sm.player.owned_vehicle_ids.has(vehicle_id)
-			var item_text: String = "🚘 %s — $%d" % [entry["name"], int(entry["price"])]
+			var item_text: String = "🚘 %s — %d смн" % [entry["name"], int(entry["price"])]
 			if owned:
 				item_text += " (ХАРИДАНШУДА)"
 			_add_shop_item_btn(item_text, _purchase_vehicle.bind(vehicle_id), not owned)
@@ -895,7 +928,7 @@ func update_mission_status(m_title: String, time_str: String, reward: int) -> vo
 	if notification_banner == null:
 		return
 	notification_title.text = m_title
-	notification_desc.text = "⏱️ Вақт: %s | 💰 Мукофот: $%d" % [time_str, reward]
+	notification_desc.text = "⏱️ Вақт: %s | 💰 Мукофот: %d смн" % [time_str, reward]
 	notification_banner.visible = true
 	_position_banner()
 
@@ -903,7 +936,7 @@ func show_mission_completed(m_title: String, reward: int) -> void:
 	if notification_banner == null:
 		return
 	notification_title.text = "🏆 ВАЗИФА БО МУВАФФАҚИЯТ ИҶРО ШУД!"
-	notification_desc.text = "%s | Гирифта шуд: +$%d" % [m_title, reward]
+	notification_desc.text = "%s | Гирифта шуд: +%d смн" % [m_title, reward]
 	notification_banner.visible = true
 	banner_timer = 6.0
 	_position_banner()
@@ -939,7 +972,7 @@ func show_wasted_banner() -> void:
 	if notification_banner == null:
 		return
 	notification_title.text = "💀 WASTED / МУРДЕД"
-	notification_desc.text = "Шуморо ба беморхона бурданд. Хароҷот: $100"
+	notification_desc.text = "Шуморо ба беморхона бурданд. Хароҷот: 100 смн"
 	notification_banner.visible = true
 	banner_timer = 5.0
 	_position_banner()
@@ -1018,7 +1051,7 @@ func show_busted_banner() -> void:
 	if notification_banner == null:
 		return
 	notification_title.text = "🚨 ДАСТГИР ШУДЕД! (BUSTED) 🚨"
-	notification_desc.text = "Шумо аз тарафи полис дастгир шудед! Ҷарима: $250"
+	notification_desc.text = "Шумо аз тарафи полис дастгир шудед! Ҷарима: 250 смн"
 	notification_banner.visible = true
 	banner_timer = 5.0
 	_position_banner()
