@@ -109,6 +109,7 @@ func _load_bokhtar_map() -> bool:
 # Ранги роҳ/заминро ториктар мекунем, то сафед нашавад
 func _beautify_map(map_root: Node) -> void:
 	var facade_cache: Dictionary = {}
+	var grass_tex: Texture2D = null
 	for node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null:
@@ -120,17 +121,19 @@ func _beautify_map(map_root: Node) -> void:
 		var tint := Color.WHITE
 		var glow: float = 0.0
 		if mi.name.contains("Road_Asphalt"):
-			tint = Color(0.32, 0.32, 0.35)
+			tint = Color(0.16, 0.19, 0.25)
 		elif mi.name.contains("Road_Gravel"):
 			tint = Color(0.55, 0.48, 0.38)
 		elif mi.name.contains("Sidewalk"):
-			tint = Color(0.62, 0.62, 0.60)
+			tint = Color(0.80, 0.80, 0.79)
 		elif mi.name.contains("Plaza") or mi.name.contains("Square"):
 			tint = Color(0.45, 0.42, 0.37)
-		elif mi.name.contains("Ground") or mi.name.contains("Terrain") or mi.name.contains("Landuse") or mi.name.contains("Pedestrian"):
-			tint = Color(0.48, 0.43, 0.34)
-		elif mi.name.contains("Trees") or mi.name.contains("Park"):
-			tint = Color(0.55, 0.85, 0.45)
+		elif mi.name.contains("Pedestrian"):
+			# Пиёдароҳ сабз нест — сангфарши хокистарӣ
+			tint = Color(0.58, 0.57, 0.54)
+		elif mi.name.contains("Ground") or mi.name.contains("Terrain") or mi.name.contains("Landuse") or mi.name.contains("Trees") or mi.name.contains("Park"):
+			# Замин сабз (амри Geniye): алафи ҳақиқӣ, на қум
+			tint = Color(0.99, 0.99, 0.99)
 		elif mi.name.to_lower().begins_with("buildings_wall_glass"):
 			# Номҳо хурданд (glass, на Glass) — пеш шиша ҳам ранги девор мегирифт
 			tint = Color(0.42, 0.62, 0.80)
@@ -153,7 +156,34 @@ func _beautify_map(map_root: Node) -> void:
 			if mat is BaseMaterial3D:
 				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				copy.albedo_color = tint
-				if mi.name.to_lower().begins_with("buildings_wall_plaster"):
+				if mi.name.contains("Ground") or mi.name.contains("Terrain") or mi.name.contains("Landuse") or mi.name.contains("Trees") or mi.name.contains("Park"):
+					if grass_tex == null:
+						grass_tex = _grass_texture()
+					copy.albedo_texture = grass_tex
+					copy.albedo_color = Color(0.72, 0.84, 0.68)
+					copy.uv1_triplanar = true
+					copy.uv1_world_triplanar = true
+					copy.uv1_scale = Vector3(1.0 / 3.5, 1.0 / 3.5, 1.0 / 3.5)
+					copy.texture_repeat = 1
+					copy.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					copy.roughness = 1.0
+					copy.metallic = 0.0
+					copy.metallic_specular = 0.2
+				elif mi.name.contains("Road_Asphalt"):
+					# Асфалти торики тар мисли акси намуна: дурахшон
+					copy.albedo_texture = null
+					copy.roughness = 0.32
+					copy.metallic = 0.12
+					copy.metallic_specular = 0.7
+				elif mi.name.contains("Sidewalk"):
+					copy.albedo_texture = null
+					copy.roughness = 0.9
+					copy.metallic = 0.0
+				elif mi.name.contains("Pedestrian"):
+					copy.albedo_texture = null
+					copy.roughness = 0.95
+					copy.metallic = 0.0
+				elif mi.name.to_lower().begins_with("buildings_wall_plaster"):
 					# Ҳамон фасади BoxCity, вале triplanar: тиреза ҳар 3 м, ошёна
 					# ҳар 3 м, дар ҳама деворҳои марказ — бино дигар қуттии
 					# ҳамвори сафед нест. Ранг аз худи бино гирифта мешавад.
@@ -228,7 +258,7 @@ func _create_lighting() -> void:
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = Color(0.16, 0.42, 0.78)
 	sky_material.sky_horizon_color = Color(0.72, 0.82, 0.90)
-	sky_material.ground_bottom_color = Color(0.32, 0.28, 0.22)
+	sky_material.ground_bottom_color = Color(0.16, 0.30, 0.12)
 	sky_material.ground_horizon_color = Color(0.72, 0.80, 0.86)
 	sky_material.sun_angle_max = 15.0
 	sky_material.sun_curve = 0.10
@@ -254,7 +284,7 @@ func _create_lighting() -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.0
 	environment.adjustment_contrast = 1.08
-	environment.adjustment_saturation = 1.18
+	environment.adjustment_saturation = 1.06
 	# Дар телефон эффектҳои вазнин хомӯшанд, то бозӣ лаг накунад
 	var is_mobile: bool = OS.has_feature("mobile")
 	environment.ssao_enabled = not is_mobile
@@ -264,7 +294,7 @@ func _create_lighting() -> void:
 	environment.ssr_max_steps = 48
 	environment.ssr_fade_in = 0.15
 	environment.ssr_fade_out = 2.0
-	environment.glow_enabled = not is_mobile
+	environment.glow_enabled = true # графикаи ултра (амри Geniye)
 	environment.glow_intensity = 0.25
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -714,9 +744,11 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	head_mat.emission = Color(1.0, 0.78, 0.42)
 	head_mat.emission_energy_multiplier = 3.5
 	head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var dash_mat := _standard_material(Color(0.92, 0.90, 0.82), 0.85, 0.0)
+	var dash_mat := _standard_material(Color(0.95, 0.95, 0.93), 0.6, 0.0)
+	var yellow_mat := _standard_material(Color(0.95, 0.78, 0.08), 0.6, 0.0)
 	var lamps: int = 0
 	var dashes: int = 0
+	var zebras: int = 0
 	for gx in range(-240, 241, 16):
 		for gz in range(-240, 241, 16):
 			var probe := Vector3(float(gx), 2.0, float(gz))
@@ -724,18 +756,51 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 				continue
 			var dir: Vector3 = WorldUtil.road_direction(world, probe)
 			var side := Vector3(-dir.z, 0.0, dir.x)
-			# Хати роҳ дар мобайни асфалти торик
-			if dashes < 220 and WorldUtil.is_road(world, probe + side * 2.5) and WorldUtil.is_road(world, probe - side * 2.5):
-				var dash := MeshInstance3D.new()
-				dash.name = "RoadDash%d" % dashes
-				var db := BoxMesh.new()
-				db.size = Vector3(0.18, 0.02, 3.0)
-				dash.mesh = db
-				dash.material_override = dash_mat
-				dash.position = Vector3(probe.x, _get_ground_height(probe, 0.0) + 0.04, probe.z)
-				dash.rotation.y = atan2(dir.x, dir.z)
-				add_child(dash)
-				dashes += 1
+			# Мисли акси намуна: хати дугонаи сафед дар мобайн, зарди канор,
+			# зебра дар чорроҳа
+			if dashes < 900 and WorldUtil.is_road(world, probe + side * 2.5) and WorldUtil.is_road(world, probe - side * 2.5):
+				var gy: float = _get_ground_height(probe, 0.0) + 0.04
+				var rot_y: float = atan2(dir.x, dir.z)
+				for off in [-0.24, 0.24]:
+					var line := MeshInstance3D.new()
+					line.name = "RoadLine%d" % dashes
+					var lb := BoxMesh.new()
+					lb.size = Vector3(0.16, 0.02, 15.0)
+					line.mesh = lb
+					line.material_override = dash_mat
+					var lp: Vector3 = probe + side * off
+					line.position = Vector3(lp.x, gy, lp.z)
+					line.rotation.y = rot_y
+					add_child(line)
+					dashes += 1
+				for off in [-4.8, 4.8]:
+					var ep: Vector3 = probe + side * off
+					if not WorldUtil.is_road(world, ep):
+						continue
+					var edge := MeshInstance3D.new()
+					edge.name = "RoadEdge%d" % dashes
+					var eb := BoxMesh.new()
+					eb.size = Vector3(0.18, 0.02, 15.0)
+					edge.mesh = eb
+					edge.material_override = yellow_mat
+					edge.position = Vector3(ep.x, gy, ep.z)
+					edge.rotation.y = rot_y
+					add_child(edge)
+					dashes += 1
+				# Зебра: роҳ дар ҳар чор самт = чорроҳа
+				if zebras < 24 and WorldUtil.is_road(world, probe + dir * 9.0) and WorldUtil.is_road(world, probe - dir * 9.0) and WorldUtil.is_road(world, probe + side * 9.0) and WorldUtil.is_road(world, probe - side * 9.0):
+					for k in range(-4, 5):
+						var stripe := MeshInstance3D.new()
+						stripe.name = "Zebra%d_%d" % [zebras, k + 4]
+						var sb := BoxMesh.new()
+						sb.size = Vector3(0.7, 0.025, 3.2)
+						stripe.mesh = sb
+						stripe.material_override = dash_mat
+						var sp: Vector3 = probe + side * (float(k) * 1.15) + dir * 6.0
+						stripe.position = Vector3(sp.x, gy + 0.01, sp.z)
+						stripe.rotation.y = rot_y
+						add_child(stripe)
+					zebras += 1
 			# Чароғ: дар канор, на дар роҳ; танҳо ҳар дуюм нуқта
 			if lamps >= 48 or (gx / 16 + gz / 16) % 2 != 0:
 				continue
@@ -773,7 +838,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			lamp.add_child(head)
 			add_child(lamp)
 			lamps += 1
-	print("LAMPS ", lamps, " DASHES ", dashes)
+	print("LAMPS ", lamps, " DASHES ", dashes, " ZEBRAS ", zebras)
 
 # --- Деталҳои 3D-и биноҳо: ҳама дар MultiMesh ҷамъ мешаванд (як draw call) ---
 func _detail_add(list: Array, colors: Array, bt: Transform3D, pos: Vector3, size: Vector3, color: Color, rot_x: float = 0.0) -> void:
@@ -797,6 +862,63 @@ func _make_detail_multimesh(mesh_name: String, transforms: Array, colors: Array,
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	return mmi
+
+
+# Текстураи алаф: сабзи зинда бо доғҳои табиӣ ва алафчаҳои хурд,
+# даврӣ (бе дарз) — замин дигар қумӣ/ҳамвор нест.
+func _grass_texture() -> ImageTexture:
+	var size: int = 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261230
+	var periods: Array[int] = [4, 8, 16, 32]
+	var grids: Array = []
+	for period in periods:
+		var grid: Array[float] = []
+		for i in range(period * period):
+			grid.append(rng.randf())
+		grids.append(grid)
+	var deep := Color(0.07, 0.20, 0.05)
+	var mid := Color(0.13, 0.33, 0.09)
+	var light := Color(0.27, 0.47, 0.15)
+	var dry := Color(0.34, 0.41, 0.14)
+	for y in range(size):
+		for x in range(size):
+			var n: float = 0.0
+			var amp: float = 0.5
+			for o in range(periods.size()):
+				var period: int = periods[o]
+				var grid: Array = grids[o]
+				var fx: float = float(x) / float(size) * float(period)
+				var fy: float = float(y) / float(size) * float(period)
+				var x0: int = int(fx) % period
+				var y0: int = int(fy) % period
+				var x1: int = (x0 + 1) % period
+				var y1: int = (y0 + 1) % period
+				var tx: float = fx - floor(fx)
+				var ty: float = fy - floor(fy)
+				tx = tx * tx * (3.0 - 2.0 * tx)
+				ty = ty * ty * (3.0 - 2.0 * ty)
+				var v: float = lerpf(lerpf(grid[y0 * period + x0], grid[y0 * period + x1], tx),
+					lerpf(grid[y1 * period + x0], grid[y1 * period + x1], tx), ty)
+				n += v * amp
+				amp *= 0.55
+			var col: Color = deep.lerp(mid, clampf(n * 1.6, 0.0, 1.0))
+			if n > 0.62:
+				col = col.lerp(light, clampf((n - 0.62) * 2.2, 0.0, 1.0))
+			if n < 0.30:
+				col = col.lerp(dry, 0.25)
+			img.set_pixel(x, y, col)
+	# Алафчаҳои хурд: хатчаҳои торик/равшан
+	for i in range(11000):
+		var bx: int = rng.randi_range(0, size - 1)
+		var by: int = rng.randi_range(0, size - 3)
+		var blade: Color = light.lightened(rng.randf_range(-0.05, 0.18)) if rng.randf() < 0.55 else deep.darkened(rng.randf_range(0.0, 0.25))
+		img.set_pixel(bx, by, blade)
+		img.set_pixel(bx, by + 1, blade.darkened(0.12))
+		img.set_pixel(bx, by + 2, blade.darkened(0.22))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 # Текстураи фасад: як плитка = 12×12 м, 4×4 тиреза (қадами 3 м, ошёна 3 м).
 # Тиреза чуқур: сояи дарунӣ, чаҳорчӯбаи сафед, шишаи градиентӣ бо акси осмон,
