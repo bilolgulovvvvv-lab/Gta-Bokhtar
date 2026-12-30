@@ -212,7 +212,9 @@ func _create_lighting() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.55, 0.65, 0.75)
 	environment.ambient_light_energy = 0.32
-	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# Акси осмон барои фасади шишагии оинагии манораҳо (мисли GTA V);
+	# reflection probe нест — барои телефон сабук мемонад
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = Color(0.70, 0.80, 0.88)
@@ -479,8 +481,10 @@ func _create_plaza(map_loaded: bool) -> void:
 	add_child(plaza)
 
 func _create_towers(map_loaded: bool) -> void:
-	# Биноҳои баланди бисёрошёна: тирезаҳои равшан (emission), бом, мағоза ва лавҳа
-	var wall_colors: Array[Color] = [Color(0.96, 0.91, 0.81), Color(0.92, 0.76, 0.62), Color(0.82, 0.88, 0.94)]
+	# «Towers turns into mirrors»: манораҳои шишагии оинагӣ мисли GTA V —
+	# фасади шишаи кабуд бо металлики баланд ва roughness паст, осмонро
+	# акс мекунад; баъзе панелҳо ҳуҷраи равшан (emission), бом, мағоза, лавҳа
+	var glass_tints: Array[Color] = [Color(0.34, 0.52, 0.72), Color(0.30, 0.58, 0.66), Color(0.42, 0.54, 0.76)]
 	var sign_texts: Array[String] = ["БОХТАР", "МАҒОЗА", "КАФЕ", "МЕҲМОНХОНА", "БОЗОР", "КИНО"]
 	var sign_colors: Array[Color] = [Color(1.0, 0.35, 0.25), Color(0.25, 0.85, 0.45), Color(1.0, 0.75, 0.25), Color(0.35, 0.65, 1.0), Color(1.0, 0.5, 0.9), Color(0.4, 0.95, 0.95)]
 	var spots: Array = [
@@ -498,19 +502,23 @@ func _create_towers(map_loaded: bool) -> void:
 	for i in range(spots.size()):
 		var pos: Vector3 = spots[i][0]
 		var height: float = spots[i][1]
-		# Фасад: девор + тирезаҳо; харитаи emission танҳо тирезаҳои равшанро дорад
+		# Фасади шишагӣ: панелҳои шиша бо чорчӯбаи металлӣ; ҳар панел
+		# каме дигарранг аст, то акс зинда шавад. Emission — ҳуҷраҳои равшан
 		var img := Image.create(128, 256, false, Image.FORMAT_RGBA8)
 		var emit := Image.create(128, 256, false, Image.FORMAT_RGBA8)
-		img.fill(wall_colors[i % wall_colors.size()])
+		var tint: Color = glass_tints[i % glass_tints.size()]
+		img.fill(Color(0.55, 0.60, 0.65)) # чорчӯбаи металлӣ байни панелҳо
 		emit.fill(Color.BLACK)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 42 + i * 17
-		for floor_i in range(16):
-			for col in range(6):
-				var lit: bool = rng.randf() < 0.30
-				var rect := Rect2i(8 + col * 20, 8 + floor_i * 15, 12, 9)
-				img.fill_rect(Rect2i(rect.position.x - 1, rect.position.y - 1, 14, 11), Color(0.35, 0.33, 0.30))
-				img.fill_rect(rect, Color(0.98, 0.82, 0.48) if lit else Color(0.15, 0.27, 0.42))
+		for floor_i in range(24):
+			for col in range(8):
+				var lit: bool = rng.randf() < 0.07
+				var rect := Rect2i(1 + col * 16, 1 + floor_i * 10, 14, 8)
+				var pane: Color = tint.lightened(rng.randf_range(-0.10, 0.14))
+				# Панелҳои боло равшантар — акси осмони кабуд, поён ториктар
+				pane = pane.lerp(Color(0.75, 0.85, 0.95), 0.35 * (1.0 - float(floor_i) / 24.0))
+				img.fill_rect(rect, Color(0.85, 0.58, 0.28) if lit else pane)
 				if lit:
 					emit.fill_rect(rect, Color(1.0, 0.78, 0.42))
 		var tower := MeshInstance3D.new()
@@ -523,9 +531,12 @@ func _create_towers(map_loaded: bool) -> void:
 		mat.emission_enabled = true
 		mat.emission = Color.WHITE
 		mat.emission_texture = ImageTexture.create_from_image(emit)
-		mat.emission_energy_multiplier = 1.4
+		mat.emission_energy_multiplier = 0.7
 		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY # ADD дар Compatibility фаса­дро сафед мекунад
-		mat.roughness = 0.85
+		# Оина: металлики баланд + roughness паст = акси осмон ва офтоб
+		mat.metallic = 0.90
+		mat.metallic_specular = 1.0
+		mat.roughness = 0.08
 		# BoxMesh UV ҳар рӯйро 1/3x1/2-и текстура медиҳад — пурра такрор мекунем
 		mat.texture_repeat = 1 # TEXTURE_REPEAT_ENABLED
 		mat.uv1_scale = Vector3(3.0, 2.0, 1.0)
@@ -557,6 +568,20 @@ func _create_towers(map_loaded: bool) -> void:
 		lift.material_override = roof_mat
 		lift.position = Vector3(4.0, height * 0.5 + 1.3, 3.0)
 		tower.add_child(lift)
+		# Ҳалқаи равшан дар тоҷи манора, мисли манораҳои GTA V
+		var crown := MeshInstance3D.new()
+		var crown_mesh := BoxMesh.new()
+		crown_mesh.size = Vector3(22.6, 0.45, 22.6)
+		crown.mesh = crown_mesh
+		var crown_mat := StandardMaterial3D.new()
+		crown_mat.albedo_color = sign_colors[i % sign_colors.size()]
+		crown_mat.emission_enabled = true
+		crown_mat.emission = sign_colors[i % sign_colors.size()]
+		crown_mat.emission_energy_multiplier = 2.2
+		crown_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		crown.material_override = crown_mat
+		crown.position.y = height * 0.5 - 0.4
+		tower.add_child(crown)
 		# Мағоза дар ошёнаи якум: шишаи равшан + соябон
 		var shop := MeshInstance3D.new()
 		var shop_mesh := BoxMesh.new()
