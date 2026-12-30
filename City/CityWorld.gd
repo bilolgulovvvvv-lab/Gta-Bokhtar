@@ -912,25 +912,25 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	# Хиёбони марказӣ мисли акси намуна: асфалти торик, тротуари равшан,
 	# хати дугонаи сафед, канори зард, зебра
 	var avenue_mat := _standard_material(Color(0.15, 0.16, 0.18), 0.42, 0.10)
-	var walk_mat := _standard_material(Color(0.76, 0.76, 0.74), 0.9, 0.0)
+	var walk_mat := _standard_material(Color(0.62, 0.62, 0.60), 0.9, 0.0)
 	var av := MeshInstance3D.new()
 	av.name = "CentreAvenue"
 	var av_mesh := BoxMesh.new()
-	av_mesh.size = Vector3(11.0, 0.08, 130.0)
+	av_mesh.size = Vector3(7.0, 0.08, 130.0)
 	av.mesh = av_mesh
 	av.material_override = avenue_mat
 	av.position = Vector3(26.0, 0.06, -25.0)
 	add_child(av)
-	for wx in [19.2, 32.8]:
+	for wx in [21.0, 31.0]:
 		var walk := MeshInstance3D.new()
 		walk.name = "CentreSidewalk"
 		var w_mesh := BoxMesh.new()
-		w_mesh.size = Vector3(2.6, 0.14, 130.0)
+		w_mesh.size = Vector3(3.0, 0.14, 130.0)
 		walk.mesh = w_mesh
 		walk.material_override = walk_mat
 		walk.position = Vector3(wx, 0.07, -25.0)
 		add_child(walk)
-	for spec2 in [[25.76, dash_mat], [26.24, dash_mat], [21.1, yellow_mat], [30.9, yellow_mat]]:
+	for spec2 in [[25.76, dash_mat], [26.24, dash_mat], [23.0, yellow_mat], [29.0, yellow_mat]]:
 		var cl := MeshInstance3D.new()
 		cl.name = "AvenueLine"
 		var c_mesh := BoxMesh.new()
@@ -940,8 +940,8 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 		cl.position = Vector3(spec2[0], 0.12, -25.0)
 		add_child(cl)
 	for zz in [-16.0, 12.0, -52.0]:
-		var sx2: float = 21.6
-		while sx2 < 30.8:
+		var sx2: float = 23.0
+		while sx2 < 29.4:
 			var zst := MeshInstance3D.new()
 			zst.name = "AvenueZebra"
 			var z_mesh := BoxMesh.new()
@@ -952,6 +952,63 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			add_child(zst)
 			sx2 += 1.2
 		zebras += 1
+
+	# Биноҳои рости канори хиёбон: бинои каҷи харитаро мепӯшонанд, фасад
+	# дақиқ ба хиёбон рост, аз асфалт ва хати зард пурра берун (x>=33.2)
+	var row_colors: Array[Color] = [Color(0.90, 0.80, 0.70), Color(0.82, 0.86, 0.90), Color(0.92, 0.84, 0.72)]
+	for side_i in range(2):
+		var side_sign: float = 1.0 if side_i == 0 else -1.0
+		for bi in range(3):
+			var bh: float = [18.0, 21.0, 18.0][bi]
+			var bz: float = [-38.0, -17.0, 4.0][bi]
+			var bld := MeshInstance3D.new()
+			bld.name = "AvenueBuilding%d_%d" % [side_i, bi]
+			var bmesh := BoxMesh.new()
+			bmesh.size = Vector3(12.0, bh, 18.0)
+			bld.mesh = bmesh
+			var ftex: Dictionary = _facade_textures(row_colors[bi], 7100 + bi * 17)
+			var fmat := StandardMaterial3D.new()
+			fmat.albedo_texture = ImageTexture.create_from_image(ftex["albedo"])
+			fmat.emission_enabled = true
+			fmat.emission = Color.WHITE
+			fmat.emission_texture = ImageTexture.create_from_image(ftex["emission"])
+			fmat.emission_energy_multiplier = 0.7
+			fmat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			fmat.uv1_scale = Vector3(4.5, bh / 6.0, 1.0)
+			fmat.texture_repeat = 1
+			fmat.roughness = 0.85
+			bld.material_override = fmat
+			bld.position = Vector3(26.0 + side_sign * 12.6, bh * 0.5, bz)
+			add_child(bld)
+			var bbody := StaticBody3D.new()
+			var bshape := CollisionShape3D.new()
+			var bbox := BoxShape3D.new()
+			bbox.size = bmesh.size
+			bshape.shape = bbox
+			bbody.add_child(bshape)
+			bld.add_child(bbody)
+			var roof2 := MeshInstance3D.new()
+			var rmesh := BoxMesh.new()
+			rmesh.size = Vector3(12.7, 0.55, 18.7)
+			roof2.mesh = rmesh
+			roof2.material_override = _standard_material(row_colors[bi].lightened(0.14), 0.9, 0.0)
+			roof2.position.y = bh * 0.5 + 0.1
+			bld.add_child(roof2)
+			var shop2 := MeshInstance3D.new()
+			var smesh2 := BoxMesh.new()
+			smesh2.size = Vector3(0.25, 2.4, 13.0)
+			shop2.mesh = smesh2
+			shop2.material_override = _standard_material(Color(0.30, 0.48, 0.62), 0.3, 0.2)
+			shop2.position = Vector3(-side_sign * 6.1, -bh * 0.5 + 1.3, 0.0)
+			bld.add_child(shop2)
+			var awn := MeshInstance3D.new()
+			var amesh := BoxMesh.new()
+			amesh.size = Vector3(0.9, 0.12, 13.4)
+			awn.mesh = amesh
+			awn.material_override = _standard_material([Color(0.72,0.22,0.18), Color(0.16,0.5,0.34), Color(0.15,0.38,0.72)][bi], 0.8, 0.0)
+			awn.position = Vector3(-side_sign * 6.45, -bh * 0.5 + 2.75, 0.0)
+			awn.rotation.z = side_sign * 0.22
+			bld.add_child(awn)
 	print("LAMPS ", lamps, " DASHES ", dashes, " ZEBRAS ", zebras)
 
 # --- Деталҳои 3D-и биноҳо: ҳама дар MultiMesh ҷамъ мешаванд (як draw call) ---
