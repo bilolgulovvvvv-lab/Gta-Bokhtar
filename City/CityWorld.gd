@@ -49,6 +49,7 @@ func _ready() -> void:
 	_create_traffic_lights(map_loaded)
 	_create_street_lamps_and_markings(map_loaded)
 	_create_towers(map_loaded)
+	_create_box_city(map_loaded)
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
 	_create_enemies(map_loaded)
@@ -716,3 +717,128 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			add_child(lamp)
 			lamps += 1
 	print("LAMPS ", lamps, " DASHES ", dashes)
+
+func _create_box_city(map_loaded: bool) -> void:
+	# «Boxes become a whole city»: маҳаллаи зичи биноҳои гуногунбаландӣ дар
+	# ҷойҳои холии атрофи марказ. Ҷой танҳо вақте гирифта мешавад, ки марказ ва
+	# чор кунҷ на роҳ бошанд ва замин ҳамвор бошад (бинои харита боло набошад) —
+	# роҳҳои ҳақиқӣ банд намешаванд, байни биноҳо кӯча мемонад.
+	if not map_loaded:
+		return
+	await get_tree().physics_frame
+	var world: World3D = get_world_3d()
+	var wall_colors: Array[Color] = [Color(0.94, 0.88, 0.76), Color(0.88, 0.74, 0.60),
+		Color(0.80, 0.86, 0.92), Color(0.90, 0.80, 0.74), Color(0.84, 0.88, 0.78), Color(0.92, 0.84, 0.66)]
+	# 6 маводи фасад муштарак — барои телефон сабук
+	var facade_mats: Array[StandardMaterial3D] = []
+	for m in range(wall_colors.size()):
+		var img := Image.create(128, 256, false, Image.FORMAT_RGBA8)
+		var emit := Image.create(128, 256, false, Image.FORMAT_RGBA8)
+		img.fill(wall_colors[m])
+		emit.fill(Color.BLACK)
+		var frng := RandomNumberGenerator.new()
+		frng.seed = 900 + m * 31
+		for floor_i in range(16):
+			for col in range(6):
+				var lit: bool = frng.randf() < 0.16
+				var rect := Rect2i(8 + col * 20, 8 + floor_i * 15, 12, 9)
+				img.fill_rect(Rect2i(rect.position.x - 1, rect.position.y - 1, 14, 11), Color(0.35, 0.33, 0.30))
+				img.fill_rect(rect, Color(0.98, 0.82, 0.48) if lit else Color(0.38, 0.52, 0.66))
+				if lit:
+					emit.fill_rect(rect, Color(1.0, 0.78, 0.42))
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = ImageTexture.create_from_image(img)
+		mat.emission_enabled = true
+		mat.emission = Color.WHITE
+		mat.emission_texture = ImageTexture.create_from_image(emit)
+		mat.emission_energy_multiplier = 1.3
+		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		mat.roughness = 0.85
+		mat.texture_repeat = 1
+		mat.uv1_scale = Vector3(3.0, 2.0, 1.0)
+		facade_mats.append(mat)
+	var roof_mat := _standard_material(Color(0.32, 0.29, 0.27), 0.95, 0.0)
+	var pad_mat := _standard_material(Color(0.52, 0.50, 0.46), 0.95, 0.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var tower_spots: Array[Vector3] = [Vector3(-70, 0, -60), Vector3(80, 0, -70), Vector3(-90, 0, 40),
+		Vector3(95, 0, 55), Vector3(-40, 0, -110), Vector3(45, 0, 110)]
+	var placed: int = 0
+	var cells: Array = []
+	for gx in range(-340, 341, 34):
+		for gz in range(-340, 341, 34):
+			cells.append(Vector2i(gx, gz))
+	for si in range(cells.size() - 1, 0, -1):
+		var sj: int = rng.randi_range(0, si)
+		var tmp: Vector2i = cells[si]
+		cells[si] = cells[sj]
+		cells[sj] = tmp
+	for cell in cells:
+		if true:
+			var gx: int = cell.x
+			var gz: int = cell.y
+			if placed >= 80:
+				break
+			var centre := Vector3(float(gx) + rng.randf_range(-3.0, 3.0), 0.0, float(gz) + rng.randf_range(-3.0, 3.0))
+			var dist: float = Vector2(centre.x, centre.z).length()
+			if dist < 130.0 or dist > 350.0:
+				continue
+			var near_tower: bool = false
+			for t in tower_spots:
+				if Vector2(centre.x - t.x, centre.z - t.z).length() < 34.0:
+					near_tower = true
+			if near_tower:
+				continue
+			var w: float = rng.randf_range(15.0, 23.0)
+			var d: float = rng.randf_range(15.0, 23.0)
+			# Санҷиш: марказ + кунҷҳо на роҳ, замин ҳамвор (бинои мавҷуда нест)
+			var clear: bool = true
+			var probes: Array[Vector3] = [centre,
+				centre + Vector3(w * 0.5, 0, d * 0.5), centre + Vector3(-w * 0.5, 0, d * 0.5),
+				centre + Vector3(w * 0.5, 0, -d * 0.5), centre + Vector3(-w * 0.5, 0, -d * 0.5)]
+			for p in probes:
+				if WorldUtil.is_road(world, Vector3(p.x, 2.0, p.z)):
+					clear = false
+					break
+				var gy: float = _get_ground_height(p, 99.0)
+				if gy > 1.6 or gy < -1.0:
+					clear = false
+					break
+			if not clear:
+				continue
+			# Баландӣ: назди марказ баландтар, мисли GTA
+			var height: float = clampf(rng.randf_range(14.0, 30.0) + (350.0 - dist) * 0.07, 12.0, 52.0)
+			var gy0: float = _get_ground_height(centre, 0.0)
+			var building := MeshInstance3D.new()
+			building.name = "BoxCity%d" % placed
+			var box := BoxMesh.new()
+			box.size = Vector3(w, height, d)
+			building.mesh = box
+			building.material_override = facade_mats[placed % facade_mats.size()]
+			building.position = Vector3(centre.x, gy0 + height * 0.5, centre.z)
+			building.rotation.y = float(rng.randi_range(0, 3)) * PI * 0.5
+			add_child(building)
+			var body := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			var col := BoxShape3D.new()
+			col.size = box.size
+			shape.shape = col
+			body.add_child(shape)
+			building.add_child(body)
+			var roof := MeshInstance3D.new()
+			var roof_mesh := BoxMesh.new()
+			roof_mesh.size = Vector3(w + 0.8, 0.6, d + 0.8)
+			roof.mesh = roof_mesh
+			roof.material_override = roof_mat
+			roof.position.y = height * 0.5 + 0.3
+			building.add_child(roof)
+			# Пайраҳаи атрофи бино (тротуар)
+			var pad := MeshInstance3D.new()
+			var pad_mesh := BoxMesh.new()
+			pad_mesh.size = Vector3(w + 5.0, 0.08, d + 5.0)
+			pad.mesh = pad_mesh
+			pad.material_override = pad_mat
+			pad.position.y = -height * 0.5 + 0.04
+			building.add_child(pad)
+			placed += 1
+	print("BOXCITY ", placed)
