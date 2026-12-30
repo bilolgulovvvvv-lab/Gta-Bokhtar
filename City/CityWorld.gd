@@ -62,10 +62,6 @@ func _ready() -> void:
 	var shop_manager: Node = ShopManagerScript.new()
 	shop_manager.name = "ShopManager"
 	add_child(shop_manager)
-	# Корҳои иловагӣ: таксӣ, ёрии таъҷилӣ, хона/гараж, пойга ва телефон
-	var activity_manager: ActivityManager = ActivityManager.new()
-	activity_manager.name = "ActivityManager"
-	add_child(activity_manager)
 
 	var player_node: PlayerController = get_node_or_null("Player") as PlayerController
 	if player_node != null and SaveManager.has_save_file():
@@ -982,9 +978,14 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			sx2 += 1.2
 		zebras += 1
 
-	# Биноҳои рости канори хиёбон: бинои каҷи харитаро мепӯшонанд, фасад
-	# дақиқ ба хиёбон рост, аз асфалт ва хати зард пурра берун (x>=33.2)
-	var row_colors: Array[Color] = [Color(0.90, 0.80, 0.70), Color(0.82, 0.86, 0.90), Color(0.92, 0.84, 0.72)]
+	# Биноҳои канори хиёбон мисли шаҳри Душанбе: фасади равшан (сафед,
+	# қаймоқӣ, гулобӣ), тирезаҳои кабуд, балкон, қабати якум мағоза бо
+	# лавҳаи тоҷикӣ. Аз тротуар 1.4 м дур — бино дар роҳ/тротуар нест.
+	var row_colors: Array[Color] = [Color(0.96, 0.93, 0.86), Color(0.94, 0.84, 0.78), Color(0.90, 0.88, 0.80)]
+	var row_signs: Array[String] = ["МАҒОЗА", "КАФЕ", "ДОРУХОНА", "БОЗОР", "РЕСТОРАН", "БОНК"]
+	var row_detail_mat := StandardMaterial3D.new()
+	row_detail_mat.vertex_color_use_as_albedo = true
+	row_detail_mat.roughness = 0.85
 	for side_i in range(2):
 		var side_sign: float = 1.0 if side_i == 0 else -1.0
 		for bi in range(3):
@@ -1007,7 +1008,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			fmat.texture_repeat = 1
 			fmat.roughness = 0.85
 			bld.material_override = fmat
-			bld.position = Vector3(26.0 + side_sign * 12.6, bh * 0.5, bz)
+			bld.position = Vector3(26.0 + side_sign * 13.9, bh * 0.5, bz)
 			add_child(bld)
 			var bbody := StaticBody3D.new()
 			var bshape := CollisionShape3D.new()
@@ -1038,6 +1039,41 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			awn.position = Vector3(-side_sign * 6.45, -bh * 0.5 + 2.75, 0.0)
 			awn.rotation.z = side_sign * 0.22
 			bld.add_child(awn)
+			# Балконҳои фасади хиёбон (мисли Душанбе) — MultiMesh, сабук
+			var rtf: Array = []
+			var rcol: Array = []
+			var face_x: float = -side_sign * 6.0
+			var floors_i: int = int(bh / 3.0)
+			for f in range(1, floors_i):
+				for c in range(5):
+					var cz: float = -6.0 + float(c) * 3.0
+					var slab_y: float = -bh * 0.5 + float(f) * 3.0
+					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.55, slab_y, cz),
+						Vector3(1.1, 0.18, 2.45), Color(0.88, 0.86, 0.80))
+					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 1.05, slab_y + 0.32, cz),
+						Vector3(0.09, 0.50, 2.45), Color(0.72, 0.80, 0.86))
+					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 1.05, slab_y + 0.62, cz),
+						Vector3(0.13, 0.08, 2.5), Color(0.92, 0.91, 0.87))
+			# Лавҳаи тоҷикӣ болои мағоза
+			var sign_board := MeshInstance3D.new()
+			var sb_mesh := BoxMesh.new()
+			sb_mesh.size = Vector3(0.18, 0.95, 9.0)
+			sign_board.mesh = sb_mesh
+			sign_board.material_override = _standard_material(Color(0.10, 0.28, 0.55), 0.5, 0.0)
+			sign_board.position = Vector3(face_x - side_sign * 0.22, -bh * 0.5 + 3.55, 0.0)
+			bld.add_child(sign_board)
+			var sign_label := Label3D.new()
+			sign_label.text = row_signs[side_i * 3 + bi]
+			sign_label.font_size = 128
+			sign_label.pixel_size = 0.0045
+			sign_label.modulate = Color(1.0, 0.95, 0.80)
+			sign_label.outline_size = 12
+			sign_label.outline_modulate = Color(0.05, 0.10, 0.25)
+			sign_label.position = Vector3(face_x - side_sign * 0.36, -bh * 0.5 + 3.55, 0.0)
+			sign_label.double_sided = false
+			sign_label.rotation.y = -side_sign * PI * 0.5
+			bld.add_child(sign_label)
+			bld.add_child(_make_detail_multimesh("AvenueBalconies", rtf, rcol, row_detail_mat))
 	print("LAMPS ", lamps, " DASHES ", dashes, " ZEBRAS ", zebras)
 
 # --- Деталҳои 3D-и биноҳо: ҳама дар MultiMesh ҷамъ мешаванд (як draw call) ---
