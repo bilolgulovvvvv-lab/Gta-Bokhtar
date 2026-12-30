@@ -170,19 +170,13 @@ func _beautify_map(map_root: Node) -> void:
 					copy.metallic = 0.0
 					copy.metallic_specular = 0.2
 				elif mi.name.contains("Road_Asphalt"):
-					# Асфалти торики тар мисли акси намуна: дурахшон
-					copy.albedo_texture = null
-					copy.roughness = 0.45
-					copy.metallic = 0.12
-					copy.metallic_specular = 0.7
-				elif mi.name.contains("Sidewalk"):
-					copy.albedo_texture = null
-					copy.roughness = 0.9
-					copy.metallic = 0.0
-				elif mi.name.contains("Pedestrian"):
-					copy.albedo_texture = null
-					copy.roughness = 0.95
-					copy.metallic = 0.0
+					# Асфалти ҳақиқӣ: текстура + дурахши тар мисли акси намуна
+					var am := _ground_material(_asphalt_texture(), 6.0, 0.58, 0.0, 0.45)
+					copy = am
+				elif mi.name.contains("Sidewalk") or mi.name.contains("Pedestrian"):
+					# Тротуари плиткадор, сафеди ҳамвор не
+					var sm := _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+					copy = sm
 				elif mi.name.to_lower().begins_with("buildings_wall_plaster"):
 					# Ҳамон фасади BoxCity, вале triplanar: тиреза ҳар 3 м, ошёна
 					# ҳар 3 м, дар ҳама деворҳои марказ — бино дигар қуттии
@@ -983,8 +977,8 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			zebras += 1
 	# Хиёбони марказӣ мисли акси намуна: асфалти торик, тротуари равшан,
 	# хати дугонаи сафед, канори зард, зебра
-	var avenue_mat := _standard_material(Color(0.15, 0.16, 0.18), 0.42, 0.10)
-	var walk_mat := _standard_material(Color(0.62, 0.62, 0.60), 0.9, 0.0)
+	var avenue_mat := _ground_material(_asphalt_texture(), 6.0, 0.58, 0.0, 0.45)
+	var walk_mat := _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
 	var av := MeshInstance3D.new()
 	av.name = "CentreAvenue"
 	var av_mesh := BoxMesh.new()
@@ -1221,6 +1215,113 @@ func _grass_texture() -> ImageTexture:
 		img.set_pixel(bx, by + 2, blade.darkened(0.22))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+# Асфалти ҳақиқӣ мисли акси намуна: хокистарии торик (кабуд не),
+# сангчаҳои майда, доғҳои тар ва тарқишҳои борик. Даврӣ, бе дарз.
+var _asphalt_tex: Texture2D = null
+func _asphalt_texture() -> Texture2D:
+	if _asphalt_tex != null:
+		return _asphalt_tex
+	var size: int = 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777001
+	# Доғҳои калон (тар/хушк) — value noise даврӣ
+	var period: int = 8
+	var grid: Array[float] = []
+	for i in range(period * period):
+		grid.append(rng.randf())
+	var dark := Color(0.09, 0.09, 0.10)
+	var mid := Color(0.15, 0.15, 0.16)
+	var wet := Color(0.07, 0.07, 0.08)
+	for y in range(size):
+		for x in range(size):
+			var fx: float = float(x) / float(size) * float(period)
+			var fy: float = float(y) / float(size) * float(period)
+			var x0: int = int(fx) % period
+			var y0: int = int(fy) % period
+			var tx: float = fx - floor(fx)
+			var ty: float = fy - floor(fy)
+			tx = tx * tx * (3.0 - 2.0 * tx)
+			ty = ty * ty * (3.0 - 2.0 * ty)
+			var v: float = lerpf(lerpf(grid[y0 * period + x0], grid[y0 * period + (x0 + 1) % period], tx),
+				lerpf(grid[((y0 + 1) % period) * period + x0], grid[((y0 + 1) % period) * period + (x0 + 1) % period], tx), ty)
+			var col: Color = dark.lerp(mid, clampf(v * 1.5, 0.0, 1.0))
+			if v < 0.34:
+				col = col.lerp(wet, clampf((0.34 - v) * 2.4, 0.0, 0.85))
+			img.set_pixel(x, y, col)
+	# Сангчаҳо: нуқтаҳои равшан/торик
+	for i in range(13000):
+		var px: int = rng.randi_range(0, size - 1)
+		var py: int = rng.randi_range(0, size - 1)
+		var g: float = rng.randf_range(0.06, 0.26)
+		if rng.randf() < 0.12:
+			g = rng.randf_range(0.28, 0.38)
+		img.set_pixel(px, py, Color(g, g, g * 1.02))
+	# Тарқишҳои борики каҷ
+	for c in range(7):
+		var cx: float = rng.randf_range(0.0, float(size))
+		var cy: float = rng.randf_range(0.0, float(size))
+		var ang: float = rng.randf_range(0.0, TAU)
+		for step in range(rng.randi_range(40, 110)):
+			ang += rng.randf_range(-0.45, 0.45)
+			cx += cos(ang) * 1.6
+			cy += sin(ang) * 1.6
+			var ix: int = int(cx) % size
+			var iy: int = int(cy) % size
+			if ix < 0: ix += size
+			if iy < 0: iy += size
+			img.set_pixel(ix, iy, Color(0.05, 0.05, 0.06))
+	img.generate_mipmaps()
+	_asphalt_tex = ImageTexture.create_from_image(img)
+	return _asphalt_tex
+
+# Тротуари плиткадор: плитаҳои хокистарӣ бо дарзи торик (2×2 дар текстура)
+var _sidewalk_tex: Texture2D = null
+func _sidewalk_texture() -> Texture2D:
+	if _sidewalk_tex != null:
+		return _sidewalk_tex
+	var size: int = 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777002
+	for y in range(size):
+		for x in range(size):
+			var slab: int = (x / 128) + (y / 128) * 2
+			var base: float = 0.60 + float(slab) * 0.018
+			var col := Color(base, base, base * 0.99)
+			# Дарз байни плитаҳо
+			if x % 128 < 3 or y % 128 < 3:
+				col = Color(0.34, 0.34, 0.34)
+			elif x % 128 < 5 or y % 128 < 5:
+				col = col.darkened(0.14)
+			img.set_pixel(x, y, col)
+	# Доғ ва сангчаи майда дар плита
+	for i in range(9000):
+		var px: int = rng.randi_range(0, size - 1)
+		var py: int = rng.randi_range(0, size - 1)
+		if px % 128 < 3 or py % 128 < 3:
+			continue
+		var cur: Color = img.get_pixel(px, py)
+		img.set_pixel(px, py, cur.darkened(rng.randf_range(0.04, 0.20)) if rng.randf() < 0.7 else cur.lightened(0.08))
+	img.generate_mipmaps()
+	_sidewalk_tex = ImageTexture.create_from_image(img)
+	return _sidewalk_tex
+
+# Материали роҳ/тротуар бо текстураи triplanar (ҳар ҷо як хел, бе каҷӣ)
+func _ground_material(tex: Texture2D, tile_m: float, rough: float, metallic: float, specular: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.albedo_color = Color.WHITE
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(1.0 / tile_m, 1.0 / tile_m, 1.0 / tile_m)
+	m.texture_repeat = 1
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = rough
+	m.metallic = metallic
+	m.metallic_specular = specular
+	return m
 
 # Текстураи фасад: як плитка = 12×12 м, 4×4 тиреза (қадами 3 м, ошёна 3 м).
 # Тиреза чуқур: сояи дарунӣ, чаҳорчӯбаи сафед, шишаи градиентӣ бо акси осмон,
