@@ -808,9 +808,9 @@ func _facade_textures(base: Color, seed_value: int) -> Dictionary:
 			height_img.fill_rect(Rect2i(wx - 4, wy - 4, 34, 42), Color(0.16, 0.16, 0.16))
 			img.fill_rect(Rect2i(wx - 2, wy - 2, 30, 38), Color(0.93, 0.91, 0.85))
 			height_img.fill_rect(Rect2i(wx - 2, wy - 2, 30, 38), Color(0.72, 0.72, 0.72))
-			var lit: bool = rng.randf() < 0.05
+			var lit: bool = rng.randf() < 0.015
 			if lit:
-				img.fill_rect(Rect2i(wx, wy, 26, 34), Color(0.98, 0.80, 0.46))
+				img.fill_rect(Rect2i(wx, wy, 26, 34), Color(0.90, 0.80, 0.60))
 				emit.fill_rect(Rect2i(wx, wy, 26, 34), Color(1.0, 0.76, 0.40))
 			else:
 				# Шиша: боло акси осмон, поён ториктар
@@ -873,7 +873,7 @@ func _create_box_city(map_loaded: bool) -> void:
 		mat.emission_enabled = true
 		mat.emission = Color.WHITE
 		mat.emission_texture = ImageTexture.create_from_image(tex["emission"])
-		mat.emission_energy_multiplier = 1.3
+		mat.emission_energy_multiplier = 0.75
 		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 		var normal_img: Image = (tex["height"] as Image).duplicate()
 		normal_img.bump_map_to_normal_map(1.6)
@@ -885,11 +885,18 @@ func _create_box_city(map_loaded: bool) -> void:
 		facade_mats.append(mat)
 	var roof_mat := _standard_material(Color(0.32, 0.29, 0.27), 0.95, 0.0)
 	var pad_mat := _standard_material(Color(0.52, 0.50, 0.46), 0.95, 0.0)
-	# Ҳамаи деталҳои сахт дар як MultiMesh, рангашон бо instance color
-	var detail_tf: Array = []
-	var detail_col: Array = []
-	var shop_tf: Array = []
-	var shop_col: Array = []
+	# Деталҳо ҳар бино MultiMesh-и худро дорад: бинои берун аз экран
+	# кашида намешавад — барои телефон сабуктар аз як MultiMesh-и шаҳрӣ
+	var detail_mat := StandardMaterial3D.new()
+	detail_mat.vertex_color_use_as_albedo = true
+	detail_mat.roughness = 0.88
+	var shop_mat := StandardMaterial3D.new()
+	shop_mat.vertex_color_use_as_albedo = true
+	shop_mat.emission_enabled = true
+	shop_mat.emission = Color(1.0, 0.74, 0.40)
+	shop_mat.emission_energy_multiplier = 0.12
+	shop_mat.roughness = 0.35
+	var total_details: int = 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	var tower_spots: Array[Vector3] = [Vector3(-70, 0, -60), Vector3(80, 0, -70), Vector3(-90, 0, 40),
@@ -977,7 +984,11 @@ func _create_box_city(map_loaded: bool) -> void:
 		pad.position.y = -height * 0.5 + 0.04
 		building.add_child(pad)
 		# --- Деталҳои 3D (координатаи локалӣ: y=0 замин, пеш = -Z) ---
-		var bt := Transform3D(Basis(Vector3.UP, rot_y), Vector3(centre.x, gy0, centre.z))
+		var detail_tf: Array = []
+		var detail_col: Array = []
+		var shop_tf: Array = []
+		var shop_col: Array = []
+		var bt := Transform3D.IDENTITY
 		var concrete := Color(0.86, 0.84, 0.79)
 		# Цоколи сангии торик + тасмаи болои ошёнаи якум
 		_detail_add(detail_tf, detail_col, bt, Vector3(0, 0.45, 0), Vector3(w + 0.35, 0.9, d + 0.35), Color(0.38, 0.35, 0.32))
@@ -1012,33 +1023,69 @@ func _create_box_city(map_loaded: bool) -> void:
 			_detail_add(detail_tf, detail_col, bt,
 				Vector3(rng.randf_range(-w * 0.32, w * 0.32), height + 0.65, rng.randf_range(-d * 0.32, d * 0.32)),
 				Vector3(1.25, 0.85, 0.95), Color(0.78, 0.79, 0.78))
-		# Балконҳо пеш ва қафо: плита + панҷараи пеш ва паҳлӯ, ранги гуногун.
-		# Сутунҳо ба тирезаҳо рост меоянд (қадами 3 м аз кунҷ 1.5 м)
+		# Балконҳо пеш ва қафо: на ҳама якхел — кушода бо панҷараи амудӣ,
+		# баъзе шишабандӣ (лоджия), сутуни зинапоя бе балкон. Панели сахт
+		# паст аст, болояш панҷара — дигар мисли ҷевон/қуттӣ наменамояд.
 		var cols: int = int(w / 3.0)
 		var rail_base: Color = balcony_colors[rng.randi_range(0, balcony_colors.size() - 1)]
+		var stair_col: int = rng.randi_range(0, cols - 1)
 		for face in [-1.0, 1.0]:
 			for f in range(1, floors):
 				var slab_y: float = float(f) * 3.0
 				for c in range(cols):
-					if rng.randf() < 0.08:
+					if c == stair_col or rng.randf() < 0.06:
 						continue
 					var bx: float = -w * 0.5 + 1.5 + float(c) * 3.0
 					var bz: float = face * (d * 0.5 + 0.52)
-					var rail: Color = rail_base.lightened(rng.randf_range(-0.05, 0.05))
+					var rail: Color = rail_base.lightened(rng.randf_range(-0.06, 0.06))
+					var front_z: float = face * (d * 0.5 + 1.02)
 					_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y - 0.09, bz),
 						Vector3(2.45, 0.18, 1.08), concrete)
-					_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y + 0.48, face * (d * 0.5 + 1.02)),
-						Vector3(2.45, 0.96, 0.09), rail)
-					_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y + 0.99, face * (d * 0.5 + 1.02)),
-						Vector3(2.5, 0.07, 0.14), rail.darkened(0.35))
+					if rng.randf() < 0.28:
+						# Лоджияи шишабандӣ: шишаи кабудча + чаҳорчӯбаи сафед
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y + 0.78, front_z),
+							Vector3(2.45, 1.42, 0.07), Color(0.55, 0.68, 0.78))
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y + 1.52, front_z),
+							Vector3(2.5, 0.09, 0.12), Color(0.92, 0.91, 0.87))
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y + 0.10, front_z),
+							Vector3(2.5, 0.16, 0.12), Color(0.92, 0.91, 0.87))
+						for mull in range(3):
+							_detail_add(detail_tf, detail_col, bt, Vector3(bx - 0.8 + float(mull) * 0.8, slab_y + 0.78, front_z),
+								Vector3(0.07, 1.42, 0.10), Color(0.92, 0.91, 0.87))
+					else:
+						# Панели паст + панҷараи амудии кушода + дастаи боло
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y + 0.20, front_z),
+							Vector3(2.45, 0.40, 0.09), rail)
+						for bar in range(5):
+							_detail_add(detail_tf, detail_col, bt, Vector3(bx - 1.08 + float(bar) * 0.54, slab_y + 0.68, front_z),
+								Vector3(0.055, 0.56, 0.055), rail.darkened(0.38))
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx, slab_y + 0.98, front_z),
+							Vector3(2.5, 0.07, 0.14), rail.darkened(0.35))
 					for side in [-1.0, 1.0]:
-						_detail_add(detail_tf, detail_col, bt, Vector3(bx + side * 1.18, slab_y + 0.48, bz),
-							Vector3(0.09, 0.96, 1.05), rail.darkened(0.08))
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx + side * 1.18, slab_y + 0.34, bz),
+							Vector3(0.09, 0.68, 1.05), rail.darkened(0.08))
+					# Баъзан кондиционер ё гулдон дар балкон — зиндагӣ
+					var life: float = rng.randf()
+					if life < 0.16:
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx + 0.82, slab_y + 0.34, face * (d * 0.5 + 0.34)),
+							Vector3(0.72, 0.55, 0.30), Color(0.84, 0.85, 0.84))
+					elif life < 0.30:
+						_detail_add(detail_tf, detail_col, bt, Vector3(bx - 0.85, slab_y + 0.28, face * (d * 0.5 + 0.78)),
+							Vector3(0.55, 0.42, 0.42), Color(0.24, 0.48, 0.24))
+		# Паҳлӯҳо ҳамвор набошанд: кондиционерҳои 3D + найчаи обрав дар кунҷҳо
+		for sx in [-1.0, 1.0]:
+			_detail_add(detail_tf, detail_col, bt, Vector3(sx * (w * 0.5 + 0.16), height * 0.5, d * 0.5 - 0.55),
+				Vector3(0.14, height - 0.6, 0.14), Color(0.42, 0.44, 0.45))
+			for f in range(1, floors):
+				if rng.randf() < 0.25:
+					var az: float = -d * 0.5 + 1.5 + float(rng.randi_range(0, cols - 1)) * 3.0 + 0.55
+					_detail_add(detail_tf, detail_col, bt, Vector3(sx * (w * 0.5 + 0.22), float(f) * 3.0 + 1.55, az),
+						Vector3(0.34, 0.62, 0.85), Color(0.84, 0.85, 0.84))
 		# Ошёнаи якум: мағозаи шишагии равшан + соябони нишеб + тасмаи лавҳа
 		var shop_w: float = w * 0.68
 		var shop_x: float = -w * 0.10
 		_detail_add(shop_tf, shop_col, bt, Vector3(shop_x, 1.28, -d * 0.5 - 0.10),
-			Vector3(shop_w, 2.35, 0.22), Color(0.42, 0.56, 0.66))
+			Vector3(shop_w, 2.35, 0.22), Color(0.34, 0.52, 0.66))
 		for mull in range(6):
 			var mx: float = shop_x - shop_w * 0.5 + shop_w * float(mull) / 5.0
 			_detail_add(detail_tf, detail_col, bt, Vector3(mx, 1.28, -d * 0.5 - 0.23),
@@ -1046,8 +1093,11 @@ func _create_box_city(map_loaded: bool) -> void:
 		var awning: Color = awning_colors[placed % awning_colors.size()]
 		_detail_add(detail_tf, detail_col, bt, Vector3(shop_x, 2.72, -d * 0.5 - 0.14),
 			Vector3(shop_w + 0.4, 0.62, 0.18), awning)
-		_detail_add(detail_tf, detail_col, bt, Vector3(shop_x, 2.28, -d * 0.5 - 0.85),
-			Vector3(shop_w + 0.3, 0.10, 1.55), awning.lightened(0.08), -0.34)
+		for stripe in range(8):
+			var stripe_w: float = (shop_w + 0.3) / 8.0
+			var stripe_c: Color = awning.lightened(0.08) if stripe % 2 == 0 else Color(0.94, 0.92, 0.86)
+			_detail_add(detail_tf, detail_col, bt, Vector3(shop_x - (shop_w + 0.3) * 0.5 + stripe_w * (float(stripe) + 0.5), 2.28, -d * 0.5 - 0.85),
+				Vector3(stripe_w, 0.10, 1.55), stripe_c, -0.34)
 		# Даромадгоҳ: дари торик + козирёк + зина
 		var door_x: float = w * 0.34
 		_detail_add(detail_tf, detail_col, bt, Vector3(door_x, 1.25, -d * 0.5 - 0.08),
@@ -1056,16 +1106,17 @@ func _create_box_city(map_loaded: bool) -> void:
 			Vector3(2.5, 0.16, 1.35), concrete.darkened(0.12))
 		_detail_add(detail_tf, detail_col, bt, Vector3(door_x, 0.14, -d * 0.5 - 0.75),
 			Vector3(2.6, 0.28, 1.6), Color(0.55, 0.53, 0.49))
+		for side in [-1.0, 1.0]:
+			_detail_add(detail_tf, detail_col, bt, Vector3(door_x + side * 1.08, 1.30, -d * 0.5 - 1.18),
+				Vector3(0.20, 2.60, 0.20), concrete)
+		_detail_add(detail_tf, detail_col, bt, Vector3(door_x, 2.52, -d * 0.5 - 0.20),
+			Vector3(1.55, 0.14, 0.10), Color(0.98, 0.86, 0.55))
+		var details_mmi := _make_detail_multimesh("Details", detail_tf, detail_col, detail_mat)
+		details_mmi.position.y = -height * 0.5
+		building.add_child(details_mmi)
+		var shop_mmi := _make_detail_multimesh("Shop", shop_tf, shop_col, shop_mat)
+		shop_mmi.position.y = -height * 0.5
+		building.add_child(shop_mmi)
+		total_details += detail_tf.size()
 		placed += 1
-	var detail_mat := StandardMaterial3D.new()
-	detail_mat.vertex_color_use_as_albedo = true
-	detail_mat.roughness = 0.88
-	add_child(_make_detail_multimesh("BuildingDetails", detail_tf, detail_col, detail_mat))
-	var shop_mat := StandardMaterial3D.new()
-	shop_mat.vertex_color_use_as_albedo = true
-	shop_mat.emission_enabled = true
-	shop_mat.emission = Color(1.0, 0.74, 0.40)
-	shop_mat.emission_energy_multiplier = 0.30
-	shop_mat.roughness = 0.35
-	add_child(_make_detail_multimesh("BuildingShops", shop_tf, shop_col, shop_mat))
-	print("BOXCITY ", placed, " DETAILS ", detail_tf.size())
+	print("BOXCITY ", placed, " DETAILS ", total_details)
