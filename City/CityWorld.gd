@@ -412,6 +412,17 @@ func _create_vehicles(map_loaded: bool) -> void:
 		police.position.y = _get_ground_height(police.position, police.position.y) + 0.6
 	add_child(police)
 
+func _clear_of_roads(world: World3D, centre: Vector3, half: float) -> bool:
+	# Ҳамаи майдонро месанҷем, на танҳо кунҷҳо: роҳ аз миёна гузарад ҳам
+	# бино/дарахт дар рӯи асфалт намонад. half = нимандоза + ҳошия.
+	var steps: int = maxi(2, int(ceil(half / 3.0)))
+	for ix in range(-steps, steps + 1):
+		for iz in range(-steps, steps + 1):
+			var p := Vector3(centre.x + float(ix) * 3.0, 2.0, centre.z + float(iz) * 3.0)
+			if WorldUtil.is_road(world, p):
+				return false
+	return true
+
 func _create_trees(map_loaded: bool) -> void:
 	var tree_path: String = "res://Models/Low_Poly_Tree_One.glb"
 	if not ResourceLoader.exists(tree_path):
@@ -419,16 +430,22 @@ func _create_trees(map_loaded: bool) -> void:
 	var resource: Resource = load(tree_path)
 	if not (resource is PackedScene):
 		return
+	# Танҳо дар сабза/майдон, на дар хиёбон (x 20..32) ва на дар роҳ
 	var tree_positions: Array[Vector3] = [
 		Vector3(10.0, 0.0, -6.0),
 		Vector3(-10.0, 0.0, 2.0),
 		Vector3(14.0, 0.0, 16.0),
 		Vector3(-14.0, 0.0, -12.0),
-		Vector3(18.0, 0.0, -16.0),
+		Vector3(36.0, 0.0, -16.0),
 		Vector3(-18.0, 0.0, 18.0),
-		Vector3(22.0, 0.0, 6.0),
+		Vector3(37.0, 0.0, 6.0),
 		Vector3(-22.0, 0.0, -4.0),
 	]
+	if map_loaded:
+		await get_tree().physics_frame
+		var check_world: World3D = get_world_3d()
+		tree_positions = tree_positions.filter(func(tp: Vector3) -> bool:
+			return _clear_of_roads(check_world, tp, 3.0))
 	for i in range(tree_positions.size()):
 		var tree: Node = (resource as PackedScene).instantiate()
 		tree.name = "Tree%d" % i
@@ -468,8 +485,14 @@ func _create_trees(map_loaded: bool) -> void:
 				var probe := Vector3(float(gx), 2.0, float(gz))
 				if not WorldUtil.is_road(world, probe):
 					continue
-				var spot := probe + Vector3(7.0, 0.0, 7.0)
-				if WorldUtil.is_road(world, spot):
+				var spot := Vector3.ZERO
+				var found: bool = false
+				for off in [Vector3(7, 0, 7), Vector3(-7, 0, 7), Vector3(7, 0, -7), Vector3(-7, 0, -7)]:
+					if _clear_of_roads(world, probe + off, 3.0):
+						spot = probe + off
+						found = true
+						break
+				if not found:
 					continue
 				var road_tree: Node = (resource as PackedScene).instantiate()
 				road_tree.name = "RoadTree%d" % placed
@@ -749,8 +772,18 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	var lamps: int = 0
 	var dashes: int = 0
 	var zebras: int = 0
-	for gx in range(-240, 241, 8):
-		for gz in range(-240, 241, 8):
+	# Аз марказ ба берун: лимити хатҳо аввал ба як тараф тамом нашавад,
+	# вагарна асфалти тарафи дигар бехат мемонад
+	var grid: Array[Vector2i] = []
+	for gx0 in range(-240, 241, 8):
+		for gz0 in range(-240, 241, 8):
+			grid.append(Vector2i(gx0, gz0))
+	grid.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.length_squared() < b.length_squared())
+	for cell in grid:
+		var gx: int = cell.x
+		var gz: int = cell.y
+		if true:
 			var probe := Vector3(float(gx), 2.0, float(gz))
 			if not WorldUtil.is_road(world, probe):
 				continue
@@ -758,7 +791,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			var side := Vector3(-dir.z, 0.0, dir.x)
 			# Мисли акси намуна: хати дугонаи сафед дар мобайн, зарди канор,
 			# зебра дар чорроҳа
-			if dashes < 900 and WorldUtil.is_road(world, probe + side * 2.5) and WorldUtil.is_road(world, probe - side * 2.5):
+			if dashes < 1500 and WorldUtil.is_road(world, probe + side * 1.6) and WorldUtil.is_road(world, probe - side * 1.6):
 				var gy: float = _get_ground_height(probe, 0.0) + 0.04
 				var rot_y: float = atan2(dir.x, dir.z)
 				for off in [-0.24, 0.24]:
@@ -775,7 +808,8 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 					dashes += 1
 				for off in [-4.8, 4.8]:
 					var ep: Vector3 = probe + side * off
-					if not WorldUtil.is_road(world, ep):
+					# Хати зард танҳо дар канори ҳақиқии асфалт, на миёни роҳи васеъ
+					if not WorldUtil.is_road(world, ep) or WorldUtil.is_road(world, ep + side * signf(off) * 1.6):
 						continue
 					var edge := MeshInstance3D.new()
 					edge.name = "RoadEdge%d" % dashes
@@ -1160,14 +1194,13 @@ func _create_box_city(map_loaded: bool) -> void:
 		# Андозаҳо ба модули 3 м: тиреза ва ошёна дар ҳама ҷо якхела
 		var w: float = float(rng.randi_range(5, 7) * 3)
 		var d: float = w
-		var clear: bool = true
+		# Ҳамаи пойгоҳ + 5 м ҳошия (тротуар) бе роҳ бошад: бино каҷ/дар
+		# рӯи асфалт намонад
+		var clear: bool = _clear_of_roads(world, centre, w * 0.5 + 5.0)
 		var probes: Array[Vector3] = [centre,
 			centre + Vector3(w * 0.5, 0, d * 0.5), centre + Vector3(-w * 0.5, 0, d * 0.5),
 			centre + Vector3(w * 0.5, 0, -d * 0.5), centre + Vector3(-w * 0.5, 0, -d * 0.5)]
 		for p in probes:
-			if WorldUtil.is_road(world, Vector3(p.x, 2.0, p.z)):
-				clear = false
-				break
 			var gy: float = _get_ground_height(p, 99.0)
 			if gy > 1.6 or gy < -1.0:
 				clear = false
