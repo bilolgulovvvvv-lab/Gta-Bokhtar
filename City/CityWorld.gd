@@ -121,11 +121,11 @@ func _beautify_map(map_root: Node) -> void:
 		var tint := Color.WHITE
 		var glow: float = 0.0
 		if mi.name.contains("Road_Asphalt"):
-			tint = Color(0.16, 0.19, 0.25)
+			tint = Color(0.15, 0.16, 0.18)
 		elif mi.name.contains("Road_Gravel"):
 			tint = Color(0.55, 0.48, 0.38)
 		elif mi.name.contains("Sidewalk"):
-			tint = Color(0.80, 0.80, 0.79)
+			tint = Color(0.72, 0.72, 0.70)
 		elif mi.name.contains("Plaza") or mi.name.contains("Square"):
 			tint = Color(0.45, 0.42, 0.37)
 		elif mi.name.contains("Pedestrian"):
@@ -172,7 +172,7 @@ func _beautify_map(map_root: Node) -> void:
 				elif mi.name.contains("Road_Asphalt"):
 					# Асфалти торики тар мисли акси намуна: дурахшон
 					copy.albedo_texture = null
-					copy.roughness = 0.32
+					copy.roughness = 0.45
 					copy.metallic = 0.12
 					copy.metallic_specular = 0.7
 				elif mi.name.contains("Sidewalk"):
@@ -241,7 +241,7 @@ func _add_terrain_collision(map_root: Node) -> void:
 
 func _get_ground_height(position: Vector3, fallback_height: float) -> float:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		Vector3(position.x, 300.0, position.z),
+		Vector3(position.x, 6.0, position.z),
 		Vector3(position.x, -10.0, position.z)
 	)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
@@ -749,8 +749,8 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	var lamps: int = 0
 	var dashes: int = 0
 	var zebras: int = 0
-	for gx in range(-240, 241, 16):
-		for gz in range(-240, 241, 16):
+	for gx in range(-240, 241, 8):
+		for gz in range(-240, 241, 8):
 			var probe := Vector3(float(gx), 2.0, float(gz))
 			if not WorldUtil.is_road(world, probe):
 				continue
@@ -765,7 +765,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 					var line := MeshInstance3D.new()
 					line.name = "RoadLine%d" % dashes
 					var lb := BoxMesh.new()
-					lb.size = Vector3(0.16, 0.02, 15.0)
+					lb.size = Vector3(0.16, 0.02, 7.6)
 					line.mesh = lb
 					line.material_override = dash_mat
 					var lp: Vector3 = probe + side * off
@@ -780,7 +780,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 					var edge := MeshInstance3D.new()
 					edge.name = "RoadEdge%d" % dashes
 					var eb := BoxMesh.new()
-					eb.size = Vector3(0.18, 0.02, 15.0)
+					eb.size = Vector3(0.18, 0.02, 7.6)
 					edge.mesh = eb
 					edge.material_override = yellow_mat
 					edge.position = Vector3(ep.x, gy, ep.z)
@@ -788,7 +788,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 					add_child(edge)
 					dashes += 1
 				# Зебра: роҳ дар ҳар чор самт = чорроҳа
-				if zebras < 24 and WorldUtil.is_road(world, probe + dir * 9.0) and WorldUtil.is_road(world, probe - dir * 9.0) and WorldUtil.is_road(world, probe + side * 9.0) and WorldUtil.is_road(world, probe - side * 9.0):
+				if zebras < 24 and WorldUtil.is_road(world, probe + dir * 9.0) and WorldUtil.is_road(world, probe - dir * 9.0) and WorldUtil.is_road(world, probe + side * 7.0) and WorldUtil.is_road(world, probe - side * 7.0):
 					for k in range(-4, 5):
 						var stripe := MeshInstance3D.new()
 						stripe.name = "Zebra%d_%d" % [zebras, k + 4]
@@ -802,7 +802,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 						add_child(stripe)
 					zebras += 1
 			# Чароғ: дар канор, на дар роҳ; танҳо ҳар дуюм нуқта
-			if lamps >= 48 or (gx / 16 + gz / 16) % 2 != 0:
+			if lamps >= 48 or (gx / 8 + gz / 8) % 4 != 0:
 				continue
 			var spot: Vector3 = probe + side * 6.5
 			if WorldUtil.is_road(world, spot):
@@ -838,6 +838,86 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			lamp.add_child(head)
 			add_child(lamp)
 			lamps += 1
+	# Роҳи марказӣ (x~26): хатҳоро дақиқ дар мобайни асфалт мегузорем
+	for gz in range(-96, 57, 8):
+		var min_x: float = 1e9
+		var max_x: float = -1e9
+		for gx in range(14, 41, 2):
+			if WorldUtil.is_road(world, Vector3(float(gx), 2.0, float(gz))):
+				min_x = minf(min_x, float(gx))
+				max_x = maxf(max_x, float(gx))
+		if max_x - min_x < 3.0:
+			continue
+		var cx: float = (min_x + max_x) * 0.5
+		var gy2: float = _get_ground_height(Vector3(cx, 0.0, float(gz)), 0.0) + 0.05
+		for spec in [[cx - 0.24, dash_mat], [cx + 0.24, dash_mat], [min_x + 0.5, yellow_mat], [max_x - 0.5, yellow_mat]]:
+			var ln := MeshInstance3D.new()
+			ln.name = "CentreRoadLine%d" % dashes
+			var lmesh := BoxMesh.new()
+			lmesh.size = Vector3(0.16, 0.02, 7.6)
+			ln.mesh = lmesh
+			ln.material_override = spec[1]
+			ln.position = Vector3(spec[0], gy2, float(gz))
+			add_child(ln)
+			dashes += 1
+		if gz == -16:
+			var k: int = 0
+			var sx: float = min_x + 0.8
+			while sx < max_x - 0.4:
+				var st := MeshInstance3D.new()
+				st.name = "CentreZebra%d" % k
+				var smesh := BoxMesh.new()
+				smesh.size = Vector3(0.65, 0.025, 3.0)
+				st.mesh = smesh
+				st.material_override = dash_mat
+				st.position = Vector3(sx, gy2 + 0.01, float(gz))
+				add_child(st)
+				sx += 1.15
+				k += 1
+			zebras += 1
+	# Хиёбони марказӣ мисли акси намуна: асфалти торик, тротуари равшан,
+	# хати дугонаи сафед, канори зард, зебра
+	var avenue_mat := _standard_material(Color(0.15, 0.16, 0.18), 0.42, 0.10)
+	var walk_mat := _standard_material(Color(0.76, 0.76, 0.74), 0.9, 0.0)
+	var av := MeshInstance3D.new()
+	av.name = "CentreAvenue"
+	var av_mesh := BoxMesh.new()
+	av_mesh.size = Vector3(11.0, 0.08, 130.0)
+	av.mesh = av_mesh
+	av.material_override = avenue_mat
+	av.position = Vector3(26.0, 0.06, -25.0)
+	add_child(av)
+	for wx in [19.2, 32.8]:
+		var walk := MeshInstance3D.new()
+		walk.name = "CentreSidewalk"
+		var w_mesh := BoxMesh.new()
+		w_mesh.size = Vector3(2.6, 0.14, 130.0)
+		walk.mesh = w_mesh
+		walk.material_override = walk_mat
+		walk.position = Vector3(wx, 0.07, -25.0)
+		add_child(walk)
+	for spec2 in [[25.76, dash_mat], [26.24, dash_mat], [21.1, yellow_mat], [30.9, yellow_mat]]:
+		var cl := MeshInstance3D.new()
+		cl.name = "AvenueLine"
+		var c_mesh := BoxMesh.new()
+		c_mesh.size = Vector3(0.18, 0.03, 128.0)
+		cl.mesh = c_mesh
+		cl.material_override = spec2[1]
+		cl.position = Vector3(spec2[0], 0.12, -25.0)
+		add_child(cl)
+	for zz in [-16.0, 12.0, -52.0]:
+		var sx2: float = 21.6
+		while sx2 < 30.8:
+			var zst := MeshInstance3D.new()
+			zst.name = "AvenueZebra"
+			var z_mesh := BoxMesh.new()
+			z_mesh.size = Vector3(0.7, 0.03, 3.2)
+			zst.mesh = z_mesh
+			zst.material_override = dash_mat
+			zst.position = Vector3(sx2, 0.13, zz)
+			add_child(zst)
+			sx2 += 1.2
+		zebras += 1
 	print("LAMPS ", lamps, " DASHES ", dashes, " ZEBRAS ", zebras)
 
 # --- Деталҳои 3D-и биноҳо: ҳама дар MultiMesh ҷамъ мешаванд (як draw call) ---
