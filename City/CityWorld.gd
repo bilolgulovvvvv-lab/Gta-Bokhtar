@@ -201,7 +201,10 @@ func _create_lighting() -> void:
 	sky_material.sky_horizon_color = Color(0.72, 0.82, 0.90)
 	sky_material.ground_bottom_color = Color(0.32, 0.28, 0.22)
 	sky_material.ground_horizon_color = Color(0.72, 0.80, 0.86)
-	sky_material.sun_angle_max = 18.0
+	sky_material.sun_angle_max = 15.0
+	sky_material.sun_curve = 0.10
+	sky_material.sky_curve = 0.12
+	sky_material.ground_curve = 0.08
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	environment.background_mode = Environment.BG_SKY
