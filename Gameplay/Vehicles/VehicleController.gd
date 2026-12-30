@@ -163,7 +163,7 @@ func _red_light_ahead() -> bool:
 		var to_light: Vector3 = light.global_position - global_position
 		to_light.y = 0.0
 		var dist: float = to_light.length()
-		if dist > 4.0 and dist < 20.0 and forward.dot(to_light.normalized()) > 0.75:
+		if dist > 5.0 and dist < 24.0 and forward.dot(to_light.normalized()) > 0.55:
 			return true
 	return false
 
@@ -221,13 +221,19 @@ func _update_road_steering(speed: float) -> void:
 	var on_road: bool = WorldUtil.is_road(world, origin)
 	off_road_time = 0.0 if on_road else off_road_time + 0.15
 	if ahead:
-		# Роҳ рост давом дорад; аз канор дур мешавем
-		if left and not right:
-			road_steer_target = steering_limit * 0.25
-		elif right and not left:
-			road_steer_target = -steering_limit * 0.25
-		else:
-			road_steer_target = 0.0
+		# Хати худро нигоҳ медорем: канорҳои роҳро меёбем, маркази хати рост — ҳадаф
+		var right_vec: Vector3 = Vector3(-forward.z, 0.0, forward.x)
+		var probe: Vector3 = origin + forward * look
+		var edge_r: float = 0.0
+		var edge_l: float = 0.0
+		for d in [3.0, 6.0, 9.0]:
+			if WorldUtil.is_road(world, probe + right_vec * d):
+				edge_r = d
+			if WorldUtil.is_road(world, probe - right_vec * d):
+				edge_l = -d
+		var lane_rel: float = (edge_r + edge_l) * 0.5 + 1.75
+		# steering-и мусбат = чап; ҳадаф дар рост бошад, ба рост мегардем
+		road_steer_target = clampf(-lane_rel * 0.07, -steering_limit * 0.6, steering_limit * 0.6)
 	elif left and not right:
 		road_steer_target = steering_limit
 	elif right and not left:

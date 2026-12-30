@@ -20,8 +20,8 @@ const TRAFFIC_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb",
 ]
 
-@export var max_traffic: int = 14
-@export var spawn_min_distance: float = 35.0
+@export var max_traffic: int = 18
+@export var spawn_min_distance: float = 22.0
 @export var spawn_max_distance: float = 170.0
 @export var despawn_distance: float = 230.0
 
@@ -29,12 +29,12 @@ var player: PlayerController
 var traffic_cars: Array[VehicleController] = []
 var wanted_police_cars: Array[PoliceCar] = []
 var police_officers: Array[Enemy] = []
-var tick_timer: float = 2.0
+var tick_timer: float = 0.1
 var calm_timer: float = 0.0
 
 func _ready() -> void:
 	if OS.has_feature("mobile"):
-		max_traffic = 7
+		max_traffic = 10
 
 func _process(delta: float) -> void:
 	tick_timer -= delta
@@ -73,15 +73,26 @@ func _cleanup() -> void:
 func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 	var world: World3D = player.get_world_3d()
 	for attempt in range(80):
-		var angle: float = randf() * TAU
-		var dist: float = randf_range(min_dist, max_dist)
-		var probe: Vector3 = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * dist
+		var probe: Vector3
+		if randf() < 0.5:
+			# Нисфи мошинҳо дар хиёбони марказӣ — шаҳр зинда дида шавад
+			probe = Vector3(26.0, 0.0, clampf(player.global_position.z + randf_range(-80.0, 25.0), -78.0, 28.0))
+			if probe.distance_to(player.global_position) < min_dist:
+				continue
+		else:
+			var angle: float = randf() * TAU
+			var dist: float = randf_range(min_dist, max_dist)
+			probe = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * dist
 		if not WorldUtil.is_road(world, probe):
 			continue
 		if _vehicle_near(probe, 12.0):
 			continue
 		var ground_y: float = WorldUtil.ground_height(world, probe, player.global_position.y)
-		return {"pos": Vector3(probe.x, ground_y, probe.z), "dir": WorldUtil.road_direction(world, probe)}
+		var dir: Vector3 = WorldUtil.road_direction(world, probe)
+		if absf(probe.x - 26.0) < 0.1 and probe.z > -90.0 and probe.z < 40.0:
+			# Дар хиёбон ҳарду самт: як тараф ба рост, дигар ба чап
+			dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
+		return {"pos": Vector3(probe.x, ground_y, probe.z), "dir": dir}
 	return {}
 
 func _vehicle_near(pos: Vector3, radius: float) -> bool:
@@ -91,7 +102,7 @@ func _vehicle_near(pos: Vector3, radius: float) -> bool:
 	return false
 
 func _update_traffic() -> void:
-	for n in range(2):
+	for n in range(3):
 		_spawn_one_traffic_car()
 
 func _spawn_one_traffic_car() -> void:
@@ -112,9 +123,9 @@ func _place_vehicle(car: VehicleController, spot: Dictionary) -> void:
 	var parent: Node = get_parent()
 	parent.add_child(car)
 	var dir: Vector3 = spot["dir"]
-	# Аз тарафи рост ҳаракат мекунем (2.2 м аз маркази роҳ)
+	# Ҳаракати росттарафа: дар хати рости худ (1.75 м аз маркази роҳ)
 	var right: Vector3 = Vector3(-dir.z, 0.0, dir.x)
-	car.global_position = (spot["pos"] as Vector3) + right * 2.2 + Vector3.UP * 0.7
+	car.global_position = (spot["pos"] as Vector3) + right * 1.75 + Vector3.UP * 0.7
 	car.rotation.y = atan2(dir.x, dir.z)
 
 func _update_wanted_response() -> void:

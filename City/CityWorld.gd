@@ -709,11 +709,13 @@ func _create_traffic_lights(map_loaded: bool) -> void:
 					if d < best_dist:
 						best_dist = d
 						centre = Vector3(probe.x, 0.0, probe.z)
+	# Светофорҳо дар чорроҳаи хиёбони марказӣ (x=26, зебра z=-16):
+	# ҷуфти хиёбон якҷоя, ҷуфти кӯчаи кундаланг баръакс — сурх/зард/сабз
 	var spots: Array = [
-		[centre + Vector3(7.0, 0.0, 7.0), 0.0, 0.0],
-		[centre + Vector3(-7.0, 0.0, -7.0), PI, 0.0],
-		[centre + Vector3(7.0, 0.0, -7.0), -PI * 0.5, 8.0],
-		[centre + Vector3(-7.0, 0.0, 7.0), PI * 0.5, 8.0],
+		[Vector3(21.8, 0.0, -11.0), PI, 0.0],
+		[Vector3(30.2, 0.0, -21.0), 0.0, 0.0],
+		[Vector3(21.8, 0.0, -21.0), -PI * 0.5, 8.0],
+		[Vector3(30.2, 0.0, -11.0), PI * 0.5, 8.0],
 	]
 	for i in range(spots.size()):
 		var light: Node3D = TrafficLightScript.new()
@@ -727,9 +729,13 @@ func _create_traffic_lights(map_loaded: bool) -> void:
 
 func _create_pedestrians(map_loaded: bool) -> void:
 	var ped_spawns: Array[Vector3] = []
-	for i in range(16):
-		var angle: float = TAU * float(i) / 16.0
-		var radius: float = 12.0 + 9.0 * float(i % 5)
+	# 12 одам дар тротуари хиёбони марказӣ, 12 одам паҳн дар атрофи марказ
+	for i in range(12):
+		var side_x: float = 21.0 if i % 2 == 0 else 31.0
+		ped_spawns.append(Vector3(side_x + randf_range(-0.8, 0.8), 0.5, -70.0 + float(i) * 8.5))
+	for i in range(12):
+		var angle: float = TAU * float(i) / 12.0
+		var radius: float = 18.0 + 9.0 * float(i % 5)
 		ped_spawns.append(Vector3(cos(angle) * radius, 0.5, sin(angle) * radius))
 	for i in range(ped_spawns.size()):
 		var ped: CharacterBody3D = PedestrianScript.new()
@@ -921,6 +927,16 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	av.material_override = avenue_mat
 	av.position = Vector3(26.0, 0.06, -25.0)
 	add_child(av)
+	# Хиёбон барои AI роҳи ҳақиқӣ аст: мошинҳо дар он пайдо мешаванд ва хатро нигоҳ медоранд
+	var av_body := StaticBody3D.new()
+	av_body.name = "Road_Asphalt_Avenue"
+	var av_col := CollisionShape3D.new()
+	var av_shape := BoxShape3D.new()
+	av_shape.size = Vector3(7.0, 0.08, 130.0)
+	av_col.shape = av_shape
+	av_body.add_child(av_col)
+	av_body.position = av.position
+	add_child(av_body)
 	for wx in [21.0, 31.0]:
 		var walk := MeshInstance3D.new()
 		walk.name = "CentreSidewalk"
@@ -930,6 +946,15 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 		walk.material_override = walk_mat
 		walk.position = Vector3(wx, 0.07, -25.0)
 		add_child(walk)
+		var walk_body := StaticBody3D.new()
+		walk_body.name = "Sidewalk_Avenue"
+		var walk_col := CollisionShape3D.new()
+		var walk_shape := BoxShape3D.new()
+		walk_shape.size = Vector3(3.0, 0.14, 130.0)
+		walk_col.shape = walk_shape
+		walk_body.add_child(walk_col)
+		walk_body.position = walk.position
+		add_child(walk_body)
 	for spec2 in [[25.76, dash_mat], [26.24, dash_mat], [23.0, yellow_mat], [29.0, yellow_mat]]:
 		var cl := MeshInstance3D.new()
 		cl.name = "AvenueLine"
