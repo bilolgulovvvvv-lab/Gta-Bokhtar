@@ -24,7 +24,7 @@ static func raycast_ground(world: World3D, pos: Vector3) -> Dictionary:
 	if world == null:
 		return {}
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		Vector3(pos.x, pos.y + 120.0, pos.z), Vector3(pos.x, pos.y - 120.0, pos.z))
+		Vector3(pos.x, 6.0, pos.z), Vector3(pos.x, -10.0, pos.z))
 	query.collide_with_areas = false
 	# Танҳо статикӣ (харита): одамон ва мошинҳоро намегирем
 	query.collision_mask = 0xFFFFFFFF
