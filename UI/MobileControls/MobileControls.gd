@@ -118,6 +118,7 @@ class CrosshairView extends Control:
 
 class RadarView extends Control:
 	var hud: MobileHUD
+	var road_set: Dictionary = {}
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -126,7 +127,7 @@ class RadarView extends Control:
 	func _draw() -> void:
 		var center: Vector2 = size * 0.5
 		var radius: float = minf(size.x, size.y) * 0.46
-		draw_circle(center, radius, Color(0.02, 0.04, 0.08, 0.85))
+		draw_circle(center, radius, Color(0.09, 0.13, 0.09, 0.88))
 		draw_arc(center, radius, 0.0, TAU, 48, Color(0.28, 0.65, 0.92, 0.8), 2.5, true)
 		draw_arc(center, radius * 0.5, 0.0, TAU, 32, Color(0.28, 0.65, 0.92, 0.25), 1.0, true)
 		draw_line(center - Vector2(radius, 0), center + Vector2(radius, 0), Color(0.28, 0.65, 0.92, 0.2), 1.0)
@@ -138,6 +139,28 @@ class RadarView extends Control:
 
 		var p_pos: Vector3 = hud.player.global_position
 		var radar_scale: float = radius / 75.0
+
+		# Роҳҳои ҳақиқӣ мисли GTA: ячейкаҳои 8-метраи сканшудаи шаҳр
+		var city: Node = get_tree().get_first_node_in_group("city_world")
+		if city != null:
+			var roads: Array = city.get("minimap_roads")
+			if road_set.size() != roads.size():
+				road_set.clear()
+				for c in roads:
+					road_set[c] = true
+			var cell_px: float = 10.0 * radar_scale
+			var road_col := Color(0.66, 0.72, 0.78, 0.95)
+			for cell in roads:
+				var off_r: Vector2 = ((cell as Vector2) - Vector2(p_pos.x, p_pos.z)) * radar_scale
+				if off_r.length() >= radius - 4.0:
+					continue
+				draw_rect(Rect2(center + off_r - Vector2(cell_px, cell_px) * 0.5, Vector2(cell_px, cell_px)), road_col)
+				# Ячейкаҳои ҳамсояро пайваст мекунем, то роҳ хати бефосила шавад
+				for step in [Vector2(8.0, 0.0), Vector2(0.0, 8.0)]:
+					if road_set.has((cell as Vector2) + step):
+						var off_n: Vector2 = off_r + step * radar_scale
+						if off_n.length() < radius - 4.0:
+							draw_line(center + off_r, center + off_n, road_col, cell_px)
 
 		# Нишонаи супориш (Миссия)
 		var mm = get_tree().get_first_node_in_group("mission_manager")

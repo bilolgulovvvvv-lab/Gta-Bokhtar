@@ -34,7 +34,11 @@ const VEHICLE_MODELS: Array[String] = [
 @export var test_floor_enabled: bool = true
 @export var test_floor_size: float = 40.0
 
+# Ячейкаҳои роҳи ҳақиқӣ (8 м) барои миникарта: дар сканкунии чароғҳо пур мешавад
+var minimap_roads: Array[Vector2] = []
+
 func _ready() -> void:
+	add_to_group("city_world")
 	_create_lighting()
 	var map_loaded: bool = _load_bokhtar_map()
 	if map_loaded:
@@ -71,6 +75,22 @@ func _ready() -> void:
 
 	if test_floor_enabled and not map_loaded:
 		_create_test_floor()
+	_scan_minimap_roads(map_loaded)
+
+# Миникарта: роҳҳоро баъди сохта шудани ҳама чиз (хиёбони марказӣ ҳам)
+# скан мекунем, вагарна хиёбон дар харита дида намешавад.
+func _scan_minimap_roads(map_loaded: bool) -> void:
+	if not map_loaded:
+		return
+	for i in range(4):
+		await get_tree().physics_frame
+	var world: World3D = get_world_3d()
+	minimap_roads.clear()
+	for gx in range(-240, 241, 8):
+		for gz in range(-240, 241, 8):
+			if WorldUtil.is_road(world, Vector3(float(gx), 2.0, float(gz))):
+				minimap_roads.append(Vector2(float(gx), float(gz)))
+	print("MINIMAP_ROADS ", minimap_roads.size())
 
 func _load_bokhtar_map() -> bool:
 	var map_path: String = map_scene_path
