@@ -47,6 +47,9 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 			"story_complete": bool(mission_mgr.story_complete) if (mission_mgr != null and "story_complete" in mission_mgr) else false
 		}
 	}
+	var activity_mgr: Node = player.get_tree().get_first_node_in_group("activity_manager")
+	if activity_mgr != null and activity_mgr.has_method("get_save_data"):
+		save_dict["activities"] = activity_mgr.call("get_save_data")
 
 	var json_string: String = JSON.stringify(save_dict, "\t")
 	var file: FileAccess = FileAccess.open(SAVE_FILE_PATH, FileAccess.WRITE)
@@ -122,6 +125,11 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 			float(mission_data.get("mission_timer", 0.0)),
 			bool(mission_data.get("story_complete", false))
 		)
+
+	var activity_data: Variant = data.get("activities", {})
+	var activity_mgr: Node = player.get_tree().get_first_node_in_group("activity_manager")
+	if activity_mgr != null and activity_data is Dictionary and activity_mgr.has_method("restore_save_data"):
+		activity_mgr.call("restore_save_data", activity_data)
 
 	var hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_radio_banner"):

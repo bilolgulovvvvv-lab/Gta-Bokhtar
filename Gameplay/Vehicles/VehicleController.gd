@@ -45,6 +45,24 @@ var night_check_timer: float = 0.0
 
 # Зеҳни роҳ (AI)
 var road_check_timer: float = 0.0
+# Ронандаи шаҳрванд (мисли GTA IV): мошин бе ронанда худ ба худ намеронад
+var has_npc_driver: bool = false
+var npc_driver_model: Node3D
+var driver_bailed: bool = false
+# Мошинҳои корӣ: "taxi" ё "ambulance"
+var job_type: String = ""
+var job_lights: Array[OmniLight3D] = []
+var job_light_timer: float = 0.0
+# Пойга: рақибон аз рӯи нуқтаҳои назоратӣ меронанд
+var race_targets: Array[Vector3] = []
+var race_index: int = 0
+var race_speed: float = 24.0
+var race_stuck_timer: float = 0.0
+var race_reverse_timer: float = 0.0
+var race_total_stuck: float = 0.0
+var race_finished: bool = false
+# Бозигарро дар вақти шумориши пойга нигоҳ медорад
+var hold_brake: bool = false
 var road_steer_target: float = 0.0
 var off_road_time: float = 0.0
 
@@ -87,8 +105,12 @@ func _physics_process(delta: float) -> void:
 		brake = 10.0
 		return
 	last_speed = linear_velocity.length()
+	if not job_lights.is_empty():
+		_update_job_lights(delta)
 	if not is_controlled:
-		if ai_traffic_enabled:
+		if not race_targets.is_empty():
+			_process_race_ai(delta)
+		elif ai_traffic_enabled and has_npc_driver:
 			_process_traffic_ai(delta)
 		else:
 			engine_force = move_toward(engine_force, 0.0, brake_power * 18.0 * delta)
@@ -108,6 +130,10 @@ func _physics_process(delta: float) -> void:
 	if mobile_move_input.length() > 0.1:
 		input = mobile_move_input
 	input = input.limit_length(1.0)
+	if hold_brake:
+		engine_force = 0.0
+		brake = handbrake_power
+		return
 
 	var forward: float = -input.y
 	var speed: float = linear_velocity.length()
@@ -168,6 +194,9 @@ func _red_light_ahead() -> bool:
 	return false
 
 func _process_traffic_ai(delta: float) -> void:
+	# Мошини истода «хоб» меравад; ронанда онро бедор мекунад
+	if sleeping:
+		sleeping = false
 	var speed: float = linear_velocity.length()
 	if _red_light_ahead():
 		engine_force = 0.0
@@ -201,6 +230,8 @@ func _process_traffic_ai(delta: float) -> void:
 		if speed < target_speed:
 			engine_force = 1200.0
 			brake = 0.0
+			if sleeping:
+				sleeping = false
 		else:
 			engine_force = 0.0
 			brake = 1.5
@@ -255,6 +286,16 @@ func interact(player: PlayerController) -> void:
 		enter_vehicle(player)
 
 func enter_vehicle(player: PlayerController) -> void:
+	if has_npc_driver:
+		# Ронандаро аз мошин берун мекашем (carjacking)
+		eject_driver(true)
+		if player.has_method("_police_nearby") and bool(player.call("_police_nearby", 40.0)):
+			player.add_crime_stars(1)
+		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+		if hud != null and hud.has_method("show_interaction_hint"):
+			hud.call("show_interaction_hint", "Ронандаро берун кашидед ва мошинро гирифтед!")
+	race_targets.clear()
+	set_meta("player_used", true)
 	current_player = player
 	is_controlled = true
 	ai_traffic_enabled = false
@@ -518,6 +559,10 @@ func take_damage(amount: float) -> void:
 	if is_destroyed:
 		return
 	vehicle_health = maxf(vehicle_health - amount, 0.0)
+	# Ронандаи шаҳрванд аз мошини вайрон метарсад ва мегурезад
+	if has_npc_driver and not is_controlled and race_targets.is_empty() and vehicle_health < max_vehicle_health * 0.45:
+		eject_driver(true)
+		ai_traffic_enabled = false
 	if smoke_particles != null:
 		smoke_particles.emitting = vehicle_health < max_vehicle_health * 0.45
 	if fire_particles != null:
@@ -549,6 +594,10 @@ func explode() -> void:
 		return
 	is_destroyed = true
 	ai_traffic_enabled = false
+	race_targets.clear()
+	if has_npc_driver:
+		# Ронанда дар таркиш намемонад, ӯ мегурезад
+		eject_driver(true)
 	var player_inside: PlayerController = current_player if is_controlled else null
 	if player_inside != null:
 		exit_vehicle()
@@ -739,3 +788,161 @@ func _update_headlights() -> void:
 	var night: bool = cycle != null and bool(cycle.get("is_night"))
 	for light in headlights:
 		light.visible = night and not is_destroyed
+
+
+# ---------- Ронандаи шаҳрванд ----------
+func set_npc_driver(enabled: bool) -> void:
+	has_npc_driver = enabled
+	if enabled:
+		sleeping = false
+	if enabled and npc_driver_model == null:
+		var jackets: Array[Color] = [Color(0.85, 0.25, 0.2), Color(0.2, 0.55, 0.35), Color(0.25, 0.4, 0.7), Color(0.88, 0.88, 0.9), Color(0.4, 0.3, 0.5)]
+		npc_driver_model = HumanoidModel.create_humanoid(false, jackets[randi() % jackets.size()], Color(0.12, 0.15, 0.22), Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false)
+		npc_driver_model.name = "NpcDriver"
+		var anim: AnimationPlayer = npc_driver_model.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		if anim != null:
+			anim.stop()
+		# Нишастааст: пойҳо дар дохили мошин пинҳонанд
+		for leg in ["Pelvis/LeftHip", "Pelvis/RightHip"]:
+			var node: Node3D = npc_driver_model.get_node_or_null(leg) as Node3D
+			if node != null:
+				node.visible = false
+		npc_driver_model.scale = Vector3.ONE * 0.92
+		# Пеши мошин +Z, ронанда дар тарафи чап (+X)
+		npc_driver_model.position = Vector3(0.38, -0.40, -0.15)
+		npc_driver_model.rotation.y = PI
+		add_child(npc_driver_model)
+	elif not enabled and npc_driver_model != null:
+		npc_driver_model.queue_free()
+		npc_driver_model = null
+
+func eject_driver(flee: bool) -> void:
+	if not has_npc_driver:
+		return
+	set_npc_driver(false)
+	driver_bailed = true
+	var ped: Pedestrian = Pedestrian.new()
+	ped.name = "ExDriver_%d" % randi()
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	parent.add_child(ped)
+	ped.global_position = global_position + global_transform.basis.x * 2.0 + Vector3.UP * 0.4
+	if flee:
+		ped.flee_from(global_position, 9.0)
+
+# ---------- Мошинҳои корӣ (Таксӣ / Ёрии таъҷилӣ) ----------
+func setup_job_vehicle(kind: String) -> void:
+	job_type = kind
+	var sign_root: Node3D = Node3D.new()
+	sign_root.name = "JobSign"
+	sign_root.position = Vector3(0.0, 1.55, -0.2)
+	add_child(sign_root)
+	var box: MeshInstance3D = MeshInstance3D.new()
+	var mesh: BoxMesh = BoxMesh.new()
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.emission_enabled = true
+	var label: Label3D = Label3D.new()
+	label.pixel_size = 0.006
+	label.font_size = 48
+	label.outline_size = 8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(0.0, 0.45, 0.0)
+	if kind == "taxi":
+		mesh.size = Vector3(0.7, 0.22, 0.3)
+		mat.albedo_color = Color(1.0, 0.82, 0.1)
+		mat.emission = Color(1.0, 0.8, 0.1)
+		mat.emission_energy_multiplier = 1.4
+		label.text = "TAXI"
+		label.modulate = Color(1.0, 0.85, 0.1)
+	else:
+		mesh.size = Vector3(1.2, 0.14, 0.32)
+		mat.albedo_color = Color(0.95, 0.95, 0.95)
+		label.text = "✚ 103"
+		label.modulate = Color(1.0, 0.2, 0.2)
+		for i in range(2):
+			var light: OmniLight3D = OmniLight3D.new()
+			light.light_color = Color(1.0, 0.1, 0.1) if i == 0 else Color(0.15, 0.35, 1.0)
+			light.light_energy = 0.0
+			light.omni_range = 9.0
+			light.position = Vector3(-0.45 + 0.9 * i, 0.15, 0.0)
+			sign_root.add_child(light)
+			job_lights.append(light)
+	box.mesh = mesh
+	box.material_override = mat
+	sign_root.add_child(box)
+	sign_root.add_child(label)
+
+func _update_job_lights(delta: float) -> void:
+	job_light_timer += delta
+	var on: bool = is_controlled and not is_destroyed
+	var phase: bool = int(job_light_timer * 4.0) % 2 == 0
+	for i in range(job_lights.size()):
+		job_lights[i].light_energy = (5.0 if (i == 0) == phase else 0.0) if on else 0.0
+
+# ---------- Зеҳни сунъии пойга ----------
+func start_race_ai(points: Array[Vector3], speed: float) -> void:
+	race_targets = points.duplicate()
+	race_index = 0
+	race_speed = speed
+	race_finished = false
+	race_stuck_timer = 0.0
+	race_reverse_timer = 0.0
+	ai_traffic_enabled = false
+	sleeping = false
+
+func _process_race_ai(delta: float) -> void:
+	if race_index >= race_targets.size():
+		race_finished = true
+		engine_force = 0.0
+		brake = brake_power
+		return
+	var target: Vector3 = race_targets[race_index]
+	var flat: Vector2 = Vector2(target.x - global_position.x, target.z - global_position.z)
+	if flat.length() < 11.0:
+		race_index += 1
+		return
+	var speed: float = linear_velocity.length()
+	if sleeping:
+		sleeping = false
+	var local: Vector3 = to_local(target)
+	# steering-и мусбат = чап (+X)
+	var angle: float = atan2(local.x, local.z)
+	if race_reverse_timer > 0.0:
+		race_reverse_timer -= delta
+		engine_force = -reverse_power * 1.2
+		brake = 0.0
+		# Ба қафо бо рули баръакс, то пеши мошин ба самти нуқта гардад
+		steering = -signf(angle) * steering_limit if absf(angle) > 0.05 else steering_limit
+		return
+	steering = move_toward(steering, clampf(angle * 1.3, -steering_limit, steering_limit), 3.0 * delta)
+	var target_speed: float = race_speed * (0.55 if absf(angle) > 0.6 else 1.0)
+	if speed < target_speed:
+		engine_force = engine_power * 1.1
+		brake = 0.0
+	else:
+		engine_force = 0.0
+		brake = 3.0
+	if speed < 1.2:
+		race_stuck_timer += delta
+		race_total_stuck += delta
+		if race_stuck_timer > 2.0:
+			race_stuck_timer = 0.0
+			race_reverse_timer = 1.6
+		# Агар хеле дароз дармонда бошад ва бозигар дур бошад, ба нуқтаи навбатӣ мегузарад
+		if race_total_stuck > 9.0 and not _is_near_player(45.0):
+			race_total_stuck = 0.0
+			global_position = target + Vector3.UP * 0.8
+			linear_velocity = Vector3.ZERO
+			if race_index + 1 < race_targets.size():
+				var nxt: Vector3 = race_targets[race_index + 1]
+				rotation = Vector3(0.0, atan2(nxt.x - target.x, nxt.z - target.z), 0.0)
+	else:
+		race_stuck_timer = 0.0
+		race_total_stuck = maxf(race_total_stuck - delta * 0.5, 0.0)
+
+func race_progress_value() -> float:
+	if race_index >= race_targets.size():
+		return float(race_targets.size()) * 10000.0
+	var target: Vector3 = race_targets[race_index]
+	return float(race_index) * 10000.0 - global_position.distance_to(target)

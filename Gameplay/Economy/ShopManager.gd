@@ -247,7 +247,11 @@ func restore_owned_vehicles() -> void:
 		return
 
 	var parking_position: Vector3 = player.global_position + Vector3(3.0, -0.5, 1.0)
+	var activity_mgr: Node = get_tree().get_first_node_in_group("activity_manager")
 	for vehicle_id in player.owned_vehicle_ids:
+		# Мошинҳое, ки дар гараж ҳастанд, дар кӯча пайдо намешаванд
+		if activity_mgr != null and activity_mgr.has_method("is_catalog_in_garage") and bool(activity_mgr.call("is_catalog_in_garage", vehicle_id)):
+			continue
 		var already_spawned: bool = false
 		for vehicle in get_tree().get_nodes_in_group("drivable"):
 			if vehicle is VehicleController and vehicle.catalog_vehicle_id == vehicle_id:

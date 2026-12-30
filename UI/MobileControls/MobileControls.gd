@@ -149,6 +149,22 @@ class RadarView extends Control:
 				off_m = off_m.normalized() * (radius - 6.0)
 			draw_circle(center + off_m, 4.5, Color(1.0, 0.85, 0.2, 0.95))
 
+		# Кори иловагӣ ё нуқтаи GPS аз телефон
+		var am = get_tree().get_first_node_in_group("activity_manager")
+		var act_target: Variant = am.call("get_target_position") if am != null else null
+		if act_target is Vector3:
+			var off_a: Vector2 = Vector2((act_target as Vector3).x - p_pos.x, (act_target as Vector3).z - p_pos.z) * radar_scale
+			if off_a.length() > radius - 6.0:
+				off_a = off_a.normalized() * (radius - 6.0)
+			draw_circle(center + off_a, 5.0, Color(0.1, 0.1, 0.1, 0.9))
+			draw_circle(center + off_a, 3.8, Color(0.3, 1.0, 0.95))
+		for marker in get_tree().get_nodes_in_group("activity_markers"):
+			if not (marker is Node3D) or not (marker as Node3D).visible:
+				continue
+			var off_k: Vector2 = Vector2((marker as Node3D).global_position.x - p_pos.x, (marker as Node3D).global_position.z - p_pos.z) * radar_scale
+			if off_k.length() < radius - 4.0:
+				draw_circle(center + off_k, 3.0, marker.get_meta("map_color", Color.WHITE))
+
 		# Мошинҳо
 		for car in get_tree().get_nodes_in_group("drivable"):
 			if car == hud.player.current_vehicle:
@@ -245,6 +261,13 @@ class MapOverlay extends Control:
 			var target: Variant = mm.call("get_target_position")
 			if target is Vector3:
 				_draw_marker(target, Color(1.0, 0.85, 0.15), "⭐ Супориш", 8.0)
+		for marker in get_tree().get_nodes_in_group("activity_markers"):
+			if marker is Node3D and (marker as Node3D).visible:
+				_draw_marker((marker as Node3D).global_position, marker.get_meta("map_color", Color.WHITE), String(marker.get_meta("map_label", "")), 4.5)
+		var am = get_tree().get_first_node_in_group("activity_manager")
+		var act_target: Variant = am.call("get_target_position") if am != null else null
+		if act_target is Vector3:
+			_draw_marker(act_target, Color(0.3, 1.0, 0.95), "📍 GPS", 7.0)
 		for shop in get_tree().get_nodes_in_group("shop_markers"):
 			if shop is Node3D:
 				_draw_marker((shop as Node3D).global_position, Color(0.3, 1.0, 0.5), "", 4.0)
@@ -394,6 +417,8 @@ func _input(event: InputEvent) -> void:
 			close_shop()
 		elif event.keycode == KEY_ESCAPE and map_is_open:
 			toggle_map()
+		elif event.keycode == KEY_ESCAPE and get_tree().get_first_node_in_group("phone_ui") != null and bool(get_tree().get_first_node_in_group("phone_ui").get("is_open")):
+			get_tree().get_first_node_in_group("phone_ui").call("close_phone")
 		elif event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 			toggle_pause()
 		elif is_paused:
@@ -735,7 +760,9 @@ func toggle_map() -> void:
 func _update_mouse_mode() -> void:
 	if not OS.has_feature("pc"):
 		return
-	var menu_open: bool = map_is_open or is_paused or (shop_modal != null and shop_modal.visible)
+	var phone: Node = get_tree().get_first_node_in_group("phone_ui")
+	var phone_open: bool = phone != null and bool(phone.get("is_open"))
+	var menu_open: bool = map_is_open or is_paused or phone_open or (shop_modal != null and shop_modal.visible)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu_open else Input.MOUSE_MODE_CAPTURED
 
 func _on_save_pressed() -> void:

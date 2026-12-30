@@ -168,6 +168,10 @@ func _show_hint(text: String) -> void:
 func _prompt_start_next_mission() -> void:
 	if story_complete:
 		return
+	var activity_mgr: Node = get_tree().get_first_node_in_group("activity_manager")
+	if activity_mgr != null and activity_mgr.has_method("is_busy") and bool(activity_mgr.call("is_busy")):
+		_show_hint("Аввал кори ҳозираро тамом кунед")
+		return
 	start_mission(clampi(current_mission + 1, 1, MISSIONS.size() - 1))
 
 func get_mission_count() -> int:

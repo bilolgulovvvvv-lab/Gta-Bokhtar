@@ -62,6 +62,10 @@ func _ready() -> void:
 	var shop_manager: Node = ShopManagerScript.new()
 	shop_manager.name = "ShopManager"
 	add_child(shop_manager)
+	# Корҳои иловагӣ: таксӣ, ёрии таъҷилӣ, хона/гараж, пойга ва телефон
+	var activity_manager: ActivityManager = ActivityManager.new()
+	activity_manager.name = "ActivityManager"
+	add_child(activity_manager)
 
 	var player_node: PlayerController = get_node_or_null("Player") as PlayerController
 	if player_node != null and SaveManager.has_save_file():

@@ -31,6 +31,8 @@ var wanted_police_cars: Array[PoliceCar] = []
 var police_officers: Array[Enemy] = []
 var tick_timer: float = 0.1
 var calm_timer: float = 0.0
+var citizen_timer: float = 6.0
+var parked_cars: Array[VehicleController] = []
 
 func _ready() -> void:
 	if OS.has_feature("mobile"):
@@ -41,6 +43,7 @@ func _process(delta: float) -> void:
 	if tick_timer > 0.0:
 		return
 	tick_timer = 0.5
+	citizen_timer -= 0.5
 	if not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player") as PlayerController
 		if player == null:
@@ -48,6 +51,9 @@ func _process(delta: float) -> void:
 	_cleanup()
 	_update_traffic()
 	_update_wanted_response()
+	if citizen_timer <= 0.0:
+		citizen_timer = randf_range(5.0, 9.0)
+		_update_citizen_drivers()
 
 func _cleanup() -> void:
 	var origin: Vector3 = player.global_position
@@ -63,6 +69,15 @@ func _cleanup() -> void:
 		elif not car.is_controlled and car.global_position.distance_to(origin) > despawn_distance * 1.3:
 			wanted_police_cars.erase(car)
 			car.queue_free()
+	for car in parked_cars.duplicate():
+		if not is_instance_valid(car):
+			parked_cars.erase(car)
+		elif not car.is_controlled and car.global_position.distance_to(origin) > despawn_distance:
+			parked_cars.erase(car)
+			car.queue_free()
+	for ped in get_tree().get_nodes_in_group("pedestrians"):
+		if ped is Node3D and String(ped.name).begins_with("ExDriver") and (ped as Node3D).global_position.distance_to(origin) > despawn_distance:
+			ped.queue_free()
 	for officer in police_officers.duplicate():
 		if not is_instance_valid(officer):
 			police_officers.erase(officer)
@@ -117,6 +132,7 @@ func _spawn_one_traffic_car() -> void:
 	car.ai_traffic_enabled = true
 	car.traffic_speed_target = randf_range(9.0, 14.0)
 	_place_vehicle(car, spot)
+	car.set_npc_driver(true)
 	traffic_cars.append(car)
 
 func _place_vehicle(car: VehicleController, spot: Dictionary) -> void:
@@ -169,3 +185,56 @@ func _update_wanted_response() -> void:
 		get_parent().add_child(officer)
 		officer.global_position = Vector3(probe.x, WorldUtil.ground_height(world, probe, player.global_position.y) + 1.0, probe.z)
 		police_officers.append(officer)
+
+
+# ---------- Шаҳрвандон мошин меронанд ва аз мошин мефуроянд (мисли GTA IV) ----------
+func _update_citizen_drivers() -> void:
+	var origin: Vector3 = player.global_position
+	# 1) Ронандае мошинро дар канори роҳ мемонад ва пиёда меравад
+	if randf() < 0.45:
+		for car in traffic_cars:
+			if not is_instance_valid(car) or car.is_controlled or not car.has_npc_driver or not car.race_targets.is_empty():
+				continue
+			var dist: float = car.global_position.distance_to(origin)
+			if dist > 25.0 and dist < 80.0:
+				_park_and_leave(car)
+				break
+	# 2) Пиёдагард ба мошини истода савор мешавад ва меронад
+	if randf() < 0.55:
+		for car in get_tree().get_nodes_in_group("drivable"):
+			var v: VehicleController = car as VehicleController
+			if v == null or v is PoliceCar or v.is_controlled or v.has_npc_driver or v.is_destroyed:
+				continue
+			if not v.catalog_vehicle_id.is_empty() or not v.job_type.is_empty() or v.get_meta("player_used", false):
+				continue
+			if v.global_position.distance_to(origin) < 15.0 or v.global_position.distance_to(origin) > 90.0:
+				continue
+			var ped: Pedestrian = _nearest_pedestrian(v.global_position, 30.0)
+			if ped != null:
+				ped.go_to_vehicle(v)
+				break
+
+func _park_and_leave(car: VehicleController) -> void:
+	car.ai_traffic_enabled = false
+	traffic_cars.erase(car)
+	parked_cars.append(car)
+	# Пас аз истодани мошин ронанда мефарояд
+	var car_ref: WeakRef = weakref(car)
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
+		var c: VehicleController = car_ref.get_ref() as VehicleController
+		if c != null and c.has_npc_driver and not c.is_controlled:
+			c.eject_driver(false)
+	)
+
+func _nearest_pedestrian(pos: Vector3, radius: float) -> Pedestrian:
+	var best: Pedestrian = null
+	var best_dist: float = radius
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		var ped: Pedestrian = node as Pedestrian
+		if ped == null or ped.current_state == Pedestrian.State.ENTER_CAR or ped.current_state == Pedestrian.State.FLEE:
+			continue
+		var d: float = ped.global_position.distance_to(pos)
+		if d < best_dist:
+			best_dist = d
+			best = ped
+	return best

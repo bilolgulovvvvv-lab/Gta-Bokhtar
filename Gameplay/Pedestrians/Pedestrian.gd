@@ -5,7 +5,7 @@ class_name Pedestrian
 # Gameplay/Pedestrians/Pedestrian.gd
 # Пиёдагардони шаҳри Бохтар бо зеҳни сунъии гаштугузор (AI Wander) ва гурехтан аз хатар (Flee)
 
-enum State { IDLE, WANDER, FLEE, DEAD }
+enum State { IDLE, WANDER, FLEE, DEAD, ENTER_CAR }
 
 @export var walk_speed: float = 2.4
 @export var run_speed: float = 6.2
@@ -16,6 +16,8 @@ var target_pos: Vector3 = Vector3.ZERO
 var state_timer: float = 0.0
 var danger_point: Vector3 = Vector3.ZERO
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+# Шаҳрванд метавонад ба мошини истода савор шуда, онро ронад (мисли GTA IV)
+var target_vehicle: VehicleController
 
 @onready var model: Node3D
 @onready var anim_player: AnimationPlayer
@@ -111,6 +113,28 @@ func _physics_process(delta: float) -> void:
 				current_state = State.WANDER
 				_pick_new_target()
 
+		State.ENTER_CAR:
+			if not is_instance_valid(target_vehicle) or target_vehicle.is_controlled or target_vehicle.is_destroyed or target_vehicle.has_npc_driver or state_timer <= 0.0:
+				target_vehicle = null
+				_pick_new_target()
+			else:
+				var door: Vector3 = target_vehicle.global_position + target_vehicle.global_transform.basis.x * 1.6
+				var to_door: Vector3 = door - global_position
+				to_door.y = 0.0
+				if to_door.length() < 1.3:
+					# Ба мошин савор мешавад ва ба роҳ мебарояд
+					target_vehicle.set_npc_driver(true)
+					target_vehicle.ai_traffic_enabled = true
+					target_vehicle.traffic_speed_target = randf_range(9.0, 13.0)
+					queue_free()
+					return
+				var dir_c: Vector3 = to_door.normalized()
+				velocity.x = dir_c.x * walk_speed * 1.2
+				velocity.z = dir_c.z * walk_speed * 1.2
+				rotation.y = lerp_angle(rotation.y, atan2(-dir_c.x, -dir_c.z), 8.0 * delta)
+				if anim_player != null and anim_player.current_animation != "walk":
+					anim_player.play("walk")
+
 	# Аз ҳамдигар дур меистанд, ҷамъ намешаванд
 	for other in get_tree().get_nodes_in_group("pedestrians"):
 		if other != self and other is Node3D:
@@ -130,6 +154,17 @@ func _pick_new_target() -> void:
 	else:
 		var offset: Vector3 = Vector3(randf_range(-70.0, 70.0), 0.0, randf_range(-70.0, 70.0))
 		target_pos = global_position + offset
+
+func go_to_vehicle(vehicle: VehicleController) -> void:
+	target_vehicle = vehicle
+	current_state = State.ENTER_CAR
+	state_timer = 25.0
+
+func flee_from(point: Vector3, duration: float) -> void:
+	target_vehicle = null
+	danger_point = point
+	current_state = State.FLEE
+	state_timer = duration
 
 func on_gunshot_heard(gun_pos: Vector3) -> void:
 	if global_position.distance_to(gun_pos) < 45.0:
