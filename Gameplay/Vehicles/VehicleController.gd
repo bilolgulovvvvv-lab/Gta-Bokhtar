@@ -186,12 +186,23 @@ func _red_light_ahead() -> bool:
 	forward = forward.normalized()
 	for node in get_tree().get_nodes_in_group("traffic_lights"):
 		var light: Node3D = node as Node3D
-		if light == null or not light.has_method("is_red") or not bool(light.call("is_red")):
+		if light == null:
+			continue
+		var light_state: String = String(light.get("state"))
+		if light_state != "red" and light_state != "yellow":
+			continue
+		# Танҳо светофоре, ки рӯяш ба мошин аст (самти мошин) — на кундаланг
+		var light_forward: Vector3 = light.global_transform.basis.z
+		light_forward.y = 0.0
+		if light_forward.length() < 0.01 or forward.dot(light_forward.normalized()) > -0.7:
 			continue
 		var to_light: Vector3 = light.global_position - global_position
 		to_light.y = 0.0
 		var dist: float = to_light.length()
-		if dist > 5.0 and dist < 24.0 and forward.dot(to_light.normalized()) > 0.55:
+		var ahead: float = forward.dot(to_light)
+		var side: float = absf(forward.cross(to_light).y)
+		# Сурх: ҳамеша ист; зард: агар ҳоло дур бошӣ ист, наздик бошӣ гузар
+		if ahead > 6.5 and dist < 26.0 and side < 6.0 and (light_state == "red" or ahead > 11.0):
 			return true
 	return false
 

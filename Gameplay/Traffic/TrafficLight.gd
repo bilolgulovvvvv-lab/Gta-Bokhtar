@@ -3,7 +3,7 @@ class_name TrafficLight
 
 # GTA-BOKHTAR
 # Gameplay/Traffic/TrafficLight.gd
-# Светофор: сабз 6с -> зард 2с -> сурх 6с -> зард 2с
+# Светофор: сабз 6с -> зард 2с -> сурх 8с (кундаланг баръакс, зард якҷоя не)
 
 @export var phase_offset: float = 0.0
 
@@ -31,10 +31,8 @@ func _update_state() -> void:
 	var new_state: String = "green"
 	if t >= 6.0 and t < 8.0:
 		new_state = "yellow"
-	elif t >= 8.0 and t < 14.0:
+	elif t >= 8.0:
 		new_state = "red"
-	elif t >= 14.0:
-		new_state = "yellow"
 	if new_state != state or red_mesh == null:
 		state = new_state
 		_apply_colors()
@@ -70,7 +68,7 @@ func _build() -> void:
 	var head: MeshInstance3D = MeshInstance3D.new()
 	head.name = "Head"
 	var head_mesh: BoxMesh = BoxMesh.new()
-	head_mesh.size = Vector3(0.42, 1.15, 0.32)
+	head_mesh.size = Vector3(0.52, 1.35, 0.34)
 	head.mesh = head_mesh
 	head.position.y = 4.35
 	head.material_override = _lamp_material(Color(0.08, 0.08, 0.09), false)
@@ -84,9 +82,9 @@ func _make_lamp(lamp_name: String, y: float) -> MeshInstance3D:
 	var lamp: MeshInstance3D = MeshInstance3D.new()
 	lamp.name = lamp_name
 	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = 0.14
-	sphere.height = 0.28
+	sphere.radius = 0.17
+	sphere.height = 0.34
 	lamp.mesh = sphere
-	lamp.position = Vector3(0.0, y, 0.18)
+	lamp.position = Vector3(0.0, y, 0.19)
 	add_child(lamp)
 	return lamp

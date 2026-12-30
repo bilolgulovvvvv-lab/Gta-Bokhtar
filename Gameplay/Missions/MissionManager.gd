@@ -60,17 +60,17 @@ func _create_beacon() -> void:
 	# Сутуни рӯшноии 3D (Glowing cylinder)
 	beacon_cylinder = MeshInstance3D.new()
 	var cyl: CylinderMesh = CylinderMesh.new()
-	cyl.top_radius = 1.8
-	cyl.bottom_radius = 1.8
-	cyl.height = 3.5
+	cyl.top_radius = 1.2
+	cyl.bottom_radius = 1.2
+	cyl.height = 2.8
 	beacon_cylinder.mesh = cyl
-	beacon_cylinder.position.y = 1.75
+	beacon_cylinder.position.y = 1.4
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.85, 0.15, 0.45)
+	mat.albedo_color = Color(1.0, 0.85, 0.15, 0.30)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.emission_enabled = true
 	mat.emission = Color(1.0, 0.85, 0.15)
-	mat.emission_energy_multiplier = 2.0
+	mat.emission_energy_multiplier = 1.2
 	beacon_cylinder.material_override = mat
 	beacon_root.add_child(beacon_cylinder)
 
@@ -91,8 +91,8 @@ func _create_beacon() -> void:
 
 	beacon_light = OmniLight3D.new()
 	beacon_light.light_color = Color(1.0, 0.85, 0.2)
-	beacon_light.light_energy = 3.0
-	beacon_light.omni_range = 10.0
+	beacon_light.light_energy = 1.0
+	beacon_light.omni_range = 7.0
 	beacon_light.position.y = 2.0
 	beacon_root.add_child(beacon_light)
 
@@ -105,7 +105,7 @@ func _create_beacon() -> void:
 	pillar.mesh = pillar_mesh
 	pillar.position.y = 45.0
 	var pillar_mat: StandardMaterial3D = mat.duplicate()
-	pillar_mat.albedo_color = Color(1.0, 0.85, 0.15, 0.22)
+	pillar_mat.albedo_color = Color(1.0, 0.85, 0.15, 0.12)
 	pillar_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pillar.material_override = pillar_mat
 	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

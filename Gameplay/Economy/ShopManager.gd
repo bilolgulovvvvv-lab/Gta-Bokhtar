@@ -69,7 +69,7 @@ func _setup_shops() -> void:
 	var food = ShopLocation.new(
 		ShopType.FOOD_CHAIKHANA,
 		"🥟 ОШХОНАИ МИЛЛИИ БОХТАР (CHAIKHANA)",
-		Vector3(18.0, 0.2, -10.0)
+		Vector3(20.5, 0.2, -10.0)
 	)
 	_build_shop_marker(food, Color(0.2, 0.85, 0.3))
 	shops.append(food)
@@ -77,7 +77,7 @@ func _setup_shops() -> void:
 	var dealership = ShopLocation.new(
 		ShopType.CAR_DEALERSHIP,
 		"🚘 ФУРӮШГОҲИ МОШИНҲО",
-		Vector3(28.0, 0.2, 14.0)
+		Vector3(31.5, 0.2, 14.0)
 	)
 	_build_shop_marker(dealership, Color(0.95, 0.72, 0.18))
 	shops.append(dealership)
@@ -93,18 +93,18 @@ func _build_shop_marker(shop: ShopLocation, color: Color) -> void:
 	# Сутуни равшани 3D (Cylinder marker)
 	var cyl: MeshInstance3D = MeshInstance3D.new()
 	var cyl_mesh: CylinderMesh = CylinderMesh.new()
-	cyl_mesh.top_radius = 1.9
-	cyl_mesh.bottom_radius = 1.9
-	cyl_mesh.height = 3.2
+	cyl_mesh.top_radius = 1.15
+	cyl_mesh.bottom_radius = 1.15
+	cyl_mesh.height = 2.6
 	cyl.mesh = cyl_mesh
-	cyl.position.y = 1.6
+	cyl.position.y = 1.3
 
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.45)
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.28)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 2.0
+	mat.emission_energy_multiplier = 1.2
 	cyl.material_override = mat
 	root.add_child(cyl)
 	shop.beacon_mesh = cyl
@@ -112,8 +112,8 @@ func _build_shop_marker(shop: ShopLocation, color: Color) -> void:
 	# Равшании шабона
 	var light: OmniLight3D = OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = 2.5
-	light.omni_range = 10.0
+	light.light_energy = 0.8
+	light.omni_range = 6.0
 	light.position.y = 1.8
 	root.add_child(light)
 	shop.beacon_light = light

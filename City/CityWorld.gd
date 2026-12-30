@@ -466,7 +466,7 @@ func _create_trees(map_loaded: bool) -> void:
 				if mat is BaseMaterial3D:
 					var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 					if copy.resource_name.to_lower().contains("leav"):
-						copy.albedo_color = Color(0.25, 0.62, 0.22)
+						copy.albedo_color = Color(0.14, 0.40, 0.15)
 					elif copy.resource_name.to_lower().contains("bark"):
 						copy.albedo_color = Color(0.42, 0.28, 0.16)
 					copy.roughness = 0.9
@@ -515,7 +515,7 @@ func _tint_tree(tree: Node) -> void:
 			if mat is BaseMaterial3D:
 				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				if copy.resource_name.to_lower().contains("leav"):
-					copy.albedo_color = Color(0.25, 0.62, 0.22)
+					copy.albedo_color = Color(0.14, 0.40, 0.15)
 				elif copy.resource_name.to_lower().contains("bark"):
 					copy.albedo_color = Color(0.42, 0.28, 0.16)
 				copy.roughness = 0.9
@@ -711,12 +711,15 @@ func _create_traffic_lights(map_loaded: bool) -> void:
 						centre = Vector3(probe.x, 0.0, probe.z)
 	# Светофорҳо дар чорроҳаи хиёбони марказӣ (x=26, зебра z=-16):
 	# ҷуфти хиёбон якҷоя, ҷуфти кӯчаи кундаланг баръакс — сурх/зард/сабз
-	var spots: Array = [
-		[Vector3(21.8, 0.0, -11.0), PI, 0.0],
-		[Vector3(30.2, 0.0, -21.0), 0.0, 0.0],
-		[Vector3(21.8, 0.0, -21.0), -PI * 0.5, 8.0],
-		[Vector3(30.2, 0.0, -11.0), PI * 0.5, 8.0],
-	]
+	var spots: Array = []
+	var crossing_z: Array[float] = [-52.0, -16.0, 12.0]
+	for ci in range(crossing_z.size()):
+		var cz: float = crossing_z[ci]
+		var base_phase: float = float(ci) * 4.0
+		spots.append([Vector3(21.8, 0.0, cz + 5.0), PI, base_phase])
+		spots.append([Vector3(30.2, 0.0, cz - 5.0), 0.0, base_phase])
+		spots.append([Vector3(21.8, 0.0, cz - 5.0), -PI * 0.5, base_phase + 8.0])
+		spots.append([Vector3(30.2, 0.0, cz + 5.0), PI * 0.5, base_phase + 8.0])
 	for i in range(spots.size()):
 		var light: Node3D = TrafficLightScript.new()
 		light.name = "TrafficLight%d" % i
