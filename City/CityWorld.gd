@@ -505,6 +505,69 @@ func _create_trees(map_loaded: bool) -> void:
 				add_child(road_tree)
 				placed += 1
 
+	# Дарахтҳо дар тротуари хиёбони марказӣ (мисли Душанбе): дар канори
+	# берунӣ, дар гулдон, на дар асфалт ва на дар зебра. + боллардҳо
+	# дар канори роҳ мисли акси намуна.
+	var planter_mat := _standard_material(Color(0.55, 0.53, 0.50), 0.9, 0.0)
+	var soil_mat := _standard_material(Color(0.16, 0.42, 0.16), 1.0, 0.0)
+	var bollard_mat := _standard_material(Color(0.35, 0.36, 0.38), 0.6, 0.3)
+	var avenue_i: int = 0
+	for tx in [20.0, 32.0]:
+		var tz: float = -84.0
+		while tz <= 34.0:
+			var near_zebra: bool = false
+			for zz in [-16.0, 12.0, -52.0]:
+				if absf(tz - zz) < 5.0:
+					near_zebra = true
+			if not near_zebra:
+				var planter := MeshInstance3D.new()
+				planter.name = "AvenuePlanter"
+				var pm := BoxMesh.new()
+				pm.size = Vector3(1.5, 0.36, 1.5)
+				planter.mesh = pm
+				planter.material_override = planter_mat
+				planter.position = Vector3(tx, 0.32, tz)
+				add_child(planter)
+				var soil := MeshInstance3D.new()
+				soil.name = "AvenuePlanterGrass"
+				var sm := BoxMesh.new()
+				sm.size = Vector3(1.34, 0.06, 1.34)
+				soil.mesh = sm
+				soil.material_override = soil_mat
+				soil.position = Vector3(tx, 0.51, tz)
+				add_child(soil)
+				var atree: Node = (resource as PackedScene).instantiate()
+				atree.name = "AvenueTree%d" % avenue_i
+				if atree is Node3D:
+					var at := atree as Node3D
+					at.position = Vector3(tx, 0.45, tz)
+					at.scale = Vector3.ONE * (0.52 + 0.05 * float(avenue_i % 3))
+					at.rotation.y = float(avenue_i) * 0.93
+				_tint_tree(atree)
+				add_child(atree)
+				avenue_i += 1
+			tz += 13.0
+	for bx in [22.25, 29.75]:
+		var bz: float = -86.0
+		while bz <= 36.0:
+			var near_zebra2: bool = false
+			for zz2 in [-16.0, 12.0, -52.0]:
+				if absf(bz - zz2) < 3.4:
+					near_zebra2 = true
+			if not near_zebra2:
+				var bol := MeshInstance3D.new()
+				bol.name = "AvenueBollard"
+				var bm := CylinderMesh.new()
+				bm.top_radius = 0.09
+				bm.bottom_radius = 0.11
+				bm.height = 0.75
+				bol.mesh = bm
+				bol.material_override = bollard_mat
+				bol.position = Vector3(bx, 0.51, bz)
+				add_child(bol)
+			bz += 6.5
+
+
 func _tint_tree(tree: Node) -> void:
 	for node in tree.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
