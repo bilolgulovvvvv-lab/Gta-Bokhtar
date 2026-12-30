@@ -11,6 +11,7 @@ class_name DayNightCycle
 var current_hour: float = 12.0
 var sun: DirectionalLight3D
 var world_environment: WorldEnvironment
+var sky_material: ProceduralSkyMaterial
 var street_lights: Array[OmniLight3D] = []
 
 # Обу ҳаво (Weather)
@@ -37,6 +38,8 @@ func _ready() -> void:
 func _find_environment_nodes() -> void:
 	sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
 	world_environment = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world_environment != null and world_environment.environment != null and world_environment.environment.sky != null:
+		sky_material = world_environment.environment.sky.sky_material as ProceduralSkyMaterial
 
 	thunder_light = DirectionalLight3D.new()
 	thunder_light.name = "ThunderFlashLight"
@@ -184,24 +187,45 @@ func _update_sun_and_sky() -> void:
 		for lamp in street_lights:
 			lamp.light_energy = move_toward(lamp.light_energy, street_energy, 1.5 * get_process_delta_time())
 
+	_update_sky_palette()
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		if is_night:
-			env.background_color = Color(0.04, 0.06, 0.12)
 			env.ambient_light_color = Color(0.12, 0.16, 0.24)
 			env.ambient_light_energy = 0.16
 			env.fog_light_color = Color(0.05, 0.07, 0.14)
 		else:
-			env.background_color = Color(0.42, 0.68, 0.88)
 			env.ambient_light_color = Color(0.74, 0.82, 0.88)
 			env.ambient_light_energy = 0.30
 			env.fog_light_color = Color(0.66, 0.76, 0.82)
 		if is_raining:
 			# Ҳавои абрнок: равшании камтар
-			env.background_color = env.background_color.darkened(0.45)
 			env.ambient_light_energy *= 0.7
 			if sun != null:
 				sun.light_energy *= 0.45
+
+# Осмони ҳақиқӣ: диски офтоб аз самти DirectionalLight мебарояд,
+# рангҳо аз рӯи баландӣ — тулуъ/ғуруби норанҷӣ, рӯзи кабуд, шаби торик
+func _update_sky_palette() -> void:
+	if sky_material == null:
+		return
+	# баландӣ: 0 дар уфуқ (6:00/18:00), 1 нисфирӯзӣ, манфӣ шабона
+	var elev: float = sin(deg_to_rad(((current_hour - 6.0) / 24.0) * 360.0))
+	var day_t: float = clampf(elev * 1.5 + 0.30, 0.0, 1.0) if elev > -0.18 else 0.0
+	var dusk_t: float = clampf(1.0 - absf(elev) * 3.0, 0.0, 1.0) * (1.0 if elev > -0.25 else 0.0)
+	var top: Color = Color(0.015, 0.03, 0.08).lerp(Color(0.16, 0.42, 0.78), day_t)
+	top = top.lerp(Color(0.25, 0.32, 0.55), dusk_t * 0.6)
+	var horizon: Color = Color(0.05, 0.07, 0.13).lerp(Color(0.72, 0.82, 0.90), day_t)
+	horizon = horizon.lerp(Color(1.0, 0.55, 0.25), dusk_t * 0.85)
+	if is_raining:
+		top = top.lerp(Color(0.30, 0.34, 0.40), 0.7)
+		horizon = horizon.lerp(Color(0.45, 0.50, 0.55), 0.7)
+	sky_material.sky_top_color = top
+	sky_material.sky_horizon_color = horizon
+	sky_material.ground_horizon_color = horizon.darkened(0.15)
+	sky_material.ground_bottom_color = Color(0.10, 0.14, 0.08).lerp(Color(0.20, 0.30, 0.16), day_t)
+	sky_material.energy_multiplier = lerpf(0.25, 1.15, day_t) + dusk_t * 0.9
+
 
 func toggle_weather() -> void:
 	set_rain(not is_raining)
