@@ -700,10 +700,27 @@ func _create_towers(map_loaded: bool) -> void:
 				# Дурахши диагоналӣ дар ҳар панел — акси офтоб дар шиша
 				var sheen := Rect2i(rect.position.x + 2, rect.position.y + 1, 5, 2)
 				img.fill_rect(sheen, pane.lerp(Color.WHITE, 0.35))
+		var gy: float = _get_ground_height(pos, 0.0) if map_loaded else 0.0
 		var tower := MeshInstance3D.new()
 		tower.name = "Tower%d" % i
 		var box := BoxMesh.new()
 		box.size = Vector3(22.0, height, 22.0)
+		# Подиуми васеъи 2-ошёна + қисми болои танг (setback) — силуэт чоркунҷаи одӣ нест
+		var podium := MeshInstance3D.new()
+		var podium_mesh := BoxMesh.new()
+		podium_mesh.size = Vector3(29.0, 6.5, 29.0)
+		podium.mesh = podium_mesh
+		podium.material_override = shop_mat
+		podium.position = Vector3(pos.x, gy + 3.25, pos.z)
+		podium.rotation.y = atan2(pos.x, pos.z)
+		add_child(podium)
+		var setback := MeshInstance3D.new()
+		var setback_mesh := BoxMesh.new()
+		setback_mesh.size = Vector3(15.0, 9.0, 15.0)
+		setback.mesh = setback_mesh
+		setback.position = Vector3(pos.x, gy + height + 4.5, pos.z)
+		setback.rotation.y = atan2(pos.x, pos.z)
+		add_child(setback)
 		tower.mesh = box
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = ImageTexture.create_from_image(img)
@@ -717,7 +734,7 @@ func _create_towers(map_loaded: bool) -> void:
 		mat.texture_repeat = 1 # TEXTURE_REPEAT_ENABLED
 		mat.uv1_scale = Vector3(3.0, 2.0, 1.0)
 		tower.material_override = mat
-		var gy: float = _get_ground_height(pos, 0.0) if map_loaded else 0.0
+		setback.material_override = mat
 		tower.position = Vector3(pos.x, gy + height * 0.5, pos.z)
 		# Фасади пеш (-Z) ба маркази шаҳр нигоҳ кунад, то лавҳа дида шавад
 		tower.rotation.y = atan2(pos.x, pos.z)
@@ -728,26 +745,34 @@ func _create_towers(map_loaded: bool) -> void:
 		col.size = box.size
 		shape.shape = col
 		body.add_child(shape)
+		for extra in [[Vector3(29.0, 6.5, 29.0), -height * 0.5 + 3.25],
+				[Vector3(15.0, 9.0, 15.0), height * 0.5 + 4.5]]:
+			var es := CollisionShape3D.new()
+			var ec := BoxShape3D.new()
+			ec.size = extra[0]
+			es.shape = ec
+			es.position.y = extra[1]
+			body.add_child(es)
 		tower.add_child(body)
 		# Бом: плитаи торик + қуттии лифт (тиреза дар бом безеб буд)
 		var roof := MeshInstance3D.new()
 		var roof_mesh := BoxMesh.new()
-		roof_mesh.size = Vector3(23.0, 0.7, 23.0)
+		roof_mesh.size = Vector3(16.0, 0.7, 16.0)
 		roof.mesh = roof_mesh
 		roof.material_override = roof_mat
-		roof.position.y = height * 0.5 + 0.35
+		roof.position.y = height * 0.5 + 9.35
 		tower.add_child(roof)
 		var lift := MeshInstance3D.new()
 		var lift_mesh := BoxMesh.new()
 		lift_mesh.size = Vector3(5.0, 2.6, 5.0)
 		lift.mesh = lift_mesh
 		lift.material_override = roof_mat
-		lift.position = Vector3(4.0, height * 0.5 + 1.3, 3.0)
+		lift.position = Vector3(3.0, height * 0.5 + 10.6, 2.0)
 		tower.add_child(lift)
 		# Ҳалқаи равшан дар тоҷи манора, мисли манораҳои GTA V
 		var crown := MeshInstance3D.new()
 		var crown_mesh := BoxMesh.new()
-		crown_mesh.size = Vector3(22.6, 0.45, 22.6)
+		crown_mesh.size = Vector3(15.6, 0.45, 15.6)
 		crown.mesh = crown_mesh
 		var crown_mat := StandardMaterial3D.new()
 		crown_mat.albedo_color = sign_colors[i % sign_colors.size()]
@@ -756,7 +781,7 @@ func _create_towers(map_loaded: bool) -> void:
 		crown_mat.emission_energy_multiplier = 2.2
 		crown_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		crown.material_override = crown_mat
-		crown.position.y = height * 0.5 - 0.4
+		crown.position.y = height * 0.5 + 8.6
 		tower.add_child(crown)
 		# Мағоза дар ошёнаи якум: шишаи равшан + соябон
 		var shop := MeshInstance3D.new()
@@ -764,14 +789,14 @@ func _create_towers(map_loaded: bool) -> void:
 		shop_mesh.size = Vector3(16.0, 3.2, 0.3)
 		shop.mesh = shop_mesh
 		shop.material_override = shop_mat
-		shop.position = Vector3(0.0, -height * 0.5 + 1.7, -11.1)
+		shop.position = Vector3(0.0, -height * 0.5 + 1.7, -14.6)
 		tower.add_child(shop)
 		var awning := MeshInstance3D.new()
 		var awning_mesh := BoxMesh.new()
 		awning_mesh.size = Vector3(17.0, 0.25, 2.2)
 		awning.mesh = awning_mesh
 		awning.material_override = _standard_material(sign_colors[i % sign_colors.size()].darkened(0.25), 0.8, 0.0)
-		awning.position = Vector3(0.0, -height * 0.5 + 3.6, -11.9)
+		awning.position = Vector3(0.0, -height * 0.5 + 3.6, -15.4)
 		tower.add_child(awning)
 		# Лавҳаи равшан дар фасад
 		var sign := Label3D.new()
@@ -817,12 +842,12 @@ func _create_dushanbe_buildings(map_loaded: bool) -> void:
 	var placed: int = 0
 	var placed_at: Array[Vector3] = []
 	for i in range(spots.size()):
-		if placed >= 6:
+		if placed >= 8:
 			break
 		var centre: Vector3 = spots[i][0]
 		var w: float = 18.0
 		var d: float = 12.0
-		var half: float = maxf(w, d) * 0.5 + 5.0
+		var half: float = maxf(w, d) * 0.5 + 8.0 # қаноти L ҳам дар ҳошия
 		if not _clear_of_roads(world, centre, half):
 			continue
 		var clear: bool = true
@@ -832,7 +857,7 @@ func _create_dushanbe_buildings(map_loaded: bool) -> void:
 			if gy > 1.6 or gy < -1.0:
 				clear = false
 		for other in placed_at:
-			if Vector2(centre.x - other.x, centre.z - other.z).length() < 34.0:
+			if Vector2(centre.x - other.x, centre.z - other.z).length() < 40.0:
 				clear = false
 		if not clear:
 			continue
@@ -845,6 +870,7 @@ func _create_dushanbe_buildings(map_loaded: bool) -> void:
 		building.set("accent_color", accents[placed % accents.size()])
 		building.set("shop_text", String(spots[i][3]))
 		building.set("seed_value", placed + 1)
+		building.set("variant", placed % 4) # 0 бом, 1 L, 2 зинапоя, 3 кунҷ+эркер
 		building.position = Vector3(centre.x, _get_ground_height(centre, 0.0), centre.z)
 		building.rotation.y = float(spots[i][1])
 		add_child(building)
@@ -1674,7 +1700,7 @@ func _create_box_city(map_loaded: bool) -> void:
 			continue
 		var near_tower: bool = false
 		for t in tower_spots:
-			if Vector2(centre.x - t.x, centre.z - t.z).length() < 34.0:
+			if Vector2(centre.x - t.x, centre.z - t.z).length() < 40.0:
 				near_tower = true
 		if near_tower:
 			continue
