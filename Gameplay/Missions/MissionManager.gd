@@ -35,6 +35,8 @@ var mission_instruction: String = ""
 var mission_type: String = ""
 var target_destination: Vector3 = Vector3.ZERO
 var story_complete: bool = false
+var endless_level: int = 0 # чанд миссияи беохир тамом шуд
+var endless_active: bool = false # миссияи ҳозира беохир аст, на ҳикоя
 
 var player: PlayerController
 var beacon_root: Node3D
@@ -166,13 +168,14 @@ func _show_hint(text: String) -> void:
 		hud.call("show_interaction_hint", text)
 
 func _prompt_start_next_mission() -> void:
-	if story_complete:
-		return
 	var activity_mgr: Node = get_tree().get_first_node_in_group("activity_manager")
 	if activity_mgr != null and activity_mgr.has_method("is_busy") and bool(activity_mgr.call("is_busy")):
 		_show_hint("Аввал кори ҳозираро тамом кунед")
 		return
-	start_mission(clampi(current_mission + 1, 1, MISSIONS.size() - 1))
+	if story_complete:
+		start_endless_mission()
+	else:
+		start_mission(clampi(current_mission + 1, 1, MISSIONS.size() - 1))
 
 func get_mission_count() -> int:
 	return MISSIONS.size() - 1
@@ -180,11 +183,39 @@ func get_mission_count() -> int:
 func start_mission(index: int) -> void:
 	if index <= 0 or index >= MISSIONS.size():
 		return
-	var data: Dictionary = MISSIONS[index]
 	current_mission = index
+	endless_active = false
+	_begin_mission(MISSIONS[index], "%s (%d/%d)" % [String(MISSIONS[index]["title"]), index, get_mission_count()])
+
+# Миссияҳои беохир: баъди ҳикоя ҳар бор миссияи нав худкор сохта мешавад —
+# навъ ва ҷой тасодуфӣ, мукофот ва душворӣ бо сатҳ меафзояд. Тамом намешавад.
+const ENDLESS_TEMPLATES: Array[Dictionary] = [
+	{"type": "drive", "title": "🚖 Таксӣ", "text": "Мусофирро ба %s расонед!"},
+	{"type": "drive", "title": "📦 Боркашонӣ", "text": "Борро ба %s расонед!"},
+	{"type": "drive", "title": "🚑 Ёрии таъҷилӣ", "text": "Беморро зуд ба %s расонед!"},
+	{"type": "drive", "title": "🚌 Бастаи махфӣ", "text": "Бастаро ба %s расонед — касе набояд бинад!"},
+	{"type": "fight", "title": "⚔️ Ҷанги гурӯҳҳо", "text": "Авбошонро дар назди %s мағлуб кунед!"},
+	{"type": "escape", "title": "🚨 Гурез аз милитсия", "text": "Милитсия шуморо таъқиб мекунад! Ситораҳоро нест кунед."},
+]
+
+func start_endless_mission() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var tpl: Dictionary = ENDLESS_TEMPLATES[rng.randi_range(0, ENDLESS_TEMPLATES.size() - 1)].duplicate()
+	var places: Array = WorldUtil.LANDMARKS.keys()
+	places.erase("square")
+	tpl["place"] = String(places[rng.randi_range(0, places.size() - 1)])
+	var base: int = {"drive": 400, "fight": 800, "escape": 900}[String(tpl["type"])]
+	tpl["reward"] = base + endless_level * 50
+	tpl["enemies"] = 3 + mini(endless_level / 2, 5)
+	tpl["stars"] = 2 + mini(endless_level / 3, 3)
+	endless_active = true
+	_begin_mission(tpl, "♾️ Миссияи беохир №%d: %s" % [endless_level + 1, String(tpl["title"])])
+
+func _begin_mission(data: Dictionary, title: String) -> void:
 	mission_active = true
 	mission_type = String(data["type"])
-	mission_title = "%s (%d/%d)" % [String(data["title"]), index, get_mission_count()]
+	mission_title = title
 	mission_reward = int(data["reward"])
 	var place_key: String = String(data["place"])
 	var place_name: String = WorldUtil.landmark_name(place_key)
@@ -217,12 +248,15 @@ func start_mission(index: int) -> void:
 	if hud != null and hud.has_method("show_mission_banner"):
 		hud.call("show_mission_banner", mission_title, mission_instruction)
 
-func restore_progress(mission_id: int, was_active: bool, time_remaining: float, completed: bool) -> void:
+func restore_progress(mission_id: int, was_active: bool, time_remaining: float, completed: bool, saved_endless_level: int = 0) -> void:
 	current_mission = clampi(mission_id, 0, MISSIONS.size() - 1)
 	story_complete = completed
+	endless_level = maxi(saved_endless_level, 0)
 	if story_complete:
+		# Ҳикоя тамом — миссияҳои беохир аз ҳамон ҷо давом меёбанд
 		mission_active = false
-		beacon_root.visible = false
+		beacon_root.visible = true
+		set_beacon_position(HUB_POSITION)
 	elif was_active and current_mission > 0:
 		start_mission(current_mission)
 		mission_timer = maxf(time_remaining, 30.0)
@@ -262,7 +296,7 @@ func _update_hud() -> void:
 func get_target_position() -> Variant:
 	if mission_active and mission_type != "escape":
 		return target_destination
-	if not mission_active and not story_complete and beacon_root != null:
+	if not mission_active and beacon_root != null and beacon_root.visible:
 		return beacon_root.global_position
 	return null
 
@@ -285,22 +319,27 @@ func _complete_mission() -> void:
 	_clear_mission_targets()
 	if player != null:
 		player.cash += mission_reward
-	if current_mission >= MISSIONS.size() - 1:
+	if endless_active:
+		endless_level += 1
+		endless_active = false
+	elif current_mission >= MISSIONS.size() - 1:
 		story_complete = true
-		beacon_root.visible = false
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_completed"):
 		hud.call("show_mission_completed", mission_title, mission_reward)
-	if not story_complete:
-		beacon_root.visible = true
-		set_beacon_position(HUB_POSITION)
+	# Маяк ҳамеша ба марказ бармегардад: миссияи навбатӣ ё беохири навбатӣ
+	beacon_root.visible = true
+	set_beacon_position(HUB_POSITION)
 	if player != null:
 		SaveManager.save_game(player, self, false)
 
 func _fail_mission(reason: String) -> void:
 	mission_active = false
 	_clear_mission_targets()
-	current_mission = maxi(current_mission - 1, 0)
+	if endless_active:
+		endless_active = false # сатҳи беохир кам намешавад, аз нав кӯшиш кун
+	else:
+		current_mission = maxi(current_mission - 1, 0)
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_failed"):
 		hud.call("show_mission_failed", reason)

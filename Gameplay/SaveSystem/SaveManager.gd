@@ -80,7 +80,8 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 			"current_mission": int(mission_mgr.current_mission) if (mission_mgr != null and "current_mission" in mission_mgr) else 0,
 			"mission_active": bool(mission_mgr.mission_active) if (mission_mgr != null and "mission_active" in mission_mgr) else false,
 			"mission_timer": float(mission_mgr.mission_timer) if (mission_mgr != null and "mission_timer" in mission_mgr) else 0.0,
-			"story_complete": bool(mission_mgr.story_complete) if (mission_mgr != null and "story_complete" in mission_mgr) else false
+			"story_complete": bool(mission_mgr.story_complete) if (mission_mgr != null and "story_complete" in mission_mgr) else false,
+			"endless_level": int(mission_mgr.endless_level) if (mission_mgr != null and "endless_level" in mission_mgr) else 0
 		}
 	}
 	var activity_mgr: Node = player.get_tree().get_first_node_in_group("activity_manager")
@@ -159,7 +160,8 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 			int(mission_data.get("current_mission", 0)),
 			bool(mission_data.get("mission_active", false)),
 			float(mission_data.get("mission_timer", 0.0)),
-			bool(mission_data.get("story_complete", false))
+			bool(mission_data.get("story_complete", false)),
+			int(mission_data.get("endless_level", 0))
 		)
 
 	var activity_data: Variant = data.get("activities", {})
