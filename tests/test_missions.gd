@@ -29,6 +29,11 @@ func _init() -> void:
 		print("MISSION ", n, " ", m["chapter_name"], " | ", m["title"], " | ", m["kind"], " | ", m["place"], " | ", m["reward"])
 		check(not m.is_empty() and String(m["story"]) != "", "mission %d loads" % n)
 	check(int(Catalog.get_mission(100)["reward"]) > int(Catalog.get_mission(1)["reward"]), "reward grows")
+	var givers: Dictionary = {}
+	for m in all:
+		givers[String(m["giver"])] = true
+		check(String(m["dialogue"]) != "" and String(m["giver_place"]) != "", "mission %d giver/dialogue" % int(m["number"]))
+	check(givers.size() == 10, "10 named givers")
 
 	# Save/load рақами миссия ба MissionManager бармегардад
 	await process_frame
@@ -55,6 +60,18 @@ func _init() -> void:
 	mm.player = player
 	mm._complete_mission()
 	check(mm.next_mission == 51, "sequential unlock 50->51")
+	# Ҷӯра: миссия танҳо баъд аз гап бо ҷӯра оғоз мешавад
+	mm.next_mission = 1
+	mm.current_mission = 0
+	mm.mission_active = false
+	mm._setup_next_giver()
+	check(mm.awaiting_giver and mm.giver_name != "", "awaiting giver %s" % mm.giver_name)
+	check(not mm.mission_active, "no mission before giver")
+	mm.talk_to_giver()
+	check(mm.dialogue_timer > 0.0 and not mm.mission_active, "dialogue before start")
+	mm._finish_dialogue()
+	check(mm.mission_active and mm.current_mission == 1, "giver starts mission 1")
+	mm.mission_active = false
 	# Guest: ҳеҷ чиз сохранит намешавад
 	SaveManager.set_account("guest")
 	check(not SaveManager.save_game(player, mm, false), "guest no save")

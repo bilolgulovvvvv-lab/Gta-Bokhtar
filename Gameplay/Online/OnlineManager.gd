@@ -22,7 +22,6 @@ static var _guest_id: String = ""
 var _remotes: Dictionary = {} # peer_id -> Node3D
 var _registry: Dictionary = {} # СЕРВЕР: peer_id -> {"id": BX-..., "room": BX-...}
 var _sync_timer: float = 0.0
-var _status_label: Label
 
 static func _make_id() -> String:
 	var alphabet: String = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -140,7 +139,7 @@ static func set_offline(node: Node) -> void:
 # --- Дар шаҳр: бозингарони дигар + ID дар экран ---
 func _ready() -> void:
 	name = "OnlineManager"
-	_build_id_label()
+	# OFFLINE/ONLINE дар HUD не — танҳо дар настройка (фармони Geniye)
 	if online_mode and multiplayer.multiplayer_peer != null:
 		multiplayer.peer_connected.connect(_on_peer_connected)
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -152,25 +151,13 @@ func _ready() -> void:
 			# Ба сервер: «ман BX-..., дар ҳуҷраи BX-... ҳастам»
 			_register.rpc_id(1, my_id, room_id)
 
-func _build_id_label() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	add_child(layer)
-	_status_label = Label.new()
-	_status_label.position = Vector2(430.0, 8.0)
-	_status_label.size = Vector2(420.0, 30.0)
-	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_label.add_theme_font_size_override("font_size", 18)
-	_status_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45))
-	_status_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	_status_label.add_theme_constant_override("shadow_offset_x", 2)
-	_status_label.add_theme_constant_override("shadow_offset_y", 2)
-	layer.add_child(_status_label)
-	_set_status("ONLINE" if online_mode else "OFFLINE") # ID танҳо дар настройка
-
 func _set_status(text: String) -> void:
-	if _status_label != null:
-		_status_label.text = text
+	# OFFLINE/ONLINE танҳо дар настройка; хабарҳои кӯтоҳ тавассути HUD
+	if text.begins_with("OFFLINE") or text.begins_with("ONLINE"):
+		return
+	var hud: Node = get_tree().get_first_node_in_group("mobile_hud") if is_inside_tree() else null
+	if hud != null and hud.has_method("show_interaction_hint"):
+		hud.call("show_interaction_hint", text)
 
 func _process(delta: float) -> void:
 	if not online_mode or multiplayer.multiplayer_peer == null:

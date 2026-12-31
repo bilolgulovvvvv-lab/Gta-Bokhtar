@@ -29,6 +29,7 @@ var lobby_status: Label
 var join_edit: LineEdit
 var server_edit: LineEdit
 var settings_id_label: Label
+var settings_mode_label: Label
 var mode_online: bool = false
 var menu_column: VBoxContainer
 
@@ -623,11 +624,20 @@ func _build_settings_panel() -> void:
 	settings_id_label.add_theme_font_size_override("font_size", 14)
 	settings_id_label.add_theme_color_override("font_color", Color(0.65, 0.75, 0.88))
 	settings_panel.add_child(settings_id_label)
+	# OFFLINE/ONLINE танҳо дар настройка, дар кунҷ (фармони Geniye)
+	settings_mode_label = Label.new()
+	settings_mode_label.position = Vector2(24.0, 536.0)
+	settings_mode_label.size = Vector2(240.0, 20.0)
+	settings_mode_label.add_theme_font_size_override("font_size", 14)
+	settings_mode_label.add_theme_color_override("font_color", Color(0.65, 0.85, 0.65))
+	settings_panel.add_child(settings_mode_label)
 	_refresh_settings_id()
 
 func _refresh_settings_id() -> void:
 	if settings_id_label != null:
 		settings_id_label.text = "ID: %s" % OnlineManagerScript.ensure_id(SaveManager.current_account)
+	if settings_mode_label != null:
+		settings_mode_label.text = "ONLINE" if mode_online else "OFFLINE — танҳо"
 
 func _build_controls_panel() -> void:
 	controls_panel = Panel.new()

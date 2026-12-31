@@ -325,14 +325,13 @@ var ammo_label: Label
 var wanted_stars_label: Label
 var health_bar: ProgressBar
 var armor_bar: ProgressBar
-var stamina_bar: ProgressBar
-var stamina_style: StyleBoxFlat
-var respect_label: Label
 
 # Панели иттилоотӣ ва супоришҳо (Banners)
 var notification_banner: Panel
 var notification_title: Label
 var notification_desc: Label
+var banner_accent: Panel
+var banner_style: StyleBoxFlat
 var banner_timer: float = 0.0
 
 # Харитаи калон (Big Map Modal)
@@ -409,12 +408,6 @@ func _process(delta: float) -> void:
 			health_bar.value = player.health
 		if armor_bar != null:
 			armor_bar.value = player.armor
-		if stamina_bar != null:
-			stamina_bar.max_value = player.max_stamina
-			stamina_bar.value = player.stamina
-			stamina_style.bg_color = Color(0.95, 0.30, 0.20) if player.exhausted else Color(0.95, 0.80, 0.20)
-		if respect_label != null:
-			respect_label.text = "Обрӯ: %s (%d/%d)" % [player.get_respect_title(), player.respect, player.get_next_rank_respect()]
 		if wanted_stars_label != null:
 			var stars: String = ""
 			for i in range(5):
@@ -608,22 +601,6 @@ func _build_hud() -> void:
 	armor_bar.add_theme_stylebox_override("fill", ab_style)
 	stats_box.add_child(armor_bar)
 
-	stamina_bar = ProgressBar.new()
-	stamina_bar.custom_minimum_size = Vector2(180.0, 8.0)
-	stamina_bar.max_value = 100.0
-	stamina_bar.value = 100.0
-	stamina_bar.show_percentage = false
-	stamina_style = StyleBoxFlat.new()
-	stamina_style.bg_color = Color(0.95, 0.80, 0.20)
-	stamina_bar.add_theme_stylebox_override("fill", stamina_style)
-	stats_box.add_child(stamina_bar)
-
-	respect_label = Label.new()
-	respect_label.text = "Обрӯ: Навкор (0)"
-	respect_label.add_theme_font_size_override("font_size", 14)
-	respect_label.add_theme_color_override("font_color", Color(0.85, 0.70, 1.0))
-	stats_box.add_child(respect_label)
-
 	# Сарлавҳаи боло (Header)
 	var title_panel: Panel = Panel.new()
 	title_panel.name = "Header"
@@ -709,39 +686,74 @@ func _build_hud() -> void:
 	_layout_controls()
 
 func _build_notification_banner() -> void:
+	# Баннери майдаи премиум/ултра: градиенти торик, канори рангаи боб,
+	# сояи дурахшон. Танҳо ба пеши ҷӯра ва дар миссияи фаъол дида мешавад.
 	notification_banner = Panel.new()
 	notification_banner.name = "NotificationBanner"
 	notification_banner.visible = false
-	var banner_style: StyleBoxFlat = StyleBoxFlat.new()
-	banner_style.bg_color = Color(0.04, 0.08, 0.14, 0.92)
+	notification_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_style = StyleBoxFlat.new()
+	banner_style.bg_color = Color(0.03, 0.05, 0.10, 0.88)
 	banner_style.border_width_left = 2
 	banner_style.border_width_top = 2
 	banner_style.border_width_right = 2
 	banner_style.border_width_bottom = 2
-	banner_style.border_color = Color(1.0, 0.85, 0.2, 0.85)
-	banner_style.corner_radius_top_left = 12
-	banner_style.corner_radius_top_right = 12
-	banner_style.corner_radius_bottom_left = 12
-	banner_style.corner_radius_bottom_right = 12
+	banner_style.border_color = Color(1.0, 0.80, 0.20, 0.95)
+	banner_style.corner_radius_top_left = 14
+	banner_style.corner_radius_top_right = 14
+	banner_style.corner_radius_bottom_left = 14
+	banner_style.corner_radius_bottom_right = 14
+	banner_style.shadow_color = Color(1.0, 0.75, 0.15, 0.45)
+	banner_style.shadow_size = 10
+	banner_style.shadow_offset = Vector2(0, 2)
 	notification_banner.add_theme_stylebox_override("panel", banner_style)
 	hud_root.add_child(notification_banner)
 
+	# Рахи рангаи чап — ранги боб/ҷӯра
+	banner_accent = Panel.new()
+	banner_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var accent_style := StyleBoxFlat.new()
+	accent_style.bg_color = Color(1.0, 0.80, 0.20)
+	accent_style.corner_radius_top_left = 14
+	accent_style.corner_radius_bottom_left = 14
+	banner_accent.add_theme_stylebox_override("panel", accent_style)
+	notification_banner.add_child(banner_accent)
+
 	var vb: VBoxContainer = VBoxContainer.new()
-	vb.position = Vector2(16.0, 10.0)
-	vb.size = Vector2(360.0, 50.0)
+	vb.position = Vector2(16.0, 3.0)
+	vb.size = Vector2(276.0, 44.0)
+	vb.add_theme_constant_override("separation", 1)
 	notification_banner.add_child(vb)
 
 	notification_title = Label.new()
 	notification_title.text = "СУПОРИШИ НАВ"
-	notification_title.add_theme_font_size_override("font_size", 16)
-	notification_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+	notification_title.add_theme_font_size_override("font_size", 14)
+	notification_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.35))
+	notification_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	notification_title.add_theme_constant_override("shadow_offset_x", 1)
+	notification_title.add_theme_constant_override("shadow_offset_y", 1)
+	notification_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vb.add_child(notification_title)
 
 	notification_desc = Label.new()
 	notification_desc.text = "Тафсилот..."
-	notification_desc.add_theme_font_size_override("font_size", 12)
-	notification_desc.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	notification_desc.add_theme_font_size_override("font_size", 11)
+	notification_desc.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	notification_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notification_desc.max_lines_visible = 2
 	vb.add_child(notification_desc)
+
+func _set_banner_color(color: Color) -> void:
+	if banner_style != null:
+		banner_style.border_color = color.lightened(0.25)
+		banner_style.shadow_color = Color(color.r, color.g, color.b, 0.50)
+		banner_style.bg_color = Color(color.r * 0.16, color.g * 0.16, color.b * 0.22, 0.90)
+	if banner_accent != null:
+		var accent_style := banner_accent.get_theme_stylebox("panel") as StyleBoxFlat
+		if accent_style != null:
+			accent_style.bg_color = color.lightened(0.20)
+	if notification_title != null:
+		notification_title.add_theme_color_override("font_color", color.lightened(0.45))
 
 func _build_map_modal() -> void:
 	map_modal = Panel.new()
@@ -921,13 +933,9 @@ func open_shop() -> void:
 			var vehicle_id: String = String(entry["id"])
 			var owned: bool = sm != null and sm.player != null and sm.player.owned_vehicle_ids.has(vehicle_id)
 			var item_text: String = "🚘 %s — %d смн" % [entry["name"], int(entry["price"])]
-			var need_respect: int = int(entry.get("respect", 0))
-			var locked: bool = sm != null and sm.player != null and sm.player.respect < need_respect
 			if owned:
 				item_text += " (ХАРИДАНШУДА)"
-			elif locked:
-				item_text += " 🔒 Обрӯ %d" % need_respect
-			_add_shop_item_btn(item_text, _purchase_vehicle.bind(vehicle_id), not owned and not locked)
+			_add_shop_item_btn(item_text, _purchase_vehicle.bind(vehicle_id), not owned)
 
 	shop_modal.visible = true
 	_update_mouse_mode()
@@ -958,9 +966,10 @@ func _on_weapon_cycle() -> void:
 		else:
 			player.cycle_weapon()
 
-func show_mission_banner(m_title: String, m_desc: String) -> void:
+func show_mission_banner(m_title: String, m_desc: String, color: Color = Color(1.0, 0.80, 0.20)) -> void:
 	if notification_banner == null:
 		return
+	_set_banner_color(color)
 	notification_title.text = m_title
 	notification_desc.text = m_desc
 	notification_banner.visible = true
@@ -971,7 +980,7 @@ func update_mission_status(m_title: String, time_str: String, reward: int) -> vo
 	if notification_banner == null:
 		return
 	notification_title.text = m_title
-	notification_desc.text = "⏱️ Вақт: %s | 💰 Мукофот: %d смн" % [time_str, reward]
+	notification_desc.text = "%s  ·  %d смн" % [time_str, reward]
 	notification_banner.visible = true
 	_position_banner()
 
@@ -1102,10 +1111,13 @@ func show_busted_banner() -> void:
 func _position_banner() -> void:
 	if notification_banner == null or hud_root == null:
 		return
-	var w: float = 390.0
-	var h: float = 70.0
+	var w: float = minf(302.0, hud_root.size.x - 16.0)
+	var h: float = 54.0
 	notification_banner.size = Vector2(w, h)
-	notification_banner.position = Vector2((hud_root.size.x - w) * 0.5, 18.0)
+	notification_banner.position = Vector2((hud_root.size.x - w) * 0.5, 10.0)
+	if banner_accent != null:
+		banner_accent.position = Vector2.ZERO
+		banner_accent.size = Vector2(7.0, h)
 
 func _layout_controls() -> void:
 	if hud_root == null:

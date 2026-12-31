@@ -8,7 +8,7 @@ const Catalog: GDScript = preload("res://Gameplay/Missions/MissionCatalog.gd")
 # Системаи миссияҳо ва супоришҳои шаҳри Бохтар (Такси, Боркашонӣ, Ҷанги Гуруҳҳо)
 
 # 100 миссияи пайдарпайи ҳикоя дар Catalog.gd (10 боб × 10)
-const HUB_POSITION: Vector3 = Vector3(14.0, 0.0, 5.0) # Майдони марказӣ
+const HUB_POSITION: Vector3 = Vector3(4.0, 0.0, 16.0) # Майдони марказӣ, назди spawn, дар кушодагӣ
 
 var current_mission: int = 0 # миссияи ҳозира/охирин (1..100)
 var next_mission: int = 1 # миссияи навбатӣ (1..100, 101 = ҳикоя тамом)
@@ -36,12 +36,19 @@ var beacon_rotation: float = 0.0
 var enemies_to_defeat: int = 0
 var signals_connected: bool = false
 var hub_placed: bool = false
+# Ҷӯра (mission-giver) мисли GTA San Andreas: миссия аз пеши одам оғоз мешавад
+var awaiting_giver: bool = true
+var giver_node: Node3D
+var giver_name: String = ""
+var giver_color: Color = Color(0.15, 0.55, 0.25)
+var dialogue_timer: float = 0.0
+var _giver_frames: int = 0
 
 func _ready() -> void:
 	add_to_group("mission_manager")
 	_create_beacon()
-	# Мавқеи аввалини оғози миссия дар маркази шаҳр
-	set_beacon_position(HUB_POSITION)
+	beacon_root.visible = false # маркери ранга дар роҳ не (қоидаи Geniye)
+	_setup_next_giver()
 
 func _create_beacon() -> void:
 	beacon_root = Node3D.new()
@@ -104,6 +111,7 @@ func _create_beacon() -> void:
 
 func set_beacon_position(pos: Vector3) -> void:
 	if beacon_root != null:
+		beacon_root.visible = false # танҳо маркери миникарта, сутуни ранга не
 		if is_inside_tree():
 			pos.y = WorldUtil.ground_height(get_world_3d(), pos, pos.y)
 		beacon_root.global_position = pos
@@ -115,10 +123,20 @@ func _process(delta: float) -> void:
 		signals_connected = true
 		player.died.connect(_on_player_died)
 		player.arrested.connect(_on_player_arrested)
-	if not hub_placed and not mission_active:
-		# Баъд аз бор шудани харита баландии заминро дубора месанҷем
-		hub_placed = true
-		set_beacon_position(HUB_POSITION)
+	if not hub_placed:
+		_giver_frames += 1
+		if _giver_frames > 30:
+			# Баъд аз бор шудани харита ҷӯраро дар тротуар/майдон мегузорем
+			hub_placed = true
+			_place_giver()
+	if dialogue_timer > 0.0:
+		dialogue_timer -= delta
+		if dialogue_timer <= 0.0:
+			_finish_dialogue()
+	if giver_node != null and is_instance_valid(giver_node) and player != null:
+		var to_player: Vector3 = player.global_position - giver_node.global_position
+		if Vector2(to_player.x, to_player.z).length() > 0.5:
+			giver_node.rotation.y = atan2(-to_player.x, -to_player.z)
 
 	if beacon_arrow != null:
 		beacon_rotation += delta * 2.5
@@ -156,9 +174,12 @@ func _process(delta: float) -> void:
 			"escape":
 				if player.wanted_level <= 0:
 					_complete_mission()
-	elif player != null and beacon_root != null and beacon_root.visible:
-		if _flat_distance(player.global_position, beacon_root.global_position) < 3.5:
-			_prompt_start_next_mission()
+	elif awaiting_giver and dialogue_timer <= 0.0 and player != null and giver_node != null and is_instance_valid(giver_node):
+		if _flat_distance(player.global_position, giver_node.global_position) < 3.2:
+			if player.current_vehicle != null:
+				_show_hint("Аз мошин фаромада бо %s гап зан" % giver_name)
+			else:
+				talk_to_giver()
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
@@ -168,28 +189,90 @@ func _show_hint(text: String) -> void:
 	if hud != null and hud.has_method("show_interaction_hint"):
 		hud.call("show_interaction_hint", text)
 
-func _prompt_start_next_mission() -> void:
-	var activity_mgr: Node = get_tree().get_first_node_in_group("activity_manager")
+func _next_mission_data() -> Dictionary:
+	if story_complete or next_mission > Catalog.TOTAL:
+		return {"giver": "Ҷӯра Бахтиёр", "giver_place": "square",
+			"giver_color": Color(0.15, 0.55, 0.25),
+			"dialogue": "Ҷӯра, боз кор ҳаст. Инро ҳам анҷом деҳ!"}
+	return Catalog.get_mission(next_mission)
+
+func _setup_next_giver() -> void:
+	awaiting_giver = true
+	dialogue_timer = 0.0
+	var data: Dictionary = _next_mission_data()
+	giver_name = String(data.get("giver", "Ҷӯра"))
+	giver_color = data.get("giver_color", Color(0.15, 0.55, 0.25))
+	if giver_node != null and is_instance_valid(giver_node):
+		giver_node.queue_free()
+	giver_node = Node3D.new()
+	giver_node.name = "MissionGiver"
+	var model: Node3D = HumanoidModel.create_humanoid(false, giver_color,
+		Color(0.15, 0.16, 0.20), Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false)
+	giver_node.add_child(model)
+	var label := Label3D.new()
+	label.text = giver_name
+	label.position = Vector3(0.0, 2.15, 0.0)
+	label.font_size = 48
+	label.pixel_size = 0.008
+	label.modulate = Color(1.0, 0.92, 0.55)
+	label.outline_size = 8
+	label.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	giver_node.add_child(label)
+	add_child(giver_node)
+	_place_giver()
+
+func _place_giver() -> void:
+	if giver_node == null or not is_instance_valid(giver_node):
+		return
+	var data: Dictionary = _next_mission_data()
+	var base: Vector3 = HUB_POSITION if String(data.get("giver_place", "square")) == "square" \
+		else WorldUtil.landmark_position(String(data.get("giver_place", "square")))
+	if not is_inside_tree():
+		giver_node.global_position = base
+		return
+	var world: World3D = get_world_3d()
+	# Тротуар/майдон: ҷои бе роҳ дар назди ҷойи ҷӯра (дар роҳ не!)
+	var best: Vector3 = base
+	var found: bool = false
+	for radius in [0.0, 4.0, 8.0, 12.0, 18.0, 26.0, 36.0]:
+		for i in range(16):
+			var angle: float = TAU * float(i) / 16.0
+			var probe: Vector3 = base + Vector3(cos(angle), 0.0, sin(angle)) * radius
+			if not WorldUtil.is_road(world, probe):
+				best = probe
+				found = true
+				break
+		if found:
+			break
+	best.y = WorldUtil.ground_height(world, best, 0.0)
+	giver_node.global_position = best
+
+func giver_position() -> Vector3:
+	return giver_node.global_position if giver_node != null and is_instance_valid(giver_node) else HUB_POSITION
+
+# Ба пеши ҷӯра рафтӣ: аввал гап, баъд миссия оғоз мешавад (мисли San Andreas)
+func talk_to_giver() -> void:
+	if not awaiting_giver or dialogue_timer > 0.0 or mission_active:
+		return
+	var activity_mgr: Node = get_tree().get_first_node_in_group("activity_manager") if is_inside_tree() else null
 	if activity_mgr != null and activity_mgr.has_method("is_busy") and bool(activity_mgr.call("is_busy")):
 		_show_hint("Аввал кори ҳозираро тамом кунед")
 		return
+	dialogue_timer = 2.6
+	var data: Dictionary = _next_mission_data()
+	var hud: Node = get_tree().get_first_node_in_group("mobile_hud") if is_inside_tree() else null
+	if hud != null and hud.has_method("show_mission_banner"):
+		hud.call("show_mission_banner", giver_name, "«%s»" % String(data.get("dialogue", "")), giver_color)
+
+func _finish_dialogue() -> void:
+	if not awaiting_giver:
+		return
+	awaiting_giver = false
 	if story_complete or next_mission > Catalog.TOTAL:
 		start_endless_mission()
 	else:
 		start_mission(next_mission)
-
-# Обрӯ барои миссия = мукофот / 50. Ҳар боби нав (№11, 21, ... 91) танҳо
-# бо обрӯи кофӣ кушода мешавад: 85% обрӯи ҳамаи миссияҳои пешина.
-static func respect_for_reward(reward: int) -> int:
-	return maxi(reward / 50, 5)
-
-func required_respect(index: int) -> int:
-	if index <= 10 or (index - 1) % 10 != 0:
-		return 0
-	var total: int = 0
-	for n in range(1, index):
-		total += respect_for_reward(int(Catalog.get_mission(n).get("reward", 0)))
-	return int(float(total) * 0.85)
 
 func get_mission_count() -> int:
 	return Catalog.TOTAL
@@ -197,12 +280,6 @@ func get_mission_count() -> int:
 func start_mission(index: int) -> void:
 	var data: Dictionary = Catalog.get_mission(index)
 	if data.is_empty():
-		return
-	var need: int = required_respect(index)
-	if player != null and player.respect < need:
-		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
-		if hud != null and hud.has_method("show_radio_banner"):
-			hud.call("show_radio_banner", "🔒 ОБРӮ КАМ АСТ", "Барои ин миссия %d обрӯ лозим (ҳозир %d). Таксӣ, пойга ва шартномаҳоро иҷро кунед." % [need, player.respect])
 		return
 	current_mission = index
 	next_mission = index
@@ -243,8 +320,10 @@ func _begin_mission(data: Dictionary, title: String) -> void:
 	var place_name: String = WorldUtil.landmark_name(place_key)
 	var text: String = String(data["text"])
 	mission_instruction = text % place_name if text.contains("%s") else text
-	if data.has("story"):
-		mission_instruction = "%s\n%s\n%s" % [String(data["chapter_name"]), String(data["story"]), mission_instruction]
+	if data.has("giver"):
+		giver_name = String(data["giver"])
+		giver_color = data.get("giver_color", giver_color)
+		mission_instruction = "%s: %s" % [giver_name, mission_instruction]
 	var time_factor: float = float(data.get("time_factor", 1.0))
 	checkpoints.clear()
 	checkpoint_index = 0
@@ -285,13 +364,12 @@ func _begin_mission(data: Dictionary, title: String) -> void:
 			_spawn_mission_targets(enemies_to_defeat)
 		"escape":
 			mission_timer = 240.0
-			beacon_root.visible = false
 			if player != null:
 				player.add_crime_stars(int(data.get("stars", 3)))
 
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_banner"):
-		hud.call("show_mission_banner", mission_title, mission_instruction)
+		hud.call("show_mission_banner", mission_title, mission_instruction, giver_color)
 
 # mission_number = рақами миссияи навбатӣ (1..100, 101 = ҳикоя тамом).
 # SaveManager онро аз файл барқарор мекунад (Guest — save нест).
@@ -300,18 +378,14 @@ func restore_progress(mission_number: int, was_active: bool, time_remaining: flo
 	current_mission = clampi(next_mission - (0 if was_active else 1), 0, Catalog.TOTAL)
 	story_complete = completed or next_mission > Catalog.TOTAL
 	endless_level = maxi(saved_endless_level, 0)
-	if story_complete:
-		# 100 миссия тамом — миссияҳои беохир давом меёбанд
-		mission_active = false
-		beacon_root.visible = true
-		set_beacon_position(HUB_POSITION)
-	elif was_active:
+	if was_active and not story_complete:
+		awaiting_giver = false
 		start_mission(next_mission)
 		mission_timer = maxf(time_remaining, 30.0)
 	else:
+		# Ба пеши ҷӯраи миссияи навбатӣ рав (мисли San Andreas)
 		mission_active = false
-		beacon_root.visible = true
-		set_beacon_position(HUB_POSITION)
+		_setup_next_giver()
 
 func _spawn_mission_targets(count: int) -> void:
 	_clear_mission_targets()
@@ -345,8 +419,8 @@ func _update_hud() -> void:
 func get_target_position() -> Variant:
 	if mission_active and mission_type != "escape":
 		return target_destination
-	if not mission_active and beacon_root != null and beacon_root.visible:
-		return beacon_root.global_position
+	if awaiting_giver:
+		return giver_position()
 	return null
 
 func notify_enemy_killed() -> void:
@@ -373,7 +447,6 @@ func _complete_mission() -> void:
 	_clear_mission_targets()
 	if player != null:
 		player.cash += mission_reward
-		player.add_respect(respect_for_reward(mission_reward))
 	if endless_active:
 		endless_level += 1
 		endless_active = false
@@ -385,9 +458,7 @@ func _complete_mission() -> void:
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_completed"):
 		hud.call("show_mission_completed", mission_title, mission_reward)
-	# Маяк ҳамеша ба марказ бармегардад: миссияи навбатӣ ё беохири навбатӣ
-	beacon_root.visible = true
-	set_beacon_position(HUB_POSITION)
+	_setup_next_giver() # миссияи навбатӣ аз пеши ҷӯра
 	if player != null:
 		SaveManager.save_game(player, self, false)
 
@@ -401,7 +472,6 @@ func _fail_mission(reason: String) -> void:
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_failed"):
 		hud.call("show_mission_failed", reason)
-	beacon_root.visible = true
-	set_beacon_position(HUB_POSITION)
+	_setup_next_giver() # ҳамон миссия аз пеши ҷӯра аз нав
 	if player != null:
 		SaveManager.save_game(player, self, false)

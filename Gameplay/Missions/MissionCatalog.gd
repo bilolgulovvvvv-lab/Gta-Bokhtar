@@ -70,6 +70,33 @@ const KIND_TEXT: Dictionary = {
 	"defend": "Ҷойро дар назди %s ҳимоя кунед — душманон мавҷ-мавҷ меоянд!",
 	"escape": "Милитсия шуморо таъқиб мекунад! Ситораҳоро нест кунед ва дастгир нашавед.",
 }
+# Ҷӯраҳо (mission-giver) мисли GTA San Andreas: ҳар боб як ҷӯраи номдор,
+# миссияро аз пеши ӯ мегирӣ. Ҷойи истоданаш — тротуар/майдон, дар роҳ не.
+const GIVERS: Array[Dictionary] = [
+	{"name": "Ҷӯра Бахтиёр", "place": "square", "color": Color(0.15, 0.55, 0.25)},
+	{"name": "Акаи Ҷамшед", "place": "farovon", "color": Color(0.85, 0.45, 0.10)},
+	{"name": "Устод Насим", "place": "university", "color": Color(0.15, 0.40, 0.80)},
+	{"name": "Сардор Рустам", "place": "stadium", "color": Color(0.70, 0.15, 0.15)},
+	{"name": "Акаи Фарҳод", "place": "police_hq", "color": Color(0.35, 0.20, 0.65)},
+	{"name": "Ҷӯра Дилшод", "place": "bus_station", "color": Color(0.10, 0.60, 0.60)},
+	{"name": "Сардор Темур", "place": "farovon", "color": Color(0.80, 0.65, 0.10)},
+	{"name": "Мураббӣ Олим", "place": "vakhsh_stadium", "color": Color(0.20, 0.70, 0.35)},
+	{"name": "Ҷӯра Шерзод", "place": "square", "color": Color(0.75, 0.25, 0.55)},
+	{"name": "Акаи Қаҳрамон", "place": "farovon", "color": Color(0.95, 0.75, 0.15)},
+]
+const DIALOGUES: Array[String] = [
+	"Ҷӯра, кор ҳаст. Инро анҷом деҳ, пулашро мегирӣ.",
+	"Омадӣ? Хуб шуд. Як кори муҳим ҳаст, гӯш кун.",
+	"Ин корро танҳо ту карда метавонӣ, ҷӯра.",
+	"Вақт кам аст. Зуд бош, баъд гап мезанем.",
+	"Дигарон ин корро натавонистанд. Ту кун.",
+	"Ҳама чиз тайёр аст, танҳо ту мондӣ.",
+	"Эҳтиёт бош, ин дафъа хатар зиёдтар аст.",
+	"Агар инро кунӣ, дар шаҳр номат мебарояд.",
+	"Кор калон аст, вале мукофоташ ҳам калон.",
+	"Ин охирин кор нест, вале муҳимтарин аст. Бирав!",
+]
+
 # Ҷойҳо аз наздик ба дур — душворӣ бо рақам меафзояд
 const PLACES: Array[String] = [
 	"police_hq", "farovon", "university", "medical_center", "city_hospital",
@@ -115,6 +142,10 @@ static func _build(n: int) -> Dictionary:
 		"chapter": chapter + 1,
 		"chapter_name": String(CHAPTERS[chapter]["name"]),
 		"story": String(CHAPTERS[chapter]["story"]),
+		"giver": String(GIVERS[chapter]["name"]),
+		"giver_place": String(GIVERS[chapter]["place"]),
+		"giver_color": GIVERS[chapter]["color"],
+		"dialogue": DIALOGUES[slot],
 		"title": String(NAMES[chapter][slot]),
 		"kind": kind,
 		"type": String(KIND_TYPE[kind]),
