@@ -89,9 +89,9 @@ func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 	var world: World3D = player.get_world_3d()
 	for attempt in range(80):
 		var probe: Vector3
-		if randf() < 0.5:
-			# Нисфи мошинҳо дар хиёбони марказӣ — шаҳр зинда дида шавад
-			probe = Vector3(26.0, 0.0, clampf(player.global_position.z + randf_range(-80.0, 25.0), -78.0, 28.0))
+		if randf() < 0.25:
+			# Танҳо чоряки мошинҳо дар хиёбони марказӣ — ҳама дар як ҷо ҷамъ нашаванд
+			probe = Vector3(26.0, 0.0, clampf(player.global_position.z + randf_range(-110.0, 60.0), -78.0, 28.0))
 			if probe.distance_to(player.global_position) < min_dist:
 				continue
 		else:
@@ -100,7 +100,7 @@ func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 			probe = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * dist
 		if not WorldUtil.is_road(world, probe):
 			continue
-		if _vehicle_near(probe, 12.0):
+		if _vehicle_near(probe, 22.0):
 			continue
 		var ground_y: float = WorldUtil.ground_height(world, probe, player.global_position.y)
 		var dir: Vector3 = WorldUtil.road_direction(world, probe)
@@ -117,8 +117,8 @@ func _vehicle_near(pos: Vector3, radius: float) -> bool:
 	return false
 
 func _update_traffic() -> void:
-	for n in range(3):
-		_spawn_one_traffic_car()
+	# Якто-якто пайдо шаванд, то дар як ҷо тӯда нашаванд
+	_spawn_one_traffic_car()
 
 func _spawn_one_traffic_car() -> void:
 	if traffic_cars.size() >= max_traffic:
@@ -130,7 +130,7 @@ func _spawn_one_traffic_car() -> void:
 	car.name = "Traffic_%d" % randi()
 	car.model_resource_path = TRAFFIC_MODELS[randi() % TRAFFIC_MODELS.size()]
 	car.ai_traffic_enabled = true
-	car.traffic_speed_target = randf_range(9.0, 14.0)
+	car.traffic_speed_target = randf_range(10.0, 12.5)
 	_place_vehicle(car, spot)
 	car.set_npc_driver(true)
 	traffic_cars.append(car)

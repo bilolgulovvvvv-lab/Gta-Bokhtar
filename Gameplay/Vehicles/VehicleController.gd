@@ -72,6 +72,7 @@ var race_finished: bool = false
 var hold_brake: bool = false
 var road_steer_target: float = 0.0
 var off_road_time: float = 0.0
+var follow_gap: float = 999.0 # Фосила то мошини пеш дар ҳамон хат
 
 func _ready() -> void:
 	add_to_group("drivable")
@@ -228,10 +229,12 @@ func _process_traffic_ai(delta: float) -> void:
 		engine_force = 0.0
 		brake = brake_power * 1.6
 		stuck_timer += delta
-		if stuck_timer > 3.0:
-			# Агар роҳ муддати дароз банд бошад, ба қафо гардиш мекунем
+		var blocker: Object = obstacle_raycast.get_collider()
+		var in_queue: bool = blocker is Node and (blocker as Node).is_in_group("drivable")
+		if stuck_timer > 3.0 and not in_queue:
+			# Танҳо агар монеа мошин набошад ба қафо меравем (рост, кундаланг не)
 			engine_force = -reverse_power * 0.6
-			steering = steering_limit * 0.7
+			steering = 0.0
 			brake = 0.0
 	else:
 		stuck_timer = 0.0
@@ -239,6 +242,7 @@ func _process_traffic_ai(delta: float) -> void:
 		if road_check_timer <= 0.0:
 			road_check_timer = 0.15
 			_update_road_steering(speed)
+			_update_follow_gap()
 		steering = move_toward(steering, road_steer_target, 1.8 * delta)
 		# Дар гардишҳо ва берун аз роҳ оҳистатар
 		var target_speed: float = traffic_speed_target
@@ -246,6 +250,11 @@ func _process_traffic_ai(delta: float) -> void:
 			target_speed *= 0.5
 		if off_road_time > 0.5:
 			target_speed = 5.0
+		# Фосила нигоҳ дор: ба мошини пеш наздик шавӣ, оҳистатар рав
+		if follow_gap < 9.0:
+			target_speed = 0.0
+		elif follow_gap < 20.0:
+			target_speed *= clampf((follow_gap - 9.0) / 11.0, 0.15, 1.0)
 		if speed < target_speed:
 			engine_force = 1200.0
 			brake = 0.0
@@ -254,6 +263,25 @@ func _process_traffic_ai(delta: float) -> void:
 		else:
 			engine_force = 0.0
 			brake = 1.5
+
+func _update_follow_gap() -> void:
+	follow_gap = 999.0
+	var forward: Vector3 = global_transform.basis.z
+	forward.y = 0.0
+	if forward.length() < 0.01:
+		return
+	forward = forward.normalized()
+	for node in get_tree().get_nodes_in_group("drivable"):
+		if node == self or not (node is Node3D):
+			continue
+		var to_car: Vector3 = (node as Node3D).global_position - global_position
+		to_car.y = 0.0
+		var ahead: float = forward.dot(to_car)
+		if ahead < 3.0 or ahead > 24.0:
+			continue
+		var side: float = absf(forward.cross(to_car).y)
+		if side < 2.4 and ahead < follow_gap:
+			follow_gap = ahead
 
 func _update_road_steering(speed: float) -> void:
 	var world: World3D = get_world_3d()
