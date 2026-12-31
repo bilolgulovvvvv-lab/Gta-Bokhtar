@@ -90,33 +90,10 @@ func _build_shop_marker(shop: ShopLocation, color: Color) -> void:
 	root.add_to_group("shop_markers")
 	shop.root = root
 
-	# Сутуни равшани 3D (Cylinder marker)
-	var cyl: MeshInstance3D = MeshInstance3D.new()
-	var cyl_mesh: CylinderMesh = CylinderMesh.new()
-	cyl_mesh.top_radius = 1.15
-	cyl_mesh.bottom_radius = 1.15
-	cyl_mesh.height = 2.6
-	cyl.mesh = cyl_mesh
-	cyl.position.y = 1.3
-
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.28)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 1.2
-	cyl.material_override = mat
-	root.add_child(cyl)
-	shop.beacon_mesh = cyl
-
-	# Равшании шабона
-	var light: OmniLight3D = OmniLight3D.new()
-	light.light_color = color
-	light.light_energy = 0.8
-	light.omni_range = 6.0
-	light.position.y = 1.8
-	root.add_child(light)
-	shop.beacon_light = light
+	# Маркери ранга/сутун НЕСТ (қоидаи Geniye): танҳо нуқта барои
+	# миникарта ва prompt мемонад, мағоза аз лавҳааш шинохта мешавад.
+	shop.beacon_mesh = null
+	shop.beacon_light = null
 
 func _process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):

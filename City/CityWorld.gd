@@ -40,6 +40,7 @@ const VEHICLE_MODELS: Array[String] = [
 
 # Ячейкаҳои роҳи ҳақиқӣ (8 м) барои миникарта: дар сканкунии чароғҳо пур мешавад
 var minimap_roads: Array[Vector2] = []
+var glb_building_positions: Array[Vector3] = [] # GLB ҷойи қуттиҳоро мегирад
 
 func _ready() -> void:
 	add_to_group("city_world")
@@ -61,6 +62,7 @@ func _ready() -> void:
 		add_child(decor)
 		decor.call("decorate")
 	_create_towers(map_loaded)
+	_create_glb_buildings(map_loaded)
 	_create_box_city(map_loaded)
 	_create_dushanbe_buildings(map_loaded)
 	_create_vehicles(map_loaded)
@@ -299,8 +301,8 @@ func _create_lighting() -> void:
 	sky_material.sky_horizon_color = Color(0.72, 0.82, 0.90)
 	sky_material.ground_bottom_color = Color(0.16, 0.30, 0.12)
 	sky_material.ground_horizon_color = Color(0.72, 0.80, 0.86)
-	sky_material.sun_angle_max = 15.0
-	sky_material.sun_curve = 0.10
+	sky_material.sun_angle_max = 22.0 # офтоби калонтар
+	sky_material.sun_curve = 0.06
 	sky_material.sky_curve = 0.12
 	sky_material.ground_curve = 0.08
 	var sky := Sky.new()
@@ -506,7 +508,7 @@ func _create_trees(map_loaded: bool) -> void:
 				if mat is BaseMaterial3D:
 					var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 					if copy.resource_name.to_lower().contains("leav"):
-						copy.albedo_color = Color(0.30, 0.62, 0.24)
+						copy.albedo_color = Color(0.20, 0.46, 0.18) # сабзи табиӣ, на мультӣ
 						copy.albedo_texture = null
 					elif copy.resource_name.to_lower().contains("bark"):
 						copy.albedo_color = Color(0.42, 0.28, 0.16)
@@ -619,7 +621,7 @@ func _tint_tree(tree: Node) -> void:
 			if mat is BaseMaterial3D:
 				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				if copy.resource_name.to_lower().contains("leav"):
-					copy.albedo_color = Color(0.30, 0.62, 0.24)
+					copy.albedo_color = Color(0.20, 0.46, 0.18) # сабзи табиӣ, на мультӣ
 					copy.albedo_texture = null
 				elif copy.resource_name.to_lower().contains("bark"):
 					copy.albedo_color = Color(0.42, 0.28, 0.16)
@@ -824,6 +826,73 @@ func _create_towers(map_loaded: bool) -> void:
 		sign.position = Vector3(0.0, height * 0.28, -11.3)
 		sign.rotation.y = PI
 		tower.add_child(sign)
+
+
+func _create_glb_buildings(map_loaded: bool) -> void:
+	# Бинои GLB-и Geniye (City/Buildings/building_H.glb) дар ҳар ҷо:
+	# замини холӣ, пойгоҳ+ҳошӣ бе роҳ/тротуар, гардиш 90°, каҷ не,
+	# масштаб/ранг гуногун то клон нашавад, коллизия ҳаст.
+	if not map_loaded or not ResourceLoader.exists("res://City/Buildings/building_H.glb"):
+		return
+	await get_tree().physics_frame
+	var world: World3D = get_world_3d()
+	var scene: PackedScene = load("res://City/Buildings/building_H.glb")
+	if scene == null:
+		return
+	var tints: Array[Color] = [Color(1,1,1), Color(1.0,0.92,0.82), Color(0.92,0.96,1.0),
+		Color(1.0,0.88,0.86), Color(0.94,1.0,0.90), Color(1.0,0.96,0.80)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var placed: int = 0
+	for gx in range(-300, 301, 30):
+		for gz in range(-300, 301, 30):
+			if placed >= 42:
+				break
+			var centre := Vector3(float(gx) + rng.randf_range(-4.0, 4.0), 0.0, float(gz) + rng.randf_range(-4.0, 4.0))
+			var dist: float = Vector2(centre.x, centre.z).length()
+			if dist < 55.0 or dist > 310.0:
+				continue
+			if not _clear_of_roads(world, centre, 13.0):
+				continue
+			var gy: float = _get_ground_height(centre, 99.0)
+			if gy > 1.6 or gy < -1.0:
+				continue
+			var too_close: bool = false
+			for other in glb_building_positions:
+				if Vector2(centre.x - other.x, centre.z - other.z).length() < 36.0:
+					too_close = true
+			if too_close:
+				continue
+			var holder := Node3D.new()
+			holder.name = "GlbBuilding%d" % placed
+			var inst: Node = scene.instantiate()
+			holder.add_child(inst)
+			var sc: float = rng.randf_range(5.0, 7.5) # 10-15 м бар, 15-22 м баландӣ
+			holder.scale = Vector3(sc, sc * rng.randf_range(0.9, 1.05), sc)
+			holder.position = Vector3(centre.x, gy, centre.z)
+			holder.rotation.y = round(atan2(-centre.x, -centre.z) / (PI * 0.5)) * PI * 0.5 # пеш ба марказ/кӯча, пушти торик ба камера не
+			# Ранг каме гуногун
+			for node in inst.find_children("*", "MeshInstance3D", true, false):
+				var mi := node as MeshInstance3D
+				if mi != null and mi.mesh != null:
+					for surf in range(mi.mesh.get_surface_count()):
+						var mat: Material = mi.mesh.surface_get_material(surf)
+						if mat is BaseMaterial3D:
+							var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+							copy.albedo_color = tints[placed % tints.size()]
+							mi.set_surface_override_material(surf, copy)
+			var body := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			var col := BoxShape3D.new()
+			col.size = Vector3(2.0, 2.95, 1.3)
+			shape.shape = col
+			shape.position.y = 1.48
+			body.add_child(shape)
+			holder.add_child(body)
+			add_child(holder)
+			glb_building_positions.append(centre)
+			placed += 1
+	print("GLB_BUILDINGS total ", placed)
 
 func _create_dushanbe_buildings(map_loaded: bool) -> void:
 	# Модели мустақили бинои Душанбе (City/Buildings/DushanbeBuilding.gd):
@@ -1181,7 +1250,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	# Биноҳои канори хиёбон мисли шаҳри Душанбе: фасади равшан (сафед,
 	# қаймоқӣ, гулобӣ), тирезаҳои кабуд, балкон, қабати якум мағоза бо
 	# лавҳаи тоҷикӣ. Аз тротуар 1.4 м дур — бино дар роҳ/тротуар нест.
-	var row_colors: Array[Color] = [Color(0.96, 0.93, 0.86), Color(0.94, 0.84, 0.78), Color(0.90, 0.88, 0.80)]
+	var row_colors: Array[Color] = [Color(0.93, 0.80, 0.64), Color(0.90, 0.72, 0.66), Color(0.88, 0.82, 0.68), Color(0.91, 0.76, 0.58), Color(0.86, 0.70, 0.62), Color(0.89, 0.84, 0.70)] # гарм, мисли Душанбе/акси намуна, на хокистарии пажмурда
 	var row_signs: Array[String] = ["МАҒОЗА", "КАФЕ", "ДОРУХОНА", "БОЗОР", "РЕСТОРАН", "БОНК"]
 	var row_detail_mat := StandardMaterial3D.new()
 	row_detail_mat.vertex_color_use_as_albedo = true
@@ -1196,7 +1265,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			var bmesh := BoxMesh.new()
 			bmesh.size = Vector3(12.0, bh, 18.0)
 			bld.mesh = bmesh
-			var ftex: Dictionary = _facade_textures(row_colors[bi], 7100 + bi * 17)
+			var ftex: Dictionary = _facade_textures(row_colors[side_i * 3 + bi], 7100 + (side_i * 3 + bi) * 17)
 			var fmat := StandardMaterial3D.new()
 			fmat.albedo_texture = ImageTexture.create_from_image(ftex["albedo"])
 			fmat.emission_enabled = true
@@ -1206,7 +1275,13 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			fmat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 			fmat.uv1_scale = Vector3(4.5, bh / 6.0, 1.0)
 			fmat.texture_repeat = 1
-			fmat.roughness = 0.85
+			fmat.roughness = 0.68
+			# Чуқурии ҳақиқӣ: тиреза/пилястр дар рӯшноӣ соя медиҳанд
+			var nimg: Image = (ftex["height"] as Image).duplicate()
+			nimg.bump_map_to_normal_map(2.2)
+			fmat.normal_enabled = true
+			fmat.normal_texture = ImageTexture.create_from_image(nimg)
+			fmat.normal_scale = 1.1
 			bld.material_override = fmat
 			bld.position = Vector3(26.0 + side_sign * 13.9, bh * 0.5, bz)
 			add_child(bld)
@@ -1221,7 +1296,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			var rmesh := BoxMesh.new()
 			rmesh.size = Vector3(12.7, 0.55, 18.7)
 			roof2.mesh = rmesh
-			roof2.material_override = _standard_material(row_colors[bi].lightened(0.14), 0.9, 0.0)
+			roof2.material_override = _standard_material(row_colors[side_i * 3 + bi].darkened(0.18), 0.9, 0.0)
 			roof2.position.y = bh * 0.5 + 0.1
 			bld.add_child(roof2)
 			var awn := MeshInstance3D.new()
@@ -1242,11 +1317,24 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 					var cz: float = -6.0 + float(c) * 3.0
 					var slab_y: float = -bh * 0.5 + float(f) * 3.0
 					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.55, slab_y, cz),
-						Vector3(1.1, 0.18, 2.45), Color(0.88, 0.86, 0.80))
+						Vector3(1.1, 0.18, 2.45), Color(0.78, 0.72, 0.64))
 					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 1.05, slab_y + 0.32, cz),
-						Vector3(0.09, 0.50, 2.45), Color(0.72, 0.80, 0.86))
+						Vector3(0.09, 0.50, 2.45), Color(0.30, 0.36, 0.40))
 					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 1.05, slab_y + 0.62, cz),
-						Vector3(0.13, 0.08, 2.5), Color(0.92, 0.91, 0.87))
+						Vector3(0.13, 0.08, 2.5), Color(0.42, 0.46, 0.50))
+					# Панҷараи паҳлӯи балкон — тахтаи ҳамвор не, ҳаҷм дорад
+					for rail_side in [-1.18, 1.18]:
+						_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.55, slab_y + 0.36, cz + rail_side),
+							Vector3(1.05, 0.55, 0.08), Color(0.30, 0.36, 0.40))
+			# Карниз, цоколи сангӣ, пилястри кунҷҳо — ҳаҷми ҳақиқӣ
+			var trim_c: Color = row_colors[side_i * 3 + bi].lightened(0.16)
+			_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.35, bh * 0.5 - 0.35, 0.0),
+				Vector3(0.7, 0.55, 18.4), trim_c)
+			_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.22, -bh * 0.5 + 0.55, 0.0),
+				Vector3(0.45, 1.1, 18.2), Color(0.42, 0.40, 0.38))
+			for pz in [-8.7, 8.7]:
+				_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.28, 0.0, pz),
+					Vector3(0.55, bh - 1.0, 0.7), trim_c)
 			# Мағозаи шишагии ҳақиқӣ дар қабати якум: дохили гарми равшан,
 			# рафҳо бо мол, дар, чорчӯбаи торик ва цоколи сангӣ — на девори
 			# ҳамвори кабуд. Ҳама дар ҳамон MultiMesh, барои телефон сабук.
@@ -1291,15 +1379,15 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			# Лавҳаи тоҷикӣ болои мағоза
 			var sign_board := MeshInstance3D.new()
 			var sb_mesh := BoxMesh.new()
-			sb_mesh.size = Vector3(0.18, 0.95, 9.0)
+			sb_mesh.size = Vector3(0.18, 1.15, 10.5)
 			sign_board.mesh = sb_mesh
 			sign_board.material_override = _standard_material(Color(0.94, 0.90, 0.82), 0.5, 0.0)
 			sign_board.position = Vector3(face_x - side_sign * 0.22, -bh * 0.5 + 3.55, 0.0)
 			bld.add_child(sign_board)
 			var sign_label := Label3D.new()
 			sign_label.text = row_signs[side_i * 3 + bi]
-			sign_label.font_size = 128
-			sign_label.pixel_size = 0.0045
+			sign_label.font_size = 160
+			sign_label.pixel_size = 0.0052
 			sign_label.modulate = [Color(0.62, 0.14, 0.11), Color(0.08, 0.42, 0.26), Color(0.08, 0.26, 0.58)][bi]
 			sign_label.outline_size = 12
 			sign_label.outline_modulate = Color(0.94, 0.90, 0.82)
@@ -1523,7 +1611,7 @@ func _draw_window_room(img: Image, emit: Image, wx: int, wy: int, rng: RandomNum
 	if lit:
 		wall = Color(0.92, 0.78, 0.52)
 	else:
-		wall = wall.lerp(Color(0.24, 0.46, 0.68), 0.48) # шишаи кабуди рӯзона мисли акси намуна
+		wall = wall.lerp(Color(rng.randf_range(0.16,0.34), rng.randf_range(0.40,0.58), rng.randf_range(0.62,0.82)), rng.randf_range(0.38,0.62)) # шишаи кабуди гуногун
 	img.fill_rect(Rect2i(wx, wy, 26, 34), wall)
 	# Шифт ва фарш (перспективаи ҳуҷра)
 	img.fill_rect(Rect2i(wx, wy, 26, 4), wall.lightened(0.18))
@@ -1586,13 +1674,13 @@ func _facade_textures(base: Color, seed_value: int) -> Dictionary:
 	for n in range(900):
 		var nx: int = rng.randi_range(0, 254)
 		var ny: int = rng.randi_range(0, 254)
-		img.fill_rect(Rect2i(nx, ny, 2, 2), base.lightened(rng.randf_range(-0.045, 0.045)))
+		img.fill_rect(Rect2i(nx, ny, 2, 2), base.lightened(rng.randf_range(-0.09, 0.09)))
 	for floor_i in range(4):
 		for col in range(4):
 			var cx: int = col * 64
 			var cy: int = floor_i * 64
 			# Панели ошёна каме дигарранг
-			img.fill_rect(Rect2i(cx, cy, 64, 64), base.lightened(rng.randf_range(-0.025, 0.025)))
+			img.fill_rect(Rect2i(cx, cy, 64, 64), base.lightened(rng.randf_range(-0.06, 0.06)))
 			# Пилястри амудӣ байни тирезаҳо: равшан + сояи канор
 			img.fill_rect(Rect2i(cx, cy, 7, 64), base.lightened(0.10))
 			img.fill_rect(Rect2i(cx + 7, cy, 2, 64), base.darkened(0.16))
@@ -1730,6 +1818,9 @@ func _create_box_city(map_loaded: bool) -> void:
 			if gy > 1.6 or gy < -1.0:
 				clear = false
 				break
+		for gp in glb_building_positions:
+			if Vector2(centre.x - gp.x, centre.z - gp.z).length() < 38.0:
+				clear = false # қуттӣ нест мешавад, GLB мемонад
 		if not clear:
 			continue
 		# Баландӣ: назди марказ баландтар, мисли GTA; ба ошёнаҳои 3 м рост

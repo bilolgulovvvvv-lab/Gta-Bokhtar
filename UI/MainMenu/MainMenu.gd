@@ -505,7 +505,7 @@ func _build_settings_panel() -> void:
 	settings_panel.visible = false
 
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.10, 0.16, 0.96)
+	style.bg_color = Color(0.06, 0.10, 0.16, 1.0) # шаффоф не
 	style.corner_radius_top_left = 16
 	style.corner_radius_top_right = 16
 	style.corner_radius_bottom_left = 16

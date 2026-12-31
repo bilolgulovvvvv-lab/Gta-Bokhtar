@@ -192,7 +192,7 @@ func _update_sun_and_sky() -> void:
 		var env: Environment = world_environment.environment
 		if is_night:
 			env.ambient_light_color = Color(0.12, 0.16, 0.24)
-			env.ambient_light_energy = 0.16
+			env.ambient_light_energy = 0.22 # шаб/майдон хеле торик не
 			env.fog_light_color = Color(0.05, 0.07, 0.14)
 		else:
 			env.ambient_light_color = Color(0.74, 0.82, 0.88)

@@ -68,23 +68,32 @@ func _build() -> void:
 	var head: MeshInstance3D = MeshInstance3D.new()
 	head.name = "Head"
 	var head_mesh: BoxMesh = BoxMesh.new()
-	head_mesh.size = Vector3(0.52, 1.35, 0.34)
+	head_mesh.size = Vector3(0.40, 1.08, 0.28)
 	head.mesh = head_mesh
 	head.position.y = 4.35
-	head.material_override = _lamp_material(Color(0.08, 0.08, 0.09), false)
+	head.material_override = _lamp_material(Color(0.16, 0.20, 0.19), false) # корпуси хокистарӣ-сабз, на сиёҳи калон
 	add_child(head)
 
-	red_mesh = _make_lamp("Red", 4.72)
+	red_mesh = _make_lamp("Red", 4.68)
 	yellow_mesh = _make_lamp("Yellow", 4.35)
-	green_mesh = _make_lamp("Green", 3.98)
+	green_mesh = _make_lamp("Green", 4.02)
 
 func _make_lamp(lamp_name: String, y: float) -> MeshInstance3D:
 	var lamp: MeshInstance3D = MeshInstance3D.new()
 	lamp.name = lamp_name
 	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = 0.17
-	sphere.height = 0.34
+	sphere.radius = 0.135
+	sphere.height = 0.27
 	lamp.mesh = sphere
-	lamp.position = Vector3(0.0, y, 0.19)
+	lamp.position = Vector3(0.0, y, 0.15)
 	add_child(lamp)
+	# Козирёки ҳақиқии светофор болои чароғ
+	var visor: MeshInstance3D = MeshInstance3D.new()
+	var visor_mesh: BoxMesh = BoxMesh.new()
+	visor_mesh.size = Vector3(0.34, 0.05, 0.30)
+	visor.mesh = visor_mesh
+	visor.position = Vector3(0.0, y + 0.16, 0.24)
+	visor.rotation.x = -0.35
+	visor.material_override = _lamp_material(Color(0.16, 0.20, 0.19), false)
+	add_child(visor)
 	return lamp
