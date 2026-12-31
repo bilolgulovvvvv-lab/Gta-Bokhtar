@@ -468,7 +468,7 @@ func _create_trees(map_loaded: bool) -> void:
 			tree_3d.position = tree_positions[i]
 			if map_loaded:
 				tree_3d.position.y = _get_ground_height(tree_3d.position, 0.0)
-			tree_3d.scale = Vector3.ONE * (0.62 + 0.08 * float(i % 3))
+			tree_3d.scale = Vector3.ONE * (0.46 + 0.06 * float(i % 3))
 			tree_3d.rotation.y = float(i) * 1.13
 		# Барг сабз, тана қаҳваранг — дарахт сафед нашавад
 		for node in tree.find_children("*", "MeshInstance3D", true, false):
@@ -480,7 +480,8 @@ func _create_trees(map_loaded: bool) -> void:
 				if mat is BaseMaterial3D:
 					var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 					if copy.resource_name.to_lower().contains("leav"):
-						copy.albedo_color = Color(0.14, 0.40, 0.15)
+						copy.albedo_color = Color(0.30, 0.62, 0.24)
+						copy.albedo_texture = null
 					elif copy.resource_name.to_lower().contains("bark"):
 						copy.albedo_color = Color(0.42, 0.28, 0.16)
 					copy.roughness = 0.9
@@ -513,7 +514,7 @@ func _create_trees(map_loaded: bool) -> void:
 				if road_tree is Node3D:
 					var rt := road_tree as Node3D
 					rt.position = Vector3(spot.x, _get_ground_height(spot, 0.0), spot.z)
-					rt.scale = Vector3.ONE * (0.6 + 0.07 * float(placed % 3))
+					rt.scale = Vector3.ONE * (0.44 + 0.05 * float(placed % 3))
 					rt.rotation.y = float(placed) * 0.77
 				_tint_tree(road_tree)
 				add_child(road_tree)
@@ -555,7 +556,7 @@ func _create_trees(map_loaded: bool) -> void:
 				if atree is Node3D:
 					var at := atree as Node3D
 					at.position = Vector3(tx, 0.45, tz)
-					at.scale = Vector3.ONE * (0.52 + 0.05 * float(avenue_i % 3))
+					at.scale = Vector3.ONE * (0.38 + 0.04 * float(avenue_i % 3))
 					at.rotation.y = float(avenue_i) * 0.93
 				_tint_tree(atree)
 				add_child(atree)
@@ -592,7 +593,8 @@ func _tint_tree(tree: Node) -> void:
 			if mat is BaseMaterial3D:
 				var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				if copy.resource_name.to_lower().contains("leav"):
-					copy.albedo_color = Color(0.14, 0.40, 0.15)
+					copy.albedo_color = Color(0.30, 0.62, 0.24)
+					copy.albedo_texture = null
 				elif copy.resource_name.to_lower().contains("bark"):
 					copy.albedo_color = Color(0.42, 0.28, 0.16)
 				copy.roughness = 0.9
@@ -1347,6 +1349,63 @@ func _ground_material(tex: Texture2D, tile_m: float, rough: float, metallic: flo
 # Тиреза чуқур: сояи дарунӣ, чаҳорчӯбаи сафед, шишаи градиентӣ бо акси осмон,
 # парда, подоконник, кондиционер; байни тирезаҳо пилястр, байни ошёнаҳо тасма.
 # Ҳамзамон харитаи баландӣ барои normal map — рӯшноӣ чуқуриро нишон медиҳад.
+func _draw_window_room(img: Image, emit: Image, wx: int, wy: int, rng: RandomNumberGenerator, lit: bool) -> void:
+	# Ҳар тиреза — ҳуҷраи ҳақиқӣ: девори қафо, шифт, фарш, мебел, баъзан одам.
+	# Рӯзона шиша каме кабуд мемонад, то ҳуҷра аз паси шиша дида шавад.
+	var walls: Array[Color] = [Color(0.62, 0.58, 0.50), Color(0.55, 0.60, 0.62), Color(0.66, 0.56, 0.46), Color(0.52, 0.56, 0.50), Color(0.60, 0.52, 0.55)]
+	var wall: Color = walls[rng.randi_range(0, walls.size() - 1)]
+	if lit:
+		wall = Color(0.92, 0.78, 0.52)
+	else:
+		wall = wall.lerp(Color(0.42, 0.52, 0.64), 0.20).lightened(0.08) # ранги шишаи рӯзона
+	img.fill_rect(Rect2i(wx, wy, 26, 34), wall)
+	# Шифт ва фарш (перспективаи ҳуҷра)
+	img.fill_rect(Rect2i(wx, wy, 26, 4), wall.lightened(0.18))
+	img.fill_rect(Rect2i(wx, wy + 27, 26, 7), Color(0.42, 0.32, 0.22) if lit else Color(0.30, 0.30, 0.34))
+	img.fill_rect(Rect2i(wx, wy + 27, 26, 1), wall.darkened(0.25))
+	# Чароғи шифтӣ
+	img.fill_rect(Rect2i(wx + 12, wy + 4, 2, 3), wall.darkened(0.3))
+	img.fill_rect(Rect2i(wx + 10, wy + 7, 6, 3), Color(1.0, 0.88, 0.60) if lit else wall.lightened(0.25))
+	if lit:
+		emit.fill_rect(Rect2i(wx + 9, wy + 6, 8, 5), Color(1.0, 0.76, 0.40))
+		emit.fill_rect(Rect2i(wx, wy, 26, 34), Color(0.35, 0.24, 0.10))
+	# Акс/телевизор дар девор
+	if rng.randf() < 0.55:
+		var px: int = wx + rng.randi_range(2, 15)
+		img.fill_rect(Rect2i(px, wy + 12, 9, 7), Color(0.16, 0.18, 0.22))
+		img.fill_rect(Rect2i(px + 1, wy + 13, 7, 5), Color(0.45, 0.62, 0.75) if rng.randf() < 0.5 else Color(0.70, 0.55, 0.40))
+	# Мебел: диван ё шкаф + миз
+	var dark: Color = wall.darkened(0.38)
+	if rng.randf() < 0.5:
+		img.fill_rect(Rect2i(wx + 2, wy + 21, 14, 6), dark) # диван
+		img.fill_rect(Rect2i(wx + 2, wy + 19, 14, 3), dark.lightened(0.12))
+		img.fill_rect(Rect2i(wx + 8, wy + 20, 1, 7), dark.darkened(0.2))
+	else:
+		img.fill_rect(Rect2i(wx + 17, wy + 11, 7, 16), dark) # шкаф
+		img.fill_rect(Rect2i(wx + 20, wy + 11, 1, 16), dark.lightened(0.15))
+	if rng.randf() < 0.6:
+		img.fill_rect(Rect2i(wx + 3, wy + 24, 6, 1), dark) # миз
+		img.fill_rect(Rect2i(wx + 4, wy + 25, 1, 3), dark)
+		img.fill_rect(Rect2i(wx + 7, wy + 25, 1, 3), dark)
+	# Растании хонагӣ
+	if rng.randf() < 0.3:
+		img.fill_rect(Rect2i(wx + 21, wy + 24, 3, 3), Color(0.55, 0.32, 0.20))
+		img.fill_rect(Rect2i(wx + 20, wy + 19, 5, 5), Color(0.22, 0.45, 0.24))
+	# Одам дар баъзе ҳуҷраҳо (силуэт)
+	if rng.randf() < 0.28:
+		var ox: int = wx + rng.randi_range(5, 18)
+		var cloth: Color = Color(rng.randf_range(0.2, 0.7), rng.randf_range(0.2, 0.5), rng.randf_range(0.3, 0.7))
+		if not lit:
+			cloth = cloth.lerp(Color(0.38, 0.48, 0.60), 0.3)
+		img.fill_rect(Rect2i(ox, wy + 14, 3, 3), Color(0.80, 0.62, 0.48)) # сар
+		img.fill_rect(Rect2i(ox - 1, wy + 17, 5, 6), cloth) # бадан
+		img.fill_rect(Rect2i(ox, wy + 23, 1, 5), dark)
+		img.fill_rect(Rect2i(ox + 2, wy + 23, 1, 5), dark)
+	# Акси сабуки осмон дар шиша (ҳуҷраро намепӯшонад)
+	if not lit:
+		img.fill_rect(Rect2i(wx + 18, wy + 1, 5, 8), Color(0.72, 0.82, 0.90))
+		img.fill_rect(Rect2i(wx + 15, wy + 9, 4, 6), Color(0.62, 0.73, 0.84))
+
 func _facade_textures(base: Color, seed_value: int) -> Dictionary:
 	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 	var emit := Image.create(256, 256, false, Image.FORMAT_RGBA8)
@@ -1383,19 +1442,7 @@ func _facade_textures(base: Color, seed_value: int) -> Dictionary:
 			img.fill_rect(Rect2i(wx - 2, wy - 2, 30, 38), Color(0.93, 0.91, 0.85))
 			height_img.fill_rect(Rect2i(wx - 2, wy - 2, 30, 38), Color(0.72, 0.72, 0.72))
 			var lit: bool = rng.randf() < 0.015
-			if lit:
-				img.fill_rect(Rect2i(wx, wy, 26, 34), Color(0.90, 0.80, 0.60))
-				emit.fill_rect(Rect2i(wx, wy, 26, 34), Color(1.0, 0.76, 0.40))
-			else:
-				# Шиша: боло акси осмон, поён ториктар
-				for band in range(6):
-					var t: float = float(band) / 5.0
-					var glass := Color(0.52, 0.62, 0.71).lerp(Color(0.25, 0.33, 0.42), t)
-					glass = glass.lightened(rng.randf_range(-0.04, 0.04))
-					img.fill_rect(Rect2i(wx, wy + band * 6, 26, 6), glass)
-				# Акси диагоналии осмон дар шиша
-				img.fill_rect(Rect2i(wx + 15, wy + 2, 8, 12), Color(0.78, 0.86, 0.93))
-				img.fill_rect(Rect2i(wx + 10, wy + 14, 8, 10), Color(0.68, 0.78, 0.88))
+			_draw_window_room(img, emit, wx, wy, rng, lit)
 			height_img.fill_rect(Rect2i(wx, wy, 26, 34), Color(0.28, 0.28, 0.28))
 			# Парда дар баъзе тирезаҳо
 			if rng.randf() < 0.38:
