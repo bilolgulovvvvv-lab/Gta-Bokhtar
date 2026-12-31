@@ -27,6 +27,8 @@ var lobby_panel: Panel
 var lobby_id_label: Label
 var lobby_status: Label
 var join_edit: LineEdit
+var server_edit: LineEdit
+var settings_id_label: Label
 var mode_online: bool = false
 
 const SETTINGS_PATH: String = "user://settings.cfg"
@@ -262,7 +264,7 @@ func _on_login_chosen(account_id: String) -> void:
 # Лоббии ONLINE: ID-и ман, HOST, JOIN бо ID/IP-и дӯст (дар мобайн, калон)
 func _build_lobby_panel() -> void:
 	lobby_panel = Panel.new()
-	_center_panel(lobby_panel, 680.0, 620.0)
+	_center_panel(lobby_panel, 700.0, 690.0)
 	lobby_panel.visible = false
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.10, 0.16, 1.0)
@@ -276,25 +278,40 @@ func _build_lobby_panel() -> void:
 	lobby_panel.add_theme_stylebox_override("panel", style)
 	add_child(lobby_panel)
 	var vbox := VBoxContainer.new()
-	vbox.position = Vector2(40.0, 26.0)
-	vbox.size = Vector2(600.0, 568.0)
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.position = Vector2(40.0, 18.0)
+	vbox.size = Vector2(620.0, 654.0)
+	vbox.add_theme_constant_override("separation", 9)
 	lobby_panel.add_child(vbox)
 	var title := Label.new()
 	title.text = "ONLINE — дар як шаҳри Бохтар бо ҳам"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22))
 	vbox.add_child(title)
 	lobby_id_label = Label.new()
 	lobby_id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lobby_id_label.add_theme_font_size_override("font_size", 34)
+	lobby_id_label.add_theme_font_size_override("font_size", 30)
 	lobby_id_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45))
 	vbox.add_child(lobby_id_label)
+	server_edit = LineEdit.new()
+	server_edit.placeholder_text = "Сервер: адресро навис (IP-и хостинг)"
+	server_edit.custom_minimum_size = Vector2(620.0, 54.0)
+	server_edit.add_theme_font_size_override("font_size", 22)
+	server_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(server_edit)
+	var server_btn := Button.new()
+	server_btn.text = "Ба сервер даро — ҳуҷраи ман (ID)"
+	server_btn.custom_minimum_size = Vector2(620.0, 58.0)
+	server_btn.add_theme_font_size_override("font_size", 24)
+	server_btn.focus_mode = Control.FOCUS_NONE
+	_style_mode_button(server_btn, true)
+	server_btn.pressed.connect(_on_server_pressed)
+	server_btn.pressed.connect(_play_click)
+	vbox.add_child(server_btn)
 	var host_btn := Button.new()
-	host_btn.text = "Соҳиб шаҳр шав (HOST)"
-	host_btn.custom_minimum_size = Vector2(600.0, 64.0)
-	host_btn.add_theme_font_size_override("font_size", 25)
+	host_btn.text = "Соҳиб шаҳр шав (HOST, ҳамон Wi-Fi)"
+	host_btn.custom_minimum_size = Vector2(620.0, 58.0)
+	host_btn.add_theme_font_size_override("font_size", 24)
 	host_btn.focus_mode = Control.FOCUS_NONE
 	_style_mode_button(host_btn, true)
 	host_btn.pressed.connect(_on_host_pressed)
@@ -302,14 +319,14 @@ func _build_lobby_panel() -> void:
 	vbox.add_child(host_btn)
 	join_edit = LineEdit.new()
 	join_edit.placeholder_text = "ID-и дӯстро навис (ё IP-и ӯ дар ҳамон Wi-Fi)"
-	join_edit.custom_minimum_size = Vector2(600.0, 60.0)
+	join_edit.custom_minimum_size = Vector2(620.0, 54.0)
 	join_edit.add_theme_font_size_override("font_size", 22)
 	join_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(join_edit)
 	var join_btn := Button.new()
 	join_btn.text = "Ҳамроҳ шав (JOIN)"
-	join_btn.custom_minimum_size = Vector2(600.0, 64.0)
-	join_btn.add_theme_font_size_override("font_size", 25)
+	join_btn.custom_minimum_size = Vector2(620.0, 58.0)
+	join_btn.add_theme_font_size_override("font_size", 24)
 	join_btn.focus_mode = Control.FOCUS_NONE
 	_style_mode_button(join_btn, false)
 	join_btn.pressed.connect(_on_join_pressed)
@@ -320,11 +337,11 @@ func _build_lobby_panel() -> void:
 	lobby_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lobby_status.add_theme_font_size_override("font_size", 17)
 	lobby_status.add_theme_color_override("font_color", Color(0.65, 0.75, 0.88))
-	lobby_status.text = "Рост: бо ID аз интернет якдигарро ёфтан сервер мехоҳад. Ҳоло: як кас HOST шавад, дуюм дар ҳамон Wi-Fi IP-и ӯро нависад — дар як шаҳр бозӣ мекунед."
+	lobby_status.text = "Сервер: адресро навис, хостинг шавад кор мекунад. Дӯст ID-и туро нависад, дар як шаҳр мешавед. Бе сервер: HOST/JOIN дар ҳамон Wi-Fi."
 	vbox.add_child(lobby_status)
 	var back_btn := Button.new()
 	back_btn.text = "◀  БОЗГАШТ"
-	back_btn.custom_minimum_size = Vector2(600.0, 56.0)
+	back_btn.custom_minimum_size = Vector2(620.0, 52.0)
 	back_btn.add_theme_font_size_override("font_size", 23)
 	back_btn.focus_mode = Control.FOCUS_NONE
 	_style_mode_button(back_btn, false)
@@ -335,8 +352,28 @@ func _build_lobby_panel() -> void:
 	vbox.add_child(back_btn)
 
 func _show_lobby() -> void:
-	lobby_id_label.text = "ID-и ман: %s\nIP-и ман (Wi-Fi): %s" % [OnlineManagerScript.my_id, OnlineManagerScript.local_ip()]
+	lobby_id_label.text = "IP-и ман (Wi-Fi): %s" % OnlineManagerScript.local_ip() # ID-и ман танҳо дар настройка
+	server_edit.text = OnlineManagerScript.load_server_address()
 	lobby_panel.visible = true
+
+# Ба сервери алоҳида: ҳуҷра = ID-и ман, дӯст бо ҳамон ID меёбад
+func _on_server_pressed() -> void:
+	var address: String = server_edit.text.strip_edges()
+	if address.is_empty():
+		lobby_status.text = "Сервер: адресро навис, хостинг шавад кор мекунад. Ҳоло хостинг нест — HOST/JOIN дар ҳамон Wi-Fi."
+		return
+	OnlineManagerScript.save_server_address(address)
+	lobby_status.text = "Ба сервер пайваст шуда истодааст: %s ..." % address
+	var err: Error = OnlineManagerScript.join_server(self, address, OnlineManagerScript.my_id)
+	if err != OK:
+		lobby_status.text = "Пайваст нашуд (хато %d) — адреси серверро санҷ" % err
+		return
+	var ok: bool = await _wait_connected(5.0)
+	if ok:
+		get_tree().change_scene_to_file("res://City/Main.tscn")
+	else:
+		OnlineManagerScript.set_offline(self)
+		lobby_status.text = "Сервер ҷавоб надод — хостинг кор мекунад? Адресро санҷ"
 
 func _on_host_pressed() -> void:
 	var err: Error = OnlineManagerScript.host_game(self)
@@ -351,7 +388,22 @@ func _on_join_pressed() -> void:
 		lobby_status.text = "Аввал ID ё IP-и дӯстро навис"
 		return
 	if code.begins_with("BX-") or code.begins_with("bx-"):
-		lobby_status.text = "ID %s қабул шуд. Рост: бо ID аз интернет сервер лозим аст. Ҳоло IP-и соҳибро (ҳамон Wi-Fi) навис, масалан 192.168.1.5" % code.to_upper()
+		var address: String = server_edit.text.strip_edges()
+		if address.is_empty():
+			lobby_status.text = "Сервер: адресро навис, хостинг шавад кор мекунад. Бе сервер IP-и соҳибро (ҳамон Wi-Fi) навис."
+			return
+		OnlineManagerScript.save_server_address(address)
+		lobby_status.text = "Ба сервер пайваст шуда истодааст ..."
+		var serr: Error = OnlineManagerScript.join_server(self, address, code)
+		if serr != OK:
+			lobby_status.text = "Пайваст нашуд (хато %d) — адреси серверро санҷ" % serr
+			return
+		var sok: bool = await _wait_connected(5.0)
+		if sok:
+			get_tree().change_scene_to_file("res://City/Main.tscn")
+		else:
+			OnlineManagerScript.set_offline(self)
+			lobby_status.text = "Сервер ҷавоб надод — хостинг кор мекунад? Адресро санҷ"
 		return
 	lobby_status.text = "Пайваст шуда истодааст ба %s ..." % code
 	var err: Error = OnlineManagerScript.join_game(self, code)
@@ -544,6 +596,20 @@ func _build_settings_panel() -> void:
 	)
 	settings_panel.add_child(btn_back)
 
+	# ID танҳо дар настройка, дар кунҷ (мисли SFC 2) — фармони Geniye
+	settings_id_label = Label.new()
+	settings_id_label.position = Vector2(284.0, 536.0)
+	settings_id_label.size = Vector2(232.0, 20.0)
+	settings_id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	settings_id_label.add_theme_font_size_override("font_size", 14)
+	settings_id_label.add_theme_color_override("font_color", Color(0.65, 0.75, 0.88))
+	settings_panel.add_child(settings_id_label)
+	_refresh_settings_id()
+
+func _refresh_settings_id() -> void:
+	if settings_id_label != null:
+		settings_id_label.text = "ID: %s" % OnlineManagerScript.ensure_id(SaveManager.current_account)
+
 func _build_controls_panel() -> void:
 	controls_panel = Panel.new()
 	_center_panel(controls_panel, 540.0, 460.0)
@@ -617,6 +683,7 @@ func _on_settings_pressed() -> void:
 	login_panel.visible = false
 	controls_panel.visible = false
 	about_panel.visible = false
+	_refresh_settings_id()
 	settings_panel.visible = true
 
 func _on_controls_pressed() -> void:
