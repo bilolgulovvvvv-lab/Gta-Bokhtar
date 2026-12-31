@@ -22,6 +22,7 @@ var target_vehicle: VehicleController
 @onready var model: Node3D
 @onready var anim_player: AnimationPlayer
 
+
 const JACKET_COLORS: Array[Color] = [
 	Color(0.85, 0.25, 0.20), # Сурх
 	Color(0.20, 0.55, 0.35), # Сабз
@@ -57,7 +58,7 @@ func _build_body() -> void:
 	var p_col: Color = PANTS_COLORS[randi() % PANTS_COLORS.size()]
 	var s_col: Color = Color(0.85, 0.65, 0.50) if randf() > 0.5 else Color(0.78, 0.58, 0.44)
 	var h_col: Color = Color(0.08, 0.06, 0.05) if randf() > 0.3 else Color(0.25, 0.18, 0.12)
-
+	# Ҳама пиёдагардҳо — персонажҳои GLB-и Geniye (5 намуд омехта)
 	model = HumanoidModel.create_humanoid(false, j_col, p_col, s_col, h_col, false)
 	add_child(model)
 	anim_player = model.get_node_or_null("AnimationPlayer") as AnimationPlayer

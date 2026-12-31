@@ -5,7 +5,125 @@ class_name HumanoidModel
 # Gameplay/Player/HumanoidModel.gd
 # Созандаи модели мукаммали 3D инсон бо скелети узвҳо ва AnimationPlayer барои Godot 4
 
+# Персонажҳои GLB-и Geniye: ҳамаи одамони бозича ба инҳо табдил мешаванд.
+# 5 намуд омехта: Business, Wood, Sports, Delivery, Construction.
+const CHARACTER_GLBS: Array[String] = [
+	"res://Gameplay/Pedestrians/business_male.glb",
+	"res://Gameplay/Pedestrians/wood_male.glb",
+	"res://Gameplay/Pedestrians/sports_male.glb",
+	"res://Gameplay/Pedestrians/delivery_male.glb",
+	"res://Gameplay/Pedestrians/construction_male.glb",
+]
+static var _character_counter: int = 0
+static var _character_cache: Dictionary = {}
+
 static func create_humanoid(
+	is_player: bool = false,
+	jacket_color: Color = Color(0.12, 0.28, 0.48),
+	pants_color: Color = Color(0.15, 0.18, 0.22),
+	skin_color: Color = Color(0.82, 0.62, 0.48),
+	hair_color: Color = Color(0.10, 0.08, 0.07),
+	has_pistol: bool = true
+) -> Node3D:
+	_character_counter += 1
+	var type_idx: int = 0 if is_player else (_character_counter % CHARACTER_GLBS.size())
+	var path: String = CHARACTER_GLBS[type_idx]
+	if not _character_cache.has(path):
+		_character_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	var packed: PackedScene = _character_cache[path] as PackedScene
+	if packed == null:
+		# GLB дар GitHub набошад, бозӣ бо одами процедуралӣ кор мекунад
+		return _create_humanoid_procedural(is_player, jacket_color, pants_color, skin_color, hair_color, has_pistol)
+	var root: Node3D = Node3D.new()
+	root.name = "Model"
+	root.set_meta("character_type", path.get_file().get_basename())
+	var character: Node3D = packed.instantiate() as Node3D
+	character.name = "Character"
+	# Моделҳо ~1.75 м, пой аниқ дар y=0, рӯ ба +Z; бозӣ ба -Z меравад
+	character.rotation.y = PI
+	var sc: float = 0.97 + float(_character_counter % 4) * 0.02
+	character.scale = Vector3.ONE * sc
+	root.add_child(character)
+	var skels: Array[Node] = character.find_children("*", "Skeleton3D", true, false)
+	if not skels.is_empty():
+		var skeleton: Skeleton3D = skels[0] as Skeleton3D
+		var skel_path: String = "Character/" + str(character.get_path_to(skeleton))
+		_add_character_animations(root, skeleton, skel_path)
+		if has_pistol:
+			var attach := BoneAttachment3D.new()
+			attach.name = "PistolAttach"
+			attach.bone_name = "Bip01 R Hand"
+			skeleton.add_child(attach)
+			attach.add_child(_create_pistol_mesh())
+	print("GLB_CHARACTER type=", path.get_file(), " total=", _character_counter)
+	return root
+
+# GLB-ҳо аниматсия надоранд (rig 80-81 устухон): idle/walk/run/jump/crouch/shoot
+# бо трекҳои устухон сохта мешаванд, то ҳама ҷойҳои кӯҳна кор кунанд.
+static func _add_character_animations(root: Node3D, skeleton: Skeleton3D, skel_path: String) -> void:
+	var anim_player := AnimationPlayer.new()
+	anim_player.name = "AnimationPlayer"
+	root.add_child(anim_player)
+	var lib := AnimationLibrary.new()
+	lib.add_animation("idle", _bone_anim(skeleton, skel_path, 2.0, true, 0.04, 0.03, 0.0))
+	lib.add_animation("walk", _bone_anim(skeleton, skel_path, 0.8, true, 0.5, 0.35, 0.035))
+	lib.add_animation("run", _bone_anim(skeleton, skel_path, 0.55, true, 0.8, 0.65, 0.06))
+	lib.add_animation("jump", _bone_anim(skeleton, skel_path, 0.6, false, 0.45, -0.8, 0.0))
+	lib.add_animation("crouch", _bone_anim(skeleton, skel_path, 0.5, true, 0.0, 0.0, -0.32, true))
+	var shoot := Animation.new()
+	shoot.length = 0.2
+	_add_bone_track(shoot, skeleton, skel_path, "Bip01 R UpperArm", [Vector2(0.0, -1.35), Vector2(0.05, -1.55), Vector2(0.2, -1.35)])
+	lib.add_animation("shoot", shoot)
+	anim_player.add_animation_library("", lib)
+	anim_player.play("idle")
+
+static func _bone_anim(skeleton: Skeleton3D, skel_path: String, length: float, loop: bool, leg_swing: float, arm_swing: float, bob: float, crouch: bool = false) -> Animation:
+	var anim := Animation.new()
+	anim.length = length
+	anim.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	var half: float = length * 0.5
+	if crouch:
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 L Thigh", [Vector2(0.0, 0.85), Vector2(length, 0.85)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 R Thigh", [Vector2(0.0, 0.85), Vector2(length, 0.85)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 L Calf", [Vector2(0.0, -1.15), Vector2(length, -1.15)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 R Calf", [Vector2(0.0, -1.15), Vector2(length, -1.15)])
+	else:
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 L Thigh", [Vector2(0.0, leg_swing), Vector2(half, -leg_swing), Vector2(length, leg_swing)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 R Thigh", [Vector2(0.0, -leg_swing), Vector2(half, leg_swing), Vector2(length, -leg_swing)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 L Calf", [Vector2(0.0, 0.0), Vector2(half * 0.5, -leg_swing * 0.9), Vector2(half, 0.0), Vector2(length, 0.0)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 R Calf", [Vector2(0.0, 0.0), Vector2(half, 0.0), Vector2(half * 1.5, -leg_swing * 0.9), Vector2(length, 0.0)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 L UpperArm", [Vector2(0.0, -arm_swing), Vector2(half, arm_swing), Vector2(length, -arm_swing)])
+		_add_bone_track(anim, skeleton, skel_path, "Bip01 R UpperArm", [Vector2(0.0, arm_swing), Vector2(half, -arm_swing), Vector2(length, arm_swing)])
+	if bob != 0.0:
+		var track: int = anim.add_track(Animation.TYPE_POSITION_3D)
+		anim.track_set_path(track, NodePath("Character"))
+		if crouch or bob < 0.0:
+			anim.track_insert_key(track, 0.0, Vector3(0, bob, 0))
+			anim.track_insert_key(track, length, Vector3(0, bob, 0))
+		else:
+			anim.track_insert_key(track, 0.0, Vector3.ZERO)
+			anim.track_insert_key(track, half * 0.5, Vector3(0, bob, 0))
+			anim.track_insert_key(track, half, Vector3.ZERO)
+			anim.track_insert_key(track, half * 1.5, Vector3(0, bob, 0))
+			anim.track_insert_key(track, length, Vector3.ZERO)
+	return anim
+
+static func _add_bone_track(anim: Animation, skeleton: Skeleton3D, skel_path: String, bone_name: String, keys: Array) -> void:
+	var idx: int = skeleton.find_bone(bone_name)
+	if idx < 0:
+		return
+	var rest_q: Quaternion = skeleton.get_bone_rest(idx).basis.get_rotation_quaternion()
+	# Дастҳо дар A-pose кушодаанд: каме поён мекунем, то табиӣ шавад
+	var down_q := Quaternion.IDENTITY
+	if bone_name.contains("UpperArm") and anim.length > 0.3:
+		down_q = Quaternion(Vector3.UP, 0.55 if bone_name.contains(" L ") else -0.55)
+	var track: int = anim.add_track(Animation.TYPE_ROTATION_3D)
+	anim.track_set_path(track, NodePath(skel_path + ":" + bone_name))
+	for k in keys:
+		var kv: Vector2 = k
+		anim.track_insert_key(track, kv.x, rest_q * down_q * Quaternion(Vector3.BACK, kv.y))
+
+static func _create_humanoid_procedural(
 	is_player: bool = false,
 	jacket_color: Color = Color(0.12, 0.28, 0.48),
 	pants_color: Color = Color(0.15, 0.18, 0.22),
