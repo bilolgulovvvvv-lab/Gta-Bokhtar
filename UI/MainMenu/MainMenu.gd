@@ -30,6 +30,7 @@ var join_edit: LineEdit
 var server_edit: LineEdit
 var settings_id_label: Label
 var mode_online: bool = false
+var menu_column: VBoxContainer
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 
@@ -61,6 +62,8 @@ func _ready() -> void:
 	apply_audio_settings()
 	_setup_audio()
 	_build_ui()
+	get_viewport().size_changed.connect(_apply_responsive)
+	_apply_responsive.call_deferred()
 
 func _setup_audio() -> void:
 	click_audio = AudioStreamPlayer.new()
@@ -88,6 +91,7 @@ func _build_ui() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var column: VBoxContainer = VBoxContainer.new()
+	menu_column = column
 	column.add_theme_constant_override("separation", 10)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(column)
@@ -141,6 +145,21 @@ func _build_ui() -> void:
 	_build_about_panel()
 	_build_login_panel()
 	_build_lobby_panel()
+
+# Экранҳои хурд/танг (телефон): меню ва панелҳо худкор хурд мешаванд,
+# то берун набароянд; дар экрани калон ҳамон андозаи калон мемонад.
+func _apply_responsive() -> void:
+	var view: Vector2 = get_viewport_rect().size
+	if view.x <= 0.0 or view.y <= 0.0:
+		return
+	var s: float = clampf(minf(view.x / 740.0, view.y / 720.0), 0.4, 1.0)
+	if menu_column != null and menu_column.size.x > 0.0:
+		menu_column.pivot_offset = menu_column.size * 0.5
+		menu_column.scale = Vector2(s, s)
+	for panel in [login_panel, lobby_panel, settings_panel, controls_panel, about_panel]:
+		if panel != null:
+			panel.pivot_offset = panel.size * 0.5
+			panel.scale = Vector2(s, s)
 
 func _make_mode_button(text: String, selected: bool) -> Button:
 	var btn: Button = Button.new()
