@@ -43,6 +43,9 @@ var horn_sound_player: AudioStreamPlayer3D
 var plate_text: String = ""
 var plate_labels: Array[Label3D] = []
 var headlights: Array[SpotLight3D] = []
+var headlight_lens_mat: StandardMaterial3D
+var taillight_mat: StandardMaterial3D
+var brake_lights_on: bool = false
 var night_check_timer: float = 0.0
 
 # Зеҳни роҳ (AI)
@@ -107,6 +110,7 @@ func _physics_process(delta: float) -> void:
 		brake = 10.0
 		return
 	last_speed = linear_velocity.length()
+	_update_brake_lights()
 	if not job_lights.is_empty():
 		_update_job_lights(delta)
 	if not is_controlled:
@@ -782,17 +786,49 @@ func set_plate(text: String) -> void:
 	for label in plate_labels:
 		label.text = plate_text
 
-# ---------- Чароғҳои пеш (шабона) ----------
+# ---------- Фараҳо ва чароғҳои ақиб ----------
+# Линзаи дидашаванда + нур шабона; ақиб сурх, ҳангоми тормоз равшантар.
+func _lens(pos: Vector3, mat: StandardMaterial3D, lens_name: String) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = lens_name
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = 0.105
+	sphere.height = 0.21
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	mi.mesh = sphere
+	mi.scale = Vector3(1.35, 0.6, 0.35)
+	mi.position = pos
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
 func _create_headlights() -> void:
-	for x in [-0.65, 0.65]:
+	headlight_lens_mat = StandardMaterial3D.new()
+	headlight_lens_mat.albedo_color = Color(0.92, 0.96, 1.0)
+	headlight_lens_mat.metallic = 0.4
+	headlight_lens_mat.roughness = 0.15
+	headlight_lens_mat.emission_enabled = true
+	headlight_lens_mat.emission = Color(1.0, 0.95, 0.82)
+	headlight_lens_mat.emission_energy_multiplier = 0.25
+	taillight_mat = StandardMaterial3D.new()
+	taillight_mat.albedo_color = Color(0.55, 0.03, 0.03)
+	taillight_mat.roughness = 0.25
+	taillight_mat.emission_enabled = true
+	taillight_mat.emission = Color(1.0, 0.05, 0.04)
+	taillight_mat.emission_energy_multiplier = 0.7
+	for x in [-0.55, 0.55]:
+		_lens(Vector3(x, 0.72, 2.06), headlight_lens_mat, "HeadlightLens")
+		_lens(Vector3(x, 0.78, -2.06), taillight_mat, "TaillightLens")
 		var light: SpotLight3D = SpotLight3D.new()
-		light.position = Vector3(x, 0.7, 2.1)
+		light.position = Vector3(x, 0.72, 2.1)
 		light.rotation.y = PI # SpotLight ба -Z нур мепартояд; мошин ба +Z меравад
 		light.rotation.x = deg_to_rad(-6.0)
-		light.spot_range = 28.0
-		light.spot_angle = 32.0
-		light.light_energy = 3.0
+		light.spot_range = 26.0
+		light.spot_angle = 34.0
+		light.light_energy = 3.2
 		light.light_color = Color(1.0, 0.95, 0.85)
+		light.shadow_enabled = false
 		light.visible = false
 		add_child(light)
 		headlights.append(light)
@@ -802,6 +838,18 @@ func _update_headlights() -> void:
 	var night: bool = cycle != null and bool(cycle.get("is_night"))
 	for light in headlights:
 		light.visible = night and not is_destroyed
+	if headlight_lens_mat != null:
+		headlight_lens_mat.emission_energy_multiplier = 2.2 if (night and not is_destroyed) else 0.25
+	if taillight_mat != null and not brake_lights_on:
+		taillight_mat.emission_energy_multiplier = 1.1 if (night and not is_destroyed) else 0.7
+
+func _update_brake_lights() -> void:
+	var on: bool = brake > 1.0 and not is_destroyed
+	if on == brake_lights_on:
+		return
+	brake_lights_on = on
+	if taillight_mat != null:
+		taillight_mat.emission_energy_multiplier = 2.0 if on else 0.7
 
 
 # ---------- Ронандаи шаҳрванд ----------
