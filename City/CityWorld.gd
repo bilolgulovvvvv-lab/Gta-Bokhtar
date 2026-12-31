@@ -1244,10 +1244,10 @@ func _grass_texture() -> ImageTexture:
 		for i in range(period * period):
 			grid.append(rng.randf())
 		grids.append(grid)
-	var deep := Color(0.07, 0.20, 0.05)
-	var mid := Color(0.13, 0.33, 0.09)
-	var light := Color(0.27, 0.47, 0.15)
-	var dry := Color(0.34, 0.41, 0.14)
+	var deep := Color(0.09, 0.18, 0.06)
+	var mid := Color(0.16, 0.29, 0.11)
+	var light := Color(0.30, 0.41, 0.18)
+	var dry := Color(0.36, 0.39, 0.17)
 	for y in range(size):
 		for x in range(size):
 			var n: float = 0.0
@@ -1358,11 +1358,12 @@ func _sidewalk_texture() -> Texture2D:
 	for y in range(size):
 		for x in range(size):
 			var slab: int = (x / 128) + (y / 128) * 2
-			var base: float = 0.60 + float(slab) * 0.018
-			var col := Color(base, base, base * 0.99)
+			# Тротуари воқеӣ: хокистарии гарм, на сафеди дурахшон
+			var base: float = 0.33 + float(slab) * 0.016
+			var col := Color(base * 1.03, base, base * 0.92)
 			# Дарз байни плитаҳо
 			if x % 128 < 3 or y % 128 < 3:
-				col = Color(0.34, 0.34, 0.34)
+				col = Color(0.23, 0.23, 0.22)
 			elif x % 128 < 5 or y % 128 < 5:
 				col = col.darkened(0.14)
 			img.set_pixel(x, y, col)
