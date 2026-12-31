@@ -334,6 +334,9 @@ var gas_held: bool = false
 var pedal_brake_held: bool = false
 var was_driving: bool = false
 var cash_label: Label
+var fps_label: Label
+var fps_min: float = 999.0
+var fps_timer: float = 0.0
 var clock_label: Label
 var day_night_node: Node
 var ammo_label: Label
@@ -379,7 +382,36 @@ func _ready() -> void:
 	add_to_group("mobile_hud")
 	_load_layout()
 	_build_hud()
+	_build_fps_label()
 	_find_player()
+
+# Ҳисобкунаки FPS (дар Танзимот ё бо F3): FPS-и ҳозира ва камтарини 5 сонияи охир
+func _build_fps_label() -> void:
+	fps_label = Label.new()
+	fps_label.name = "FPSLabel"
+	fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fps_label.add_theme_font_size_override("font_size", 14)
+	fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	fps_label.add_theme_constant_override("outline_size", 4)
+	fps_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	fps_label.position = Vector2(8.0, -24.0)
+	var cfg := ConfigFile.new()
+	fps_label.visible = cfg.load("user://settings.cfg") == OK and bool(cfg.get_value("settings", "show_fps", false))
+	add_child(fps_label)
+
+func _update_fps(delta: float) -> void:
+	if fps_label == null or not fps_label.visible:
+		return
+	var fps: float = Engine.get_frames_per_second()
+	fps_min = minf(fps_min, fps)
+	fps_timer += delta
+	if fps_timer > 5.0:
+		fps_timer = 0.0
+		fps_min = fps
+	var size_px: Vector2 = get_viewport().get_visible_rect().size
+	fps_label.position = Vector2(8.0, size_px.y - 24.0)
+	fps_label.text = "FPS %d (min %d) | %dx%d" % [int(fps), int(fps_min), int(size_px.x), int(size_px.y)]
+	fps_label.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4) if fps >= 45.0 else Color(1.0, 0.85, 0.3) if fps >= 28.0 else Color(1.0, 0.35, 0.3))
 
 func notify_hit() -> void:
 	if crosshair != null:
@@ -405,6 +437,7 @@ func _update_clock() -> void:
 	clock_label.text = "%s %02d:%02d" % [part, hh, mm]
 
 func _process(delta: float) -> void:
+	_update_fps(delta)
 	if not is_instance_valid(player):
 		_find_player()
 	else:
@@ -473,6 +506,10 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var handled: bool = true
+		if event.keycode == KEY_F3 and fps_label != null:
+			fps_label.visible = not fps_label.visible
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode == KEY_ESCAPE and shop_modal != null and shop_modal.visible:
 			close_shop()
 		elif event.keycode == KEY_ESCAPE and map_is_open:

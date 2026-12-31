@@ -22,6 +22,8 @@ const EnemyScript: GDScript = preload("res://Gameplay/Enemies/Enemy.gd")
 const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLight.gd")
 const OnlineManagerScript: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
 const DushanbeBuildingScript: GDScript = preload("res://City/Buildings/DushanbeBuilding.gd")
+const RoadDecoratorScript: GDScript = preload("res://City/Roads/RoadDecorator.gd")
+const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
 	"res://Gameplay/Vehicles/red-sports-car.glb",
@@ -54,6 +56,10 @@ func _ready() -> void:
 	_create_trees(map_loaded)
 	_create_traffic_lights(map_loaded)
 	_create_street_lamps_and_markings(map_loaded)
+	if map_loaded:
+		var decor: Node3D = RoadDecoratorScript.new()
+		add_child(decor)
+		decor.call("decorate")
 	_create_towers(map_loaded)
 	_create_box_city(map_loaded)
 	_create_dushanbe_buildings(map_loaded)
@@ -399,6 +405,7 @@ func _create_player(spawn_position: Vector3) -> void:
 	camera_pivot.position.y = 1.7
 
 	add_child(player)
+	player.add_child(CameraRigScript.new())
 
 func _standard_material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()

@@ -17,6 +17,9 @@ var master_slider: HSlider
 var sfx_slider: HSlider
 var sens_slider: HSlider
 var shadows_check: CheckBox
+var cam_dist_slider: HSlider
+var cam_fov_slider: HSlider
+var fps_check: CheckBox
 var fog_check: CheckBox
 var plate_edit: LineEdit
 var plate_preview: Label
@@ -52,6 +55,9 @@ func _save_settings() -> void:
 	config.set_value("settings", "sfx_volume", sfx_slider.value)
 	config.set_value("settings", "sensitivity", sens_slider.value)
 	config.set_value("settings", "shadows", shadows_check.button_pressed)
+	config.set_value("settings", "camera_distance", cam_dist_slider.value)
+	config.set_value("settings", "camera_fov", cam_fov_slider.value)
+	config.set_value("settings", "show_fps", fps_check.button_pressed)
 	config.set_value("settings", "plate", WorldUtil.format_tajik_plate(plate_edit.text))
 	var error: Error = config.save(SETTINGS_PATH)
 	if error != OK:
@@ -563,6 +569,30 @@ func _build_settings_panel() -> void:
 	shadows_check.text = "Сояҳои воқеии 3D (Shadows On/Off)"
 	shadows_check.button_pressed = bool(get_setting("shadows", true))
 	vbox.add_child(shadows_check)
+
+	# Камера (Gameplay/Camera/CameraRig.gd)
+	var lbl_cd: Label = Label.new()
+	lbl_cd.text = "Дурии камера (Camera Distance):"
+	vbox.add_child(lbl_cd)
+	cam_dist_slider = HSlider.new()
+	cam_dist_slider.min_value = 0.7
+	cam_dist_slider.max_value = 1.5
+	cam_dist_slider.step = 0.05
+	cam_dist_slider.value = float(get_setting("camera_distance", 1.0))
+	vbox.add_child(cam_dist_slider)
+	var lbl_fov: Label = Label.new()
+	lbl_fov.text = "Майдони дид (FOV 60–90):"
+	vbox.add_child(lbl_fov)
+	cam_fov_slider = HSlider.new()
+	cam_fov_slider.min_value = 60.0
+	cam_fov_slider.max_value = 90.0
+	cam_fov_slider.step = 1.0
+	cam_fov_slider.value = float(get_setting("camera_fov", 72.0))
+	vbox.add_child(cam_fov_slider)
+	fps_check = CheckBox.new()
+	fps_check.text = "Нишон додани FPS дар бозӣ"
+	fps_check.button_pressed = bool(get_setting("show_fps", false))
+	vbox.add_child(fps_check)
 
 	# Рақами мошини шахсӣ (Тоҷикистон: 1234 AB 03)
 	var lbl_plate: Label = Label.new()
