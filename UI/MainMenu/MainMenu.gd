@@ -74,33 +74,40 @@ func _build_ui() -> void:
 	bg.color = Color(0.04, 0.07, 0.11, 0.96)
 	add_child(bg)
 
-	# Сарлавҳаи боҳашамати GTA: BOKHTAR
-	var title_box: VBoxContainer = VBoxContainer.new()
-	title_box.position = Vector2(80.0, 70.0)
-	add_child(title_box)
+	# Ҳама чиз дар мобайни экран, калон (фармони Geniye 2026-12-31)
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(column)
 
+	# Сарлавҳаи боҳашамати GTA: BOKHTAR
 	var title: Label = Label.new()
 	title.text = "GTA: BOKHTAR"
-	title.add_theme_font_size_override("font_size", 54)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 72)
 	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22)) # Ранги тиллоии GTA
 	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
 	title.add_theme_constant_override("shadow_offset_x", 4)
 	title.add_theme_constant_override("shadow_offset_y", 4)
-	title_box.add_child(title)
+	column.add_child(title)
 
 	var subtitle: Label = Label.new()
 	subtitle.text = "ШАҲРИ БОХТАР — SAN ANDREAS EDITION"
-	subtitle.add_theme_font_size_override("font_size", 18)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 23)
 	subtitle.add_theme_color_override("font_color", Color(0.38, 0.74, 0.96))
 	subtitle.add_theme_constant_override("shadow_offset_x", 2)
 	subtitle.add_theme_constant_override("shadow_offset_y", 2)
-	title_box.add_child(subtitle)
+	column.add_child(subtitle)
 
 	# Интихоби Offline / Online ва вуруди Guest
 	var mode_row: HBoxContainer = HBoxContainer.new()
-	mode_row.position = Vector2(80.0, 188.0)
-	mode_row.add_theme_constant_override("separation", 12)
-	add_child(mode_row)
+	mode_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_row.add_theme_constant_override("separation", 16)
+	column.add_child(mode_row)
 	offline_btn = _make_mode_button("OFFLINE", true)
 	offline_btn.pressed.connect(_on_offline_pressed)
 	mode_row.add_child(offline_btn)
@@ -110,18 +117,15 @@ func _build_ui() -> void:
 
 	var guest_label: Label = Label.new()
 	guest_label.text = "Вуруд: GUEST — бе аккаунт, ҳамин ҳоло бозӣ кун"
-	guest_label.position = Vector2(80.0, 246.0)
-	guest_label.add_theme_font_size_override("font_size", 16)
+	guest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guest_label.add_theme_font_size_override("font_size", 21)
 	guest_label.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
-	add_child(guest_label)
-
-	_build_online_note()
+	column.add_child(guest_label)
 
 	# Менюи тугмаҳои асосӣ
 	main_buttons_container = VBoxContainer.new()
-	main_buttons_container.position = Vector2(80.0, 282.0)
-	main_buttons_container.add_theme_constant_override("separation", 14)
-	add_child(main_buttons_container)
+	main_buttons_container.add_theme_constant_override("separation", 12)
+	column.add_child(main_buttons_container)
 
 	if SaveManager.has_save_file():
 		_add_menu_button("▶  ИДОМАИ БОЗӢ (CONTINUE)", _on_start_pressed)
@@ -137,12 +141,13 @@ func _build_ui() -> void:
 	_build_settings_panel()
 	_build_controls_panel()
 	_build_about_panel()
+	_build_online_note()
 
 func _make_mode_button(text: String, selected: bool) -> Button:
 	var btn: Button = Button.new()
 	btn.text = text
-	btn.custom_minimum_size = Vector2(174.0, 48.0)
-	btn.add_theme_font_size_override("font_size", 20)
+	btn.custom_minimum_size = Vector2(272.0, 64.0)
+	btn.add_theme_font_size_override("font_size", 27)
 	btn.focus_mode = Control.FOCUS_NONE
 	_style_mode_button(btn, selected)
 	btn.pressed.connect(_play_click)
@@ -166,10 +171,19 @@ func _style_mode_button(btn: Button, selected: bool) -> void:
 	btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35) if selected else Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.35))
 
+func _center_panel(panel: Panel, w: float, h: float) -> void:
+	panel.anchor_left = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -w * 0.5
+	panel.offset_top = -h * 0.5
+	panel.offset_right = w * 0.5
+	panel.offset_bottom = h * 0.5
+
 func _build_online_note() -> void:
 	online_note = Panel.new()
-	online_note.position = Vector2(480.0, 240.0)
-	online_note.size = Vector2(460.0, 190.0)
+	_center_panel(online_note, 560.0, 220.0)
 	online_note.visible = false
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.10, 0.16, 0.97)
@@ -187,18 +201,18 @@ func _build_online_note() -> void:
 
 	var info: Label = Label.new()
 	info.position = Vector2(24.0, 20.0)
-	info.size = Vector2(412.0, 100.0)
+	info.size = Vector2(512.0, 110.0)
 	info.text = "ONLINE ба зудӣ\nОнлайн бо дӯстон сервер мехоҳад.\nҲоло OFFLINE / GUEST бозӣ кун."
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_theme_font_size_override("font_size", 19)
+	info.add_theme_font_size_override("font_size", 22)
 	online_note.add_child(info)
 
 	var btn_ok: Button = Button.new()
 	btn_ok.text = "ФАҲМИДАМ"
-	btn_ok.position = Vector2(24.0, 128.0)
-	btn_ok.size = Vector2(412.0, 44.0)
+	btn_ok.position = Vector2(24.0, 148.0)
+	btn_ok.size = Vector2(512.0, 52.0)
 	btn_ok.focus_mode = Control.FOCUS_NONE
-	btn_ok.add_theme_font_size_override("font_size", 17)
+	btn_ok.add_theme_font_size_override("font_size", 20)
 	var ok_style: StyleBoxFlat = StyleBoxFlat.new()
 	ok_style.bg_color = Color(0.14, 0.26, 0.40, 0.95)
 	ok_style.corner_radius_top_left = 8
@@ -234,11 +248,11 @@ func _on_online_pressed() -> void:
 func _add_menu_button(text: String, callback: Callable) -> Button:
 	var btn: Button = Button.new()
 	btn.text = text
-	btn.custom_minimum_size = Vector2(360.0, 52.0)
-	btn.add_theme_font_size_override("font_size", 18)
+	btn.custom_minimum_size = Vector2(560.0, 62.0)
+	btn.add_theme_font_size_override("font_size", 25)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.24)) # Зард ҳангоми нишон додан
-	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	btn.focus_mode = Control.FOCUS_NONE
 
 	var normal: StyleBoxFlat = StyleBoxFlat.new()
@@ -269,8 +283,7 @@ func _add_menu_button(text: String, callback: Callable) -> Button:
 
 func _build_settings_panel() -> void:
 	settings_panel = Panel.new()
-	settings_panel.position = Vector2(480.0, 160.0)
-	settings_panel.size = Vector2(460.0, 520.0)
+	_center_panel(settings_panel, 540.0, 560.0)
 	settings_panel.visible = false
 
 	var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -296,7 +309,7 @@ func _build_settings_panel() -> void:
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.position = Vector2(24.0, 70.0)
-	vbox.size = Vector2(410.0, 370.0)
+	vbox.size = Vector2(492.0, 390.0)
 	vbox.add_theme_constant_override("separation", 16)
 	settings_panel.add_child(vbox)
 
@@ -382,8 +395,8 @@ func _build_settings_panel() -> void:
 	# Close button
 	var btn_back: Button = Button.new()
 	btn_back.text = "САБТ КАРДАН ВА БОЗГАШТ"
-	btn_back.position = Vector2(24.0, 455.0)
-	btn_back.size = Vector2(410.0, 44.0)
+	btn_back.position = Vector2(24.0, 490.0)
+	btn_back.size = Vector2(492.0, 50.0)
 	btn_back.pressed.connect(func():
 		_play_click()
 		_save_settings()
@@ -393,8 +406,7 @@ func _build_settings_panel() -> void:
 
 func _build_controls_panel() -> void:
 	controls_panel = Panel.new()
-	controls_panel.position = Vector2(480.0, 160.0)
-	controls_panel.size = Vector2(460.0, 420.0)
+	_center_panel(controls_panel, 540.0, 460.0)
 	controls_panel.visible = false
 	controls_panel.add_theme_stylebox_override("panel", settings_panel.get_theme_stylebox("panel"))
 	add_child(controls_panel)
@@ -408,15 +420,15 @@ func _build_controls_panel() -> void:
 
 	var info: Label = Label.new()
 	info.position = Vector2(24.0, 65.0)
-	info.size = Vector2(410.0, 270.0)
+	info.size = Vector2(492.0, 300.0)
 	info.text = "• W / A / S / D — Ҳаракат / Ронандагӣ\n• Shift — Давидан / Суръати бештар (Nitro)\n• Space — Ҷаҳиш / Тормози дастӣ (Handbrake)\n• E ё тугмаи USE — Савор шудан ба ҳамаи мошинҳо\n• Муш (Left Click) ё FIRE — Тирпарронӣ бо пистолет\n• Ctrl ё CROUCH — Нишастан\n• Муш ё кашидани экран — Гардиши камера\n• Ҳамаи мошинҳо дар кӯчаҳо худкор ҳаракат мекунанд!"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls_panel.add_child(info)
 
 	var btn_back: Button = Button.new()
 	btn_back.text = "ФАҲМИДАМ (БОЗГАШТ)"
-	btn_back.position = Vector2(24.0, 350.0)
-	btn_back.size = Vector2(410.0, 44.0)
+	btn_back.position = Vector2(24.0, 388.0)
+	btn_back.size = Vector2(492.0, 50.0)
 	btn_back.pressed.connect(func():
 		_play_click()
 		controls_panel.visible = false
@@ -425,8 +437,7 @@ func _build_controls_panel() -> void:
 
 func _build_about_panel() -> void:
 	about_panel = Panel.new()
-	about_panel.position = Vector2(480.0, 160.0)
-	about_panel.size = Vector2(460.0, 420.0)
+	_center_panel(about_panel, 540.0, 460.0)
 	about_panel.visible = false
 	about_panel.add_theme_stylebox_override("panel", settings_panel.get_theme_stylebox("panel"))
 	add_child(about_panel)
@@ -440,15 +451,15 @@ func _build_about_panel() -> void:
 
 	var info: Label = Label.new()
 	info.position = Vector2(24.0, 65.0)
-	info.size = Vector2(410.0, 270.0)
+	info.size = Vector2(492.0, 300.0)
 	info.text = "Бозии 'GTA: BOKHTAR' дар асоси харитаи воқеии 3D-и шаҳри Бохтар (масоҳати 20.6 км x 20.2 км) аз OpenStreetMap сохта шудааст.\n\nХусусиятҳо:\n• 7 модели мошинҳои пешрафтаи варзишӣ\n• Трафики худкори мошинҳо ва пиёдагардони шаҳр\n• Душманони мусаллаҳи шаҳрӣ ва мукофоти пулӣ\n• Физикаи воқеии овезаҳо ва ронандагӣ"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about_panel.add_child(info)
 
 	var btn_back: Button = Button.new()
 	btn_back.text = "БОЗГАШТ"
-	btn_back.position = Vector2(24.0, 350.0)
-	btn_back.size = Vector2(410.0, 44.0)
+	btn_back.position = Vector2(24.0, 388.0)
+	btn_back.size = Vector2(492.0, 50.0)
 	btn_back.pressed.connect(func():
 		_play_click()
 		about_panel.visible = false
