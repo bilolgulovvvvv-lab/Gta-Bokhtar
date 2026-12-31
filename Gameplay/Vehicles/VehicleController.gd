@@ -60,6 +60,8 @@ var job_lights: Array[OmniLight3D] = []
 var job_light_timer: float = 0.0
 # Пойга: рақибон аз рӯи нуқтаҳои назоратӣ меронанд
 var race_targets: Array[Vector3] = []
+var traffic_waypoint: Vector3 = Vector3.ZERO # Нуқтаи навбатии роҳ (waypoint) барои трафик
+var traffic_turn_sign: float = 0.0 # Самти гардиш дар чорроҳа: +1 чап, -1 рост, 0 рост
 var race_index: int = 0
 var race_speed: float = 24.0
 var race_stuck_timer: float = 0.0
@@ -269,6 +271,8 @@ func _update_road_steering(speed: float) -> void:
 	var on_road: bool = WorldUtil.is_road(world, origin)
 	off_road_time = 0.0 if on_road else off_road_time + 0.15
 	if ahead:
+		if traffic_turn_sign != 0.0 and global_position.distance_to(traffic_waypoint) < 6.0:
+			traffic_turn_sign = 0.0
 		# Хати худро нигоҳ медорем: канорҳои роҳро меёбем, маркази хати рост — ҳадаф
 		var right_vec: Vector3 = Vector3(-forward.z, 0.0, forward.x)
 		var probe: Vector3 = origin + forward * look
@@ -283,11 +287,20 @@ func _update_road_steering(speed: float) -> void:
 		# steering-и мусбат = чап; ҳадаф дар рост бошад, ба рост мегардем
 		road_steer_target = clampf(-lane_rel * 0.07, -steering_limit * 0.6, steering_limit * 0.6)
 	elif left and not right:
+		traffic_turn_sign = 1.0
 		road_steer_target = steering_limit
 	elif right and not left:
+		traffic_turn_sign = -1.0
 		road_steer_target = -steering_limit
 	elif left and right:
-		road_steer_target = steering_limit if randf() < 0.5 else -steering_limit
+		# Чорроҳа: самтро як бор интихоб мекунем (waypoint), на ҳар 0.15с тасодуфӣ
+		if traffic_turn_sign == 0.0 or global_position.distance_to(traffic_waypoint) < 5.0:
+			var r: float = randf()
+			traffic_turn_sign = 0.0 if r < 0.55 else (1.0 if r < 0.775 else -1.0)
+			var turn_dir: Vector3 = forward.rotated(Vector3.UP, traffic_turn_sign * PI * 0.5)
+			var lane_right: Vector3 = Vector3(-turn_dir.z, 0.0, turn_dir.x)
+			traffic_waypoint = origin + turn_dir * 16.0 + lane_right * 1.75
+		road_steer_target = traffic_turn_sign * steering_limit
 	else:
 		# Роҳ нест: тези ба як тараф мегардем то роҳро ёбем
 		var wide_left: bool = WorldUtil.is_road(world, origin + forward.rotated(Vector3.UP, 1.2) * 8.0)
