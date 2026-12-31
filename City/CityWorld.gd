@@ -829,48 +829,94 @@ func _create_towers(map_loaded: bool) -> void:
 
 
 func _create_glb_buildings(map_loaded: bool) -> void:
-	# Бинои GLB-и Geniye (City/Buildings/building_H.glb) дар ҳар ҷо:
-	# замини холӣ, пойгоҳ+ҳошӣ бе роҳ/тротуар, гардиш 90°, каҷ не,
-	# масштаб/ранг гуногун то клон нашавад, коллизия ҳаст.
-	if not map_loaded or not ResourceLoader.exists("res://City/Buildings/building_H.glb"):
+	# Бинои GLB-и Geniye (City/Buildings/building_H.glb) мисли шаҳри реали:
+	# ПОДРЯД дар қатор дар ҳар ду канори хиёбон ва кӯчаҳои кундаланг,
+	# фасад ба кӯча, як хати фасад, фосилаи баробар, дар роҳ/тротуар не,
+	# каҷ не, пароканда дар алаф не. Коллизия ҳаст.
+	if not map_loaded:
 		return
 	await get_tree().physics_frame
 	var world: World3D = get_world_3d()
-	var scene: PackedScene = load("res://City/Buildings/building_H.glb")
-	if scene == null:
+	# Ҳамаи намудҳои Geniye C–H (бо/бе base) омехта дар қатор, мисли
+	# шаҳри реали ҳар бино гуногун. Навъи набуда гузаронда мешавад.
+	var scenes: Array[PackedScene] = []
+	for kind in ["C", "D", "E", "F", "G", "H", "D_base", "E_base", "F_base", "G_base", "H_base"]:
+		var path: String = "res://City/Buildings/building_%s.glb" % kind
+		if ResourceLoader.exists(path):
+			var packed: PackedScene = load(path)
+			if packed != null:
+				scenes.append(packed)
+	if scenes.is_empty():
 		return
 	var tints: Array[Color] = [Color(1,1,1), Color(1.0,0.92,0.82), Color(0.92,0.96,1.0),
 		Color(1.0,0.88,0.86), Color(0.94,1.0,0.90), Color(1.0,0.96,0.80)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777
+	# Қаторҳо: [марказ, гардиш] — аввал хиёбони марказӣ (x=26, роҳ
+	# 22.5..29.5, тротуар то 19.5/32.5), баъд кӯчаҳои кундаланг.
+	# Марказ 11.5 м аз меҳвари роҳ: фасад ~1 м паси тротуар, як хат.
+	var rows: Array = []
+	# Хиёбонҳои амудӣ: марказӣ + параллелҳо (кварталҳои шаҳр)
+	for street_x in [26.0, -30.0, 82.0]:
+		for side in [-1.0, 1.0]:
+			var bx: float = street_x + side * 11.5
+			var bz: float = -126.0
+			while bz <= 70.0:
+				var near_cross: bool = false
+				for cz in [-52.0, -16.0, 12.0, 48.0]:
+					if absf(bz - cz) < 10.0:
+						near_cross = true
+				if not near_cross:
+					rows.append([Vector3(bx, 0.0, bz), -side * PI * 0.5])
+				bz += 14.0
+	# Кӯчаҳои кундаланг
+	for cz2 in [-52.0, -16.0, 12.0, 48.0]:
+		for side2 in [-1.0, 1.0]:
+			var bz2: float = cz2 + side2 * 11.5
+			var bx2: float = -126.0
+			while bx2 <= 140.0:
+				var near_vert: bool = false
+				for vx in [26.0, -30.0, 82.0]:
+					if absf(bx2 - vx) < 15.0:
+						near_vert = true
+				if not near_vert:
+					rows.append([Vector3(bx2, 0.0, bz2), 0.0 if side2 < 0.0 else PI])
+				bx2 += 14.0
 	var placed: int = 0
-	for gx in range(-300, 301, 30):
-		for gz in range(-300, 301, 30):
-			if placed >= 42:
-				break
-			var centre := Vector3(float(gx) + rng.randf_range(-4.0, 4.0), 0.0, float(gz) + rng.randf_range(-4.0, 4.0))
-			var dist: float = Vector2(centre.x, centre.z).length()
-			if dist < 55.0 or dist > 310.0:
-				continue
-			if not _clear_of_roads(world, centre, 13.0):
-				continue
-			var gy: float = _get_ground_height(centre, 99.0)
-			if gy > 1.6 or gy < -1.0:
-				continue
-			var too_close: bool = false
-			for other in glb_building_positions:
-				if Vector2(centre.x - other.x, centre.z - other.z).length() < 36.0:
-					too_close = true
-			if too_close:
-				continue
+	for spec in rows:
+		if placed >= 84: # нисфи шаҳр ҳозир; баъд Geniye боз GLB мефиристад
+			break
+		var centre: Vector3 = spec[0]
+		if not _clear_of_roads(world, centre, 4.0):
+			continue
+		# Ҷой холӣ бошад: болои бинои кӯҳна/манора GLB наафтад
+		var occupied: bool = false
+		for off in [Vector3.ZERO, Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 5), Vector3(0, 0, -5)]:
+			var q := PhysicsRayQueryParameters3D.create(
+				centre + off + Vector3(0, 80, 0), centre + off + Vector3(0, -5, 0))
+			var hit: Dictionary = world.direct_space_state.intersect_ray(q)
+			if not hit.is_empty() and float((hit.position as Vector3).y) > 2.5:
+				occupied = true
+		if occupied:
+			continue
+		var gy: float = _get_ground_height(centre, 99.0)
+		if gy > 1.6 or gy < -1.0:
+			continue
+		var too_close: bool = false
+		for other in glb_building_positions:
+			if Vector2(centre.x - other.x, centre.z - other.z).length() < 13.0:
+				too_close = true
+		if too_close:
+			continue
+		if true:
 			var holder := Node3D.new()
 			holder.name = "GlbBuilding%d" % placed
-			var inst: Node = scene.instantiate()
+			var inst: Node = scenes[placed % scenes.size()].instantiate()
 			holder.add_child(inst)
-			var sc: float = rng.randf_range(5.0, 7.5) # 10-15 м бар, 15-22 м баландӣ
-			holder.scale = Vector3(sc, sc * rng.randf_range(0.9, 1.05), sc)
+			var sc: float = 6.0 # 12 м бар, 7.8 м чуқурӣ — қатор як хат монад
+			holder.scale = Vector3(sc, sc * rng.randf_range(0.92, 1.05), sc)
 			holder.position = Vector3(centre.x, gy, centre.z)
-			holder.rotation.y = round(atan2(-centre.x, -centre.z) / (PI * 0.5)) * PI * 0.5 # пеш ба марказ/кӯча, пушти торик ба камера не
+			holder.rotation.y = float(spec[1]) # фасад аниқ ба кӯча, каҷ не
 			# Ранг каме гуногун
 			for node in inst.find_children("*", "MeshInstance3D", true, false):
 				var mi := node as MeshInstance3D
