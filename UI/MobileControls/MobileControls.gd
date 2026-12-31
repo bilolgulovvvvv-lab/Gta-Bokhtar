@@ -8,6 +8,8 @@ class_name MobileHUD
 signal fire_requested
 signal interact_requested
 
+const PauseCatalog: GDScript = preload("res://Gameplay/Missions/MissionCatalog.gd")
+const PauseOnline: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
 const LAYOUT_PATH: String = "user://hud_layout.cfg"
 const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "steer_left", "steer_right", "gas", "pedal_brake"]
 const DEFAULT_POSITIONS: Dictionary = {
@@ -310,6 +312,19 @@ var map_overlay: MapOverlay
 var map_zoom: float = 600.0
 var pause_modal: Panel
 var is_paused: bool = false
+var pause_panel: Panel
+var pause_main_view: VBoxContainer
+var pause_missions_view: VBoxContainer
+var pause_settings_view: VBoxContainer
+var pause_progress_label: Label
+var pause_mission_scroll: ScrollContainer
+var pause_mission_list: VBoxContainer
+var pause_id_label: Label
+var pause_mode_label: Label
+var pause_master_slider: HSlider
+var pause_sfx_slider: HSlider
+var pause_sens_slider: HSlider
+var pause_shadows_check: CheckBox
 var crosshair: CrosshairView
 var radar: RadarView
 var speedometer: SpeedometerView
@@ -1042,10 +1057,46 @@ func show_interaction_hint(text: String) -> void:
 func toggle_pause() -> void:
 	if pause_modal == null:
 		_build_pause_modal()
+	# Esc дар зерпанел (миссия/настройка) — аввал ба менюи таваққуф бармегардад
+	if is_paused and pause_main_view != null and not pause_main_view.visible:
+		_show_pause_view("main")
+		return
 	is_paused = not is_paused
 	pause_modal.visible = is_paused
 	get_tree().paused = is_paused
+	if is_paused:
+		_show_pause_view("main")
+		_layout_pause()
 	_update_mouse_mode()
+
+func _pause_style(bg: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(radius)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	style.shadow_size = 12
+	style.shadow_offset = Vector2(0, 3)
+	return style
+
+func _pause_button(text: String, color: Color, callback: Callable) -> Button:
+	var btn: Button = _make_button(text, color, Vector2(0.0, 52.0), true, 17, 0.92)
+	btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.pressed.connect(callback)
+	return btn
+
+func _pause_title(text: String, size: int = 30) -> Label:
+	var title := Label.new()
+	title.text = text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", size)
+	title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25))
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	title.add_theme_constant_override("shadow_offset_x", 2)
+	title.add_theme_constant_override("shadow_offset_y", 2)
+	return title
 
 func _build_pause_modal() -> void:
 	pause_modal = Panel.new()
@@ -1053,41 +1104,210 @@ func _build_pause_modal() -> void:
 	pause_modal.visible = false
 	pause_modal.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.0, 0.0, 0.0, 0.72)
-	pause_modal.add_theme_stylebox_override("panel", style)
+	pause_modal.add_theme_stylebox_override("panel", _pause_style(Color(0.0, 0.02, 0.05, 0.78), Color.TRANSPARENT, 0))
 	hud_root.add_child(pause_modal)
 
-	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(320.0, 0.0)
-	box.position = Vector2((hud_root.size.x - 320.0) * 0.5, hud_root.size.y * 0.22)
-	pause_modal.add_child(box)
+	pause_panel = Panel.new()
+	pause_panel.name = "PausePanel"
+	pause_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_panel.add_theme_stylebox_override("panel", _pause_style(Color(0.04, 0.08, 0.14, 0.97), Color(0.96, 0.76, 0.22, 0.85)))
+	pause_modal.add_child(pause_panel)
 
-	var title: Label = Label.new()
-	title.text = "⏸ ТАВАҚҚУФ"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
-	box.add_child(title)
+	# --- Намуди асосӣ ---
+	pause_main_view = VBoxContainer.new()
+	pause_main_view.name = "PauseMain"
+	pause_main_view.add_theme_constant_override("separation", 10)
+	pause_panel.add_child(pause_main_view)
+	pause_main_view.add_child(_pause_title("⏸ ТАВАҚҚУФ"))
+	pause_progress_label = Label.new()
+	pause_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_progress_label.add_theme_font_size_override("font_size", 15)
+	pause_progress_label.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+	pause_main_view.add_child(pause_progress_label)
+	pause_main_view.add_child(_pause_button("▶  ДАВОМ", Color(0.08, 0.45, 0.34), toggle_pause))
+	pause_main_view.add_child(_pause_button("РӮЙХАТИ МИССИЯҲО", Color(0.10, 0.34, 0.58), func() -> void: _show_pause_view("missions")))
+	pause_main_view.add_child(_pause_button("⚙  НАСТРОЙКА", Color(0.22, 0.26, 0.42), func() -> void: _show_pause_view("settings")))
+	pause_main_view.add_child(_pause_button("САБТ КАРДАН", Color(0.10, 0.36, 0.55), _on_save_pressed))
+	pause_main_view.add_child(_pause_button("🏠  МЕНЮИ АСОСӢ", Color(0.45, 0.30, 0.10), _on_pause_main_menu))
+	pause_main_view.add_child(_pause_button("✖  БАРОМАДАН АЗ БОЗӢ", Color(0.55, 0.16, 0.14), _on_pause_quit))
 
-	var entries: Array = [
-		["▶ ИДОМА", Color(0.10, 0.48, 0.39), toggle_pause],
-		["💾 САБТ КАРДАН", Color(0.10, 0.36, 0.55), _on_save_pressed],
-		["🏠 МЕНЮИ АСОСӢ", Color(0.45, 0.30, 0.10), _on_pause_main_menu],
-		["✖ БАРОМАДАН АЗ БОЗӢ", Color(0.62, 0.18, 0.16), _on_pause_quit],
-	]
-	for entry in entries:
-		var btn: Button = _make_button(String(entry[0]), entry[1], Vector2(320.0, 56.0))
-		btn.process_mode = Node.PROCESS_MODE_ALWAYS
-		btn.pressed.connect(entry[2])
-		box.add_child(btn)
+	# --- Рӯйхати 100 миссия ---
+	pause_missions_view = VBoxContainer.new()
+	pause_missions_view.name = "PauseMissions"
+	pause_missions_view.add_theme_constant_override("separation", 8)
+	pause_panel.add_child(pause_missions_view)
+	pause_missions_view.add_child(_pause_title("МИССИЯҲО", 24))
+	pause_mission_scroll = ScrollContainer.new()
+	pause_mission_scroll.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_mission_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pause_mission_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	pause_missions_view.add_child(pause_mission_scroll)
+	pause_mission_list = VBoxContainer.new()
+	pause_mission_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pause_mission_list.add_theme_constant_override("separation", 3)
+	pause_mission_scroll.add_child(pause_mission_list)
+	pause_missions_view.add_child(_pause_button("◀  БОЗГАШТ", Color(0.22, 0.26, 0.42), func() -> void: _show_pause_view("main")))
+
+	# --- Настройка (ID ва OFFLINE/ONLINE танҳо ҳамин ҷо, дар кунҷ) ---
+	pause_settings_view = VBoxContainer.new()
+	pause_settings_view.name = "PauseSettings"
+	pause_settings_view.add_theme_constant_override("separation", 10)
+	pause_panel.add_child(pause_settings_view)
+	pause_settings_view.add_child(_pause_title("⚙ НАСТРОЙКА", 24))
+	pause_master_slider = _pause_slider(pause_settings_view, "Садои умумӣ:", 0.0, 1.0, float(MainMenu.get_setting("master_volume", 0.8)))
+	pause_sfx_slider = _pause_slider(pause_settings_view, "Садои эффектҳо:", 0.0, 1.0, float(MainMenu.get_setting("sfx_volume", 0.9)))
+	pause_sens_slider = _pause_slider(pause_settings_view, "Ҳассосияти камера:", 0.5, 2.5, float(MainMenu.get_setting("sensitivity", 1.0)))
+	pause_shadows_check = CheckBox.new()
+	pause_shadows_check.text = "Сояҳои воқеии 3D"
+	pause_shadows_check.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_shadows_check.button_pressed = bool(MainMenu.get_setting("shadows", true))
+	pause_shadows_check.add_theme_font_size_override("font_size", 16)
+	pause_settings_view.add_child(pause_shadows_check)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pause_settings_view.add_child(spacer)
+	pause_settings_view.add_child(_pause_button("САБТ ВА БОЗГАШТ", Color(0.08, 0.45, 0.34), _save_pause_settings))
+	pause_mode_label = Label.new()
+	pause_mode_label.add_theme_font_size_override("font_size", 13)
+	pause_mode_label.add_theme_color_override("font_color", Color(0.65, 0.85, 0.65))
+	pause_panel.add_child(pause_mode_label)
+	pause_id_label = Label.new()
+	pause_id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pause_id_label.add_theme_font_size_override("font_size", 13)
+	pause_id_label.add_theme_color_override("font_color", Color(0.65, 0.75, 0.88))
+	pause_panel.add_child(pause_id_label)
+	_layout_pause()
+
+func _pause_slider(parent: VBoxContainer, text: String, min_v: float, max_v: float, value: float) -> HSlider:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", Color(0.90, 0.94, 1.0))
+	parent.add_child(label)
+	var slider := HSlider.new()
+	slider.process_mode = Node.PROCESS_MODE_ALWAYS
+	slider.min_value = min_v
+	slider.max_value = max_v
+	slider.step = 0.05
+	slider.value = value
+	slider.custom_minimum_size = Vector2(0.0, 30.0)
+	parent.add_child(slider)
+	return slider
+
+func _show_pause_view(view: String) -> void:
+	if pause_panel == null:
+		return
+	pause_main_view.visible = view == "main"
+	pause_missions_view.visible = view == "missions"
+	pause_settings_view.visible = view == "settings"
+	pause_mode_label.visible = view == "settings"
+	pause_id_label.visible = view == "settings"
+	if view == "main":
+		_refresh_pause_progress()
+	elif view == "missions":
+		_refresh_pause_missions()
+	elif view == "settings":
+		pause_master_slider.value = float(MainMenu.get_setting("master_volume", 0.8))
+		pause_sfx_slider.value = float(MainMenu.get_setting("sfx_volume", 0.9))
+		pause_sens_slider.value = float(MainMenu.get_setting("sensitivity", 1.0))
+		pause_shadows_check.button_pressed = bool(MainMenu.get_setting("shadows", true))
+		pause_id_label.text = "ID: %s" % PauseOnline.ensure_id(SaveManager.current_account)
+		pause_mode_label.text = "ONLINE" if PauseOnline.online_mode else "OFFLINE — танҳо"
+	_layout_pause()
+
+func _mission_progress() -> int:
+	var mm: Node = get_tree().get_first_node_in_group("mission_manager")
+	if mm == null:
+		return 1
+	return clampi(int(mm.get("next_mission")), 1, PauseCatalog.TOTAL + 1)
+
+func _refresh_pause_progress() -> void:
+	if pause_progress_label == null:
+		return
+	var next_mission: int = _mission_progress()
+	if next_mission > PauseCatalog.TOTAL:
+		pause_progress_label.text = "🏆 100 миссия тамом — миссияҳои беохир"
+	else:
+		var data: Dictionary = PauseCatalog.get_mission(next_mission)
+		pause_progress_label.text = "Миссияи №%d/100 — %s" % [next_mission, String(data.get("title", ""))]
+
+func _refresh_pause_missions() -> void:
+	if pause_mission_list == null:
+		return
+	for child in pause_mission_list.get_children():
+		child.queue_free()
+	var next_mission: int = _mission_progress()
+	for data in PauseCatalog.all_missions():
+		var number: int = int(data["number"])
+		if (number - 1) % 10 == 0:
+			var chapter := Label.new()
+			chapter.text = "— %s —" % String(data["chapter_name"])
+			chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			chapter.add_theme_font_size_override("font_size", 14)
+			chapter.add_theme_color_override("font_color", Color(0.45, 0.80, 1.0))
+			pause_mission_list.add_child(chapter)
+		var row := Label.new()
+		row.custom_minimum_size = Vector2(0.0, 24.0)
+		row.add_theme_font_size_override("font_size", 14)
+		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if number < next_mission:
+			row.text = "✓  №%d — %s" % [number, String(data["title"])]
+			row.add_theme_color_override("font_color", Color(0.45, 0.90, 0.50))
+		elif number == next_mission:
+			row.text = "▶  №%d — %s  (ҷӯра: %s)" % [number, String(data["title"]), String(data["giver"])]
+			row.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25))
+		else:
+			row.text = "•  №%d — %s" % [number, String(data["title"])]
+			row.add_theme_color_override("font_color", Color(0.55, 0.60, 0.68))
+		pause_mission_list.add_child(row)
+	# Ба миссияи ҳозира ғелон
+	await get_tree().process_frame
+	if pause_mission_scroll != null and is_instance_valid(pause_mission_scroll):
+		pause_mission_scroll.scroll_vertical = maxi(0, (next_mission - 3) * 27)
+
+func _save_pause_settings() -> void:
+	var config := ConfigFile.new()
+	config.load(MainMenu.SETTINGS_PATH)
+	config.set_value("settings", "master_volume", pause_master_slider.value)
+	config.set_value("settings", "sfx_volume", pause_sfx_slider.value)
+	config.set_value("settings", "sensitivity", pause_sens_slider.value)
+	config.set_value("settings", "shadows", pause_shadows_check.button_pressed)
+	config.save(MainMenu.SETTINGS_PATH)
+	MainMenu.apply_audio_settings()
+	if is_instance_valid(player):
+		player.mouse_sensitivity = 0.0028 * pause_sens_slider.value
+		player.touch_sensitivity = 0.0045 * pause_sens_slider.value
+	for light in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		(light as DirectionalLight3D).shadow_enabled = pause_shadows_check.button_pressed
+	_show_pause_view("main")
+
+func _layout_pause() -> void:
+	if pause_panel == null or hud_root == null:
+		return
+	var available: Vector2 = hud_root.size
+	if available.x < 10.0:
+		available = get_viewport().get_visible_rect().size
+	var w: float = minf(560.0, available.x - 24.0)
+	var h: float = minf(620.0, available.y - 24.0)
+	pause_panel.size = Vector2(w, h)
+	pause_panel.position = Vector2((available.x - w) * 0.5, (available.y - h) * 0.5)
+	for view in [pause_main_view, pause_missions_view, pause_settings_view]:
+		if view != null:
+			view.position = Vector2(22.0, 18.0)
+			# Настройка: поён барои ID/OFFLINE дар кунҷ ҷой мемонад
+			view.size = Vector2(w - 44.0, h - 72.0 if view == pause_settings_view else h - 36.0)
+	if pause_mode_label != null:
+		pause_mode_label.position = Vector2(22.0, h - 30.0)
+		pause_mode_label.size = Vector2(w * 0.45, 20.0)
+	if pause_id_label != null:
+		pause_id_label.position = Vector2(w * 0.52, h - 30.0)
+		pause_id_label.size = Vector2(w * 0.48 - 22.0, 20.0)
 
 func _on_pause_main_menu() -> void:
 	if is_instance_valid(player):
 		var mm: Node = get_tree().get_first_node_in_group("mission_manager")
 		SaveManager.save_game(player, mm, false)
+	is_paused = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://UI/MainMenu/MainMenu.tscn")
@@ -1163,6 +1383,7 @@ func _layout_controls() -> void:
 	if radar != null:
 		radar.position = Vector2(18.0, 64.0)
 
+	_layout_pause()
 	var setup_y: float = clampf(available.y * 0.12, 75.0, 110.0)
 	var setup_x: float = 160.0
 	if edit_button != null:
