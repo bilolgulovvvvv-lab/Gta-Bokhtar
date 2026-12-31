@@ -654,34 +654,38 @@ func _create_towers(map_loaded: bool) -> void:
 		[Vector3(-40.0, 0.0, -110.0), 66.0], [Vector3(45.0, 0.0, 110.0), 45.0],
 	]
 	var roof_mat := _standard_material(Color(0.30, 0.27, 0.25), 0.95, 0.0)
+	# Витринаи ошёнаи якум ҳам шишаи кабуд аст, на тахтаи зарди равшан:
+	# рӯзона мағоза аз шиша дида мешавад, мисли биноҳои Душанбе
 	var shop_mat := StandardMaterial3D.new()
-	shop_mat.albedo_color = Color(1.0, 0.82, 0.50)
-	shop_mat.emission_enabled = true
-	shop_mat.emission = Color(1.0, 0.72, 0.38)
-	shop_mat.emission_energy_multiplier = 1.6
-	shop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shop_mat.albedo_color = Color(0.30, 0.48, 0.64)
+	shop_mat.metallic = 0.65
+	shop_mat.metallic_specular = 1.0
+	shop_mat.roughness = 0.14
 	for i in range(spots.size()):
 		var pos: Vector3 = spots[i][0]
 		var height: float = spots[i][1]
 		# Фасади шишагӣ: панелҳои шиша бо чорчӯбаи металлӣ; ҳар панел
 		# каме дигарранг аст, то акс зинда шавад. Emission — ҳуҷраҳои равшан
 		var img := Image.create(128, 256, false, Image.FORMAT_RGBA8)
-		var emit := Image.create(128, 256, false, Image.FORMAT_RGBA8)
 		var tint: Color = glass_tints[i % glass_tints.size()]
-		img.fill(Color(0.55, 0.60, 0.65)) # чорчӯбаи металлӣ байни панелҳо
-		emit.fill(Color.BLACK)
+		img.fill(Color(0.20, 0.26, 0.33)) # чорчӯбаи торики металлӣ байни панелҳо
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 42 + i * 17
 		for floor_i in range(24):
 			for col in range(8):
-				var lit: bool = rng.randf() < 0.07
+				# Рӯзона тирезаи зард нест: баъзе панелҳо танҳо каме
+				# равшантар — парда/ҳуҷраи паси шиша, бе emission-и зард
+				var curtained: bool = rng.randf() < 0.10
 				var rect := Rect2i(1 + col * 16, 1 + floor_i * 10, 14, 8)
 				var pane: Color = tint.lightened(rng.randf_range(-0.10, 0.14))
 				# Панелҳои боло равшантар — акси осмони кабуд, поён ториктар
 				pane = pane.lerp(Color(0.75, 0.85, 0.95), 0.35 * (1.0 - float(floor_i) / 24.0))
-				img.fill_rect(rect, Color(0.85, 0.58, 0.28) if lit else pane)
-				if lit:
-					emit.fill_rect(rect, Color(1.0, 0.78, 0.42))
+				if curtained:
+					pane = pane.lerp(Color(0.78, 0.84, 0.88), 0.45)
+				img.fill_rect(rect, pane)
+				# Дурахши диагоналӣ дар ҳар панел — акси офтоб дар шиша
+				var sheen := Rect2i(rect.position.x + 2, rect.position.y + 1, 5, 2)
+				img.fill_rect(sheen, pane.lerp(Color.WHITE, 0.35))
 		var tower := MeshInstance3D.new()
 		tower.name = "Tower%d" % i
 		var box := BoxMesh.new()
@@ -689,11 +693,8 @@ func _create_towers(map_loaded: bool) -> void:
 		tower.mesh = box
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = ImageTexture.create_from_image(img)
-		mat.emission_enabled = true
-		mat.emission = Color.WHITE
-		mat.emission_texture = ImageTexture.create_from_image(emit)
-		mat.emission_energy_multiplier = 0.7
-		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY # ADD дар Compatibility фаса­дро сафед мекунад
+		# Emission нест: рӯзона фасад танҳо шишаи кабуди оинагӣ аст
+		mat.emission_enabled = false
 		# Оина: металлики баланд + roughness паст = акси осмон ва офтоб
 		mat.metallic = 0.90
 		mat.metallic_specular = 1.0
