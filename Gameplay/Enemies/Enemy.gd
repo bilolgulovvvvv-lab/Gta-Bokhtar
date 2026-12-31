@@ -90,11 +90,7 @@ func _physics_process(delta: float) -> void:
 
 	shoot_timer = maxf(shoot_timer - delta, 0.0)
 
-	if is_instance_valid(target_player) and not target_player.visible:
-		# Агар бозигар дар мошин бошад ё пинҳон шавад
-		_process_patrol(delta)
-		move_and_slide()
-		return
+	# Бозигар дар мошин бошад ҳам ҳадаф аст: мошинро таъқиб ва тир мезанем
 
 	if is_police and is_instance_valid(target_player):
 		_process_police_officer(delta)
@@ -102,7 +98,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if is_instance_valid(target_player):
-		var dist_to_player: float = global_position.distance_to(target_player.global_position)
+		var dist_to_player: float = global_position.distance_to(_target_position())
 		if dist_to_player <= attack_range:
 			current_state = State.ATTACK
 		elif dist_to_player <= aggro_range or current_state == State.CHASE:
@@ -140,10 +136,15 @@ func _process_patrol(delta: float) -> void:
 		if anim_player != null and anim_player.current_animation != "walk":
 			anim_player.play("walk")
 
+func _target_position() -> Vector3:
+	if is_instance_valid(target_player) and is_instance_valid(target_player.current_vehicle):
+		return target_player.current_vehicle.global_position
+	return target_player.global_position if is_instance_valid(target_player) else global_position
+
 func _process_chase(delta: float) -> void:
 	if not is_instance_valid(target_player):
 		return
-	var diff: Vector3 = target_player.global_position - global_position
+	var diff: Vector3 = _target_position() - global_position
 	diff.y = 0.0
 	var dir: Vector3 = diff.normalized()
 	velocity.x = dir.x * run_speed
@@ -160,7 +161,7 @@ func _process_attack(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, 0.0, 14.0 * delta)
 
 	# Рӯ ба сӯи қаҳрамон гардондан
-	var diff: Vector3 = target_player.global_position - global_position
+	var diff: Vector3 = _target_position() - global_position
 	diff.y = 0.0
 	var target_angle: float = atan2(-diff.x, -diff.z)
 	rotation.y = lerp_angle(rotation.y, target_angle, 14.0 * delta)
@@ -185,13 +186,17 @@ func _fire_at_player() -> void:
 	# Рентген (Raycast) ба сӯи қаҳрамон
 	if is_instance_valid(target_player):
 		var ray_origin: Vector3 = global_position + Vector3(0.0, 1.4, 0.0)
-		var ray_target: Vector3 = target_player.global_position + Vector3(0.0, 1.2, 0.0)
+		var ray_target: Vector3 = _target_position() + Vector3(0.0, 1.2, 0.0)
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_origin, ray_target)
 		query.exclude = [get_rid()]
 		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		var collider: Object = hit.get("collider") as Object
 		if collider == target_player:
 			target_player.take_damage(damage_per_shot)
+		elif is_instance_valid(target_player.current_vehicle) and collider == target_player.current_vehicle:
+			# Тир ба мошин: мошин вайрон мешавад, бозигар каме осеб мебинад
+			target_player.current_vehicle.take_damage(damage_per_shot * 1.5)
+			target_player.take_damage(damage_per_shot * 0.35)
 
 func _process_police_officer(delta: float) -> void:
 	var wanted: int = target_player.wanted_level
@@ -199,7 +204,7 @@ func _process_police_officer(delta: float) -> void:
 		current_state = State.PATROL
 		_process_patrol(delta)
 		return
-	var dist: float = global_position.distance_to(target_player.global_position)
+	var dist: float = global_position.distance_to(_target_position())
 	if wanted <= 2:
 		# 1–2 ситора: давида меояд ва дастгир мекунад, тир намепаронад
 		if dist < arrest_distance and target_player.current_vehicle == null:
