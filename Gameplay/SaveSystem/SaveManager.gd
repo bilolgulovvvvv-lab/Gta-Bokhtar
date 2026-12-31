@@ -77,6 +77,8 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 			"owned_vehicles": player.owned_vehicle_ids.duplicate()
 		},
 		"missions": {
+			# Рақами миссияи навбатӣ 1..100 (101 = ҳикоя тамом); фаъол бошад — ҳамон рақам
+			"mission_number": clampi(int(mission_mgr.current_mission) if (mission_mgr != null and bool(mission_mgr.mission_active)) else (int(mission_mgr.next_mission) if (mission_mgr != null and "next_mission" in mission_mgr) else 1), 1, 101),
 			"current_mission": int(mission_mgr.current_mission) if (mission_mgr != null and "current_mission" in mission_mgr) else 0,
 			"mission_active": bool(mission_mgr.mission_active) if (mission_mgr != null and "mission_active" in mission_mgr) else false,
 			"mission_timer": float(mission_mgr.mission_timer) if (mission_mgr != null and "mission_timer" in mission_mgr) else 0.0,
@@ -156,8 +158,13 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 
 	var mission_data: Variant = data.get("missions", {})
 	if mission_mgr is MissionManager and mission_data is Dictionary:
+		# Рақами миссияро ба MissionManager бармегардонем (save-и кӯҳна: current+1)
+		var mission_number: int = int(mission_data.get("mission_number", 0))
+		if mission_number <= 0:
+			var legacy: int = int(mission_data.get("current_mission", 0))
+			mission_number = legacy if bool(mission_data.get("mission_active", false)) else legacy + 1
 		mission_mgr.call("restore_progress",
-			int(mission_data.get("current_mission", 0)),
+			clampi(mission_number, 1, 101),
 			bool(mission_data.get("mission_active", false)),
 			float(mission_data.get("mission_timer", 0.0)),
 			bool(mission_data.get("story_complete", false)),
