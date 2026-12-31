@@ -353,11 +353,8 @@ var selected_control: String = ""
 var active_touch_index: int = -1
 var dragging_mouse: bool = false
 var drag_offset: Vector2 = Vector2.ZERO
-var size_down_button: Button
-var size_up_button: Button
 var done_button: Button
 var edit_button: Button
-var layout_label: Label
 
 func _ready() -> void:
 	layer = 10
@@ -423,14 +420,12 @@ func _process(delta: float) -> void:
 	# Кнопкаҳо мисли GTA: дар мошин танҳо ронандагӣ, дар роҳ — пиёда
 	if is_instance_valid(player):
 		var driving: bool = player.current_vehicle != null
-		# Дар LAYOUT ҳама кнопкаҳо дида мешаванд, то ҳар кадомашро бурдан ва
-		# хурду калон кардан шавад (ҳам пиёда, ҳам мошин)
 		for key in ["run", "jump", "crouch", "fire", "weapon", "joystick"]:
 			if controls.has(key):
-				(controls[key] as Control).visible = layout_mode or not driving
+				(controls[key] as Control).visible = not driving
 		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake"]:
 			if controls.has(key):
-				(controls[key] as Control).visible = layout_mode or driving
+				(controls[key] as Control).visible = driving
 		if speedometer != null:
 			speedometer.visible = driving
 			if driving:
@@ -495,9 +490,6 @@ func _input(event: InputEvent) -> void:
 
 	if event is InputEventScreenTouch:
 		if event.pressed and active_touch_index == -1:
-			# SIZE +/− ва DONE-ро пахш кардан интихобро гум накунад
-			if _over_layout_widgets(event.position):
-				return
 			_begin_drag(event.position)
 			if selected_control != "":
 				active_touch_index = event.index
@@ -511,8 +503,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and not dragging_mouse:
-			if _over_layout_widgets(event.position):
-				return
 			_begin_drag(event.position)
 			dragging_mouse = selected_control != ""
 			if dragging_mouse:
@@ -686,25 +676,8 @@ func _build_hud() -> void:
 	edit_button.pressed.connect(_toggle_layout_mode)
 	hud_root.add_child(edit_button)
 
-	size_down_button = _make_button("SIZE −", Color(0.08, 0.18, 0.28), Vector2(92.0, 44.0), true, 17, 0.75)
-	size_down_button.pressed.connect(_change_selected_scale.bind(-0.1))
-	hud_root.add_child(size_down_button)
 
-	size_up_button = _make_button("SIZE +", Color(0.08, 0.18, 0.28), Vector2(92.0, 44.0), true, 17, 0.75)
-	size_up_button.pressed.connect(_change_selected_scale.bind(0.1))
-	hud_root.add_child(size_up_button)
-
-	layout_label = Label.new()
-	layout_label.name = "LayoutLabel"
-	layout_label.text = "Кнопкаро интихоб кун"
-	layout_label.add_theme_font_size_override("font_size", 17)
-	layout_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.35))
-	layout_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	layout_label.add_theme_constant_override("outline_size", 6)
-	layout_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_root.add_child(layout_label)
-
-	done_button = _make_button("DONE", Color(0.10, 0.48, 0.39), Vector2(80.0, 44.0), true, 15, 0.75)
+	done_button = _make_button("DONE", Color(0.10, 0.48, 0.39), Vector2(70.0, 36.0))
 	done_button.pressed.connect(_save_and_close_layout)
 	hud_root.add_child(done_button)
 	_set_layout_widgets_visible(false)
@@ -1126,14 +1099,6 @@ func _layout_controls() -> void:
 			base_size = Vector2(button_size * 0.78, button_size * 0.78)
 		var scale_value: float = scales.get(key, 1.0)
 		control.size = base_size * scale_value
-		# Навишта ҳам бо кнопка калону хурд шавад
-		if control is Button:
-			var base_font: int = 12
-			if key in ["steer_left", "steer_right"]:
-				base_font = 44
-			elif key in ["gas", "pedal_brake"]:
-				base_font = 26
-			(control as Button).add_theme_font_size_override("font_size", int(roundf(base_font * scale_value)))
 		var ratio: Vector2 = positions.get(key, DEFAULT_POSITIONS.get(key, Vector2(0.5, 0.5)))
 		var max_position: Vector2 = (available - control.size).max(Vector2.ZERO)
 		control.position = Vector2(max_position.x * ratio.x, max_position.y * ratio.y)
@@ -1161,14 +1126,8 @@ func _layout_controls() -> void:
 	var setup_x: float = 160.0
 	if edit_button != null:
 		edit_button.position = Vector2(setup_x, setup_y)
-	if size_down_button != null:
-		size_down_button.position = Vector2(setup_x + 108.0, setup_y)
-	if size_up_button != null:
-		size_up_button.position = Vector2(setup_x + 208.0, setup_y)
 	if done_button != null:
-		done_button.position = Vector2(setup_x + 308.0, setup_y)
-	if layout_label != null:
-		layout_label.position = Vector2(setup_x, setup_y + 48.0)
+		done_button.position = Vector2(setup_x + 268.0, setup_y)
 
 func _add_game_control(key: String, control: Control) -> void:
 	control.name = key.capitalize()
@@ -1300,44 +1259,18 @@ func _toggle_layout_mode() -> void:
 	layout_mode = not layout_mode
 	selected_control = ""
 	_set_layout_widgets_visible(layout_mode)
-	_refresh_layout_selection()
 
 func _set_layout_widgets_visible(vis: bool) -> void:
-	size_down_button.visible = vis
-	size_up_button.visible = vis
 	done_button.visible = vis
-	if layout_label != null:
-		layout_label.visible = vis
-	# Дар LAYOUT кнопка интихоб мешавад, амалаш (FIRE ва ғ.) иҷро намешавад
-	for key in controls:
-		(controls[key] as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE if vis else Control.MOUSE_FILTER_STOP
-
-func _over_layout_widgets(pointer_position: Vector2) -> bool:
-	for widget in [edit_button, size_down_button, size_up_button, done_button]:
-		if widget != null and widget.visible and widget.get_global_rect().has_point(pointer_position):
-			return true
-	return false
-
-func _refresh_layout_selection() -> void:
-	for key in controls:
-		(controls[key] as Control).modulate = Color(1.35, 1.2, 0.55) if key == selected_control else Color.WHITE
-	if layout_label != null:
-		if selected_control == "":
-			layout_label.text = "Кнопкаро интихоб кун, баъд SIZE +/−"
-		else:
-			layout_label.text = "%s: %d%%" % [selected_control.to_upper(), int(roundf(float(scales.get(selected_control, 1.0)) * 100.0))]
 
 func _begin_drag(pointer_position: Vector2) -> void:
 	selected_control = ""
-	var keys: Array = controls.keys()
-	keys.reverse()
-	for key in keys:
+	for key in controls:
 		var control: Control = controls[key]
-		if control.visible and control.get_global_rect().has_point(pointer_position):
+		if control.get_global_rect().has_point(pointer_position):
 			selected_control = key
 			drag_offset = pointer_position - control.global_position
-			break
-	_refresh_layout_selection()
+			return
 
 func _drag_control(pointer_position: Vector2) -> void:
 	if selected_control == "" or not controls.has(selected_control):
@@ -1349,13 +1282,6 @@ func _drag_control(pointer_position: Vector2) -> void:
 		control.position.x / maxf(max_position.x, 1.0),
 		control.position.y / maxf(max_position.y, 1.0)
 	)
-
-func _change_selected_scale(amount: float) -> void:
-	if selected_control == "":
-		return
-	scales[selected_control] = clampf(scales.get(selected_control, 1.0) + amount, 0.6, 1.8)
-	_layout_controls()
-	_refresh_layout_selection()
 
 func _save_and_close_layout() -> void:
 	var config: ConfigFile = ConfigFile.new()
@@ -1369,7 +1295,6 @@ func _save_and_close_layout() -> void:
 	layout_mode = false
 	selected_control = ""
 	_set_layout_widgets_visible(false)
-	_refresh_layout_selection()
 
 func _load_layout() -> void:
 	var config: ConfigFile = ConfigFile.new()
@@ -1385,4 +1310,4 @@ func _load_layout() -> void:
 		if saved_position is Vector2:
 			positions[key] = saved_position.clamp(Vector2.ZERO, Vector2.ONE)
 		if saved_scale is float or saved_scale is int:
-			scales[key] = clampf(float(saved_scale), 0.6, 1.8)
+			scales[key] = clampf(float(saved_scale), 0.7, 1.6)
