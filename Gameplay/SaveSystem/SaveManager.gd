@@ -61,6 +61,8 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 		"timestamp": Time.get_datetime_string_from_system(),
 		"player": {
 			"cash": player.cash,
+			"stamina": player.stamina,
+			"respect": player.respect,
 			"health": player.health,
 			"armor": player.armor,
 			"wanted_level": player.wanted_level,
@@ -124,6 +126,8 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 	var p_data: Dictionary = data.get("player", {})
 
 	if p_data.has("cash"): player.cash = int(p_data["cash"])
+	if p_data.has("stamina"): player.stamina = clampf(float(p_data["stamina"]), 0.0, player.max_stamina)
+	if p_data.has("respect"): player.respect = maxi(int(p_data["respect"]), 0)
 	if p_data.has("health"): player.health = float(p_data["health"])
 	if p_data.has("armor"): player.armor = float(p_data["armor"])
 	if p_data.has("wanted_level"):

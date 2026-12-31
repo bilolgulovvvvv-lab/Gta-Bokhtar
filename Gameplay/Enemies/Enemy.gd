@@ -242,6 +242,8 @@ func take_damage(amount: float) -> void:
 		# Мукофот: Пул ва тир барои қаҳрамон
 		if is_instance_valid(target_player):
 			target_player.cash += randi_range(150, 320)
+			if not is_police:
+				target_player.add_respect(2)
 			if target_player.has_method("add_ammo"):
 				target_player.add_ammo(target_player.current_weapon, 20)
 		var mm: Node = get_tree().get_first_node_in_group("mission_manager")

@@ -16,12 +16,12 @@ const VEHICLE_CATALOG: Array[Dictionary] = [
 	{"id": "bokhtar_sedan", "name": "Bokhtar Sedan", "price": 1500, "model": "res://Gameplay/Vehicles/realistic-modern-car.glb"},
 	{"id": "red_sport", "name": "Red Sport", "price": 2600, "model": "res://Gameplay/Vehicles/red-sports-car.glb"},
 	{"id": "black_sport", "name": "Black Sport", "price": 2800, "model": "res://Gameplay/Vehicles/black-sports-car.glb"},
-	{"id": "gullwing", "name": "Gullwing Supercar", "price": 4200, "model": "res://Gameplay/Vehicles/gullwing-door-supercar.glb"},
-	{"id": "gt_racer", "name": "GT Racer", "price": 5000, "model": "res://Gameplay/Vehicles/gt-race-car.glb"},
-	{"id": "supra", "name": "Toyota Supra", "price": 6500, "model": "res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb"},
-	{"id": "porsche_911", "name": "Porsche 911", "price": 8000, "model": "res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb"},
-	{"id": "mclaren_f1", "name": "McLaren F1", "price": 12000, "model": "res://Gameplay/Vehicles/mclaren_f1_1993_by_alex.ka..glb"},
-	{"id": "spy_hypersport", "name": "Spy Hypersport", "price": 15000, "model": "res://Gameplay/Vehicles/spy-hypersport.glb"},
+	{"id": "gullwing", "name": "Gullwing Supercar", "price": 4200, "model": "res://Gameplay/Vehicles/gullwing-door-supercar.glb", "respect": 100},
+	{"id": "gt_racer", "name": "GT Racer", "price": 5000, "model": "res://Gameplay/Vehicles/gt-race-car.glb", "respect": 100},
+	{"id": "supra", "name": "Toyota Supra", "price": 6500, "model": "res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb", "respect": 300},
+	{"id": "porsche_911", "name": "Porsche 911", "price": 8000, "model": "res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb", "respect": 300},
+	{"id": "mclaren_f1", "name": "McLaren F1", "price": 12000, "model": "res://Gameplay/Vehicles/mclaren_f1_1993_by_alex.ka..glb", "respect": 800},
+	{"id": "spy_hypersport", "name": "Spy Hypersport", "price": 15000, "model": "res://Gameplay/Vehicles/spy-hypersport.glb", "respect": 1800},
 ]
 
 class ShopLocation:
@@ -231,6 +231,8 @@ func buy_vehicle(vehicle_id: String) -> bool:
 	if entry.is_empty():
 		return false
 	var price: int = int(entry["price"])
+	if player.respect < int(entry.get("respect", 0)):
+		return false
 	if player.cash < price:
 		return false
 

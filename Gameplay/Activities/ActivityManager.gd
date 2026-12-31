@@ -568,6 +568,7 @@ func _update_job(delta: float) -> void:
 						pay += 400
 						_banner("🚑 5 ҶОНИ НАҶОТЁФТА!", "Бонус +400 смн. Ҳамагӣ беморон: %d" % ambulance_patients)
 				player.cash += pay
+				player.add_respect(2)
 				shift_earned += pay
 				_hint("+%d смн (бонуси суръат %d смн)" % [pay, bonus])
 				_next_pickup()
@@ -817,6 +818,8 @@ func _finish_race(finished: bool, reason: String) -> void:
 			2: prize = int(float(data["prize"]) * 0.35)
 			3: prize = int(data["fee"])
 	player.cash += prize
+	if finished:
+		player.add_respect({1: 15, 2: 6, 3: 3}.get(place, 0))
 	if is_instance_valid(player.current_vehicle):
 		player.current_vehicle.hold_brake = false
 	activity = ""
@@ -991,6 +994,7 @@ func _end_contract(success: bool, reason: String) -> void:
 	var hud: Node = _hud()
 	if success:
 		player.cash += reward
+		player.add_respect(maxi(reward / 25, 4))
 		if hud != null and hud.has_method("show_mission_completed"):
 			hud.call("show_mission_completed", activity_title, reward)
 		add_message(String(contract.get("title", "")), "Раҳмат! %d смн ба ҳисоби шумо гузаронида шуд." % reward, {})

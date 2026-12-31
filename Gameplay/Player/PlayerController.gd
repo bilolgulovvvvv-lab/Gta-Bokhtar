@@ -32,6 +32,19 @@ enum WeaponType { FISTS, PISTOL, AK47, SHOTGUN }
 @export var armor: float = 50.0
 @export var cash: int = 2500
 @export var wanted_level: int = 0
+# Тавонмандӣ (Stamina) ва обрӯ (Respect) — мисли GTA San Andreas
+@export var max_stamina: float = 100.0
+var stamina: float = 100.0
+var exhausted: bool = false
+var stamina_regen_delay: float = 0.0
+const STAMINA_DRAIN: float = 16.0
+const STAMINA_REGEN: float = 11.0
+const STAMINA_JUMP_COST: float = 7.0
+var respect: int = 0
+const RESPECT_RANKS: Array = [
+	[0, "Навкор"], [100, "Ошнои маҳалла"], [300, "Бародари кӯча"],
+	[800, "Обрӯманд"], [1800, "Калони маҳалла"], [3500, "Шоҳи Бохтар"]
+]
 @export var current_weapon: WeaponType = WeaponType.PISTOL
 var owned_vehicle_ids: Array[String] = []
 
@@ -243,6 +256,8 @@ func jump() -> void:
 		mobile_jump_pressed = false
 	if jump_buffer_timer > 0.0 and coyote_timer > 0.0 and not is_crouching:
 		velocity.y = jump_velocity
+		stamina = maxf(stamina - STAMINA_JUMP_COST, 0.0)
+		stamina_regen_delay = 0.8
 		coyote_timer = 0.0
 		jump_buffer_timer = 0.0
 
@@ -264,6 +279,7 @@ func move(delta: float) -> void:
 
 	is_crouching = mobile_crouch_pressed or Input.is_key_pressed(KEY_CTRL)
 	is_running = (mobile_run_pressed or Input.is_key_pressed(KEY_SHIFT)) and not is_crouching
+	_update_stamina(delta, direction != Vector3.ZERO)
 
 	var target_speed: float = walk_speed
 	if is_crouching:
@@ -459,11 +475,61 @@ func take_damage(amount: float) -> void:
 	if health <= 0.0:
 		_on_player_died()
 
+func _update_stamina(delta: float, moving: bool) -> void:
+	if exhausted and stamina >= max_stamina * 0.3:
+		exhausted = false
+	if exhausted:
+		is_running = false
+	if is_running and moving:
+		stamina = maxf(stamina - STAMINA_DRAIN * delta, 0.0)
+		stamina_regen_delay = 1.0
+		if stamina <= 0.0:
+			exhausted = true
+			is_running = false
+			_hud_hint_banner("😮‍💨 ХАСТА ШУДЕД", "Каме дам гиред — тавонмандӣ барқарор мешавад.")
+	else:
+		stamina_regen_delay = maxf(stamina_regen_delay - delta, 0.0)
+		if stamina_regen_delay <= 0.0:
+			stamina = minf(stamina + STAMINA_REGEN * delta, max_stamina)
+
+func get_respect_rank() -> int:
+	var rank: int = 0
+	for i in range(RESPECT_RANKS.size()):
+		if respect >= int(RESPECT_RANKS[i][0]):
+			rank = i
+	return rank
+
+func get_respect_title() -> String:
+	return String(RESPECT_RANKS[get_respect_rank()][1])
+
+func get_next_rank_respect() -> int:
+	var rank: int = get_respect_rank()
+	if rank >= RESPECT_RANKS.size() - 1:
+		return respect
+	return int(RESPECT_RANKS[rank + 1][0])
+
+func add_respect(amount: int) -> void:
+	if amount == 0:
+		return
+	var old_rank: int = get_respect_rank()
+	respect = maxi(respect + amount, 0)
+	var new_rank: int = get_respect_rank()
+	if new_rank > old_rank:
+		_hud_hint_banner("⭐ ОБРӮИ НАВ: " + get_respect_title().to_upper(), "Мошинҳо ва миссияҳои нав кушода шуданд.")
+
+func _hud_hint_banner(title: String, text: String) -> void:
+	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+	if hud != null and hud.has_method("show_radio_banner"):
+		hud.call("show_radio_banner", title, text)
+
 func _on_player_died() -> void:
 	# Беморхонаи Бохтар (Respawn)
 	health = max_health
 	armor = 50.0
 	cash = maxi(cash - 100, 0)
+	stamina = max_stamina
+	exhausted = false
+	add_respect(-5)
 	wanted_level = 0
 	crime_cooldown_timer = 0.0
 	_teleport_to(respawn_position)
@@ -477,6 +543,7 @@ func get_arrested() -> void:
 	wanted_level = 0
 	crime_cooldown_timer = 0.0
 	cash = maxi(cash - 250, 0)
+	add_respect(-3)
 	health = max_health
 	armor = 25.0
 	_teleport_to(ARREST_POSITION)

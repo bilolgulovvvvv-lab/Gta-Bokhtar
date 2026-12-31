@@ -178,12 +178,31 @@ func _prompt_start_next_mission() -> void:
 	else:
 		start_mission(next_mission)
 
+# Обрӯ барои миссия = мукофот / 50. Ҳар боби нав (№11, 21, ... 91) танҳо
+# бо обрӯи кофӣ кушода мешавад: 85% обрӯи ҳамаи миссияҳои пешина.
+static func respect_for_reward(reward: int) -> int:
+	return maxi(reward / 50, 5)
+
+func required_respect(index: int) -> int:
+	if index <= 10 or (index - 1) % 10 != 0:
+		return 0
+	var total: int = 0
+	for n in range(1, index):
+		total += respect_for_reward(int(Catalog.get_mission(n).get("reward", 0)))
+	return int(float(total) * 0.85)
+
 func get_mission_count() -> int:
 	return Catalog.TOTAL
 
 func start_mission(index: int) -> void:
 	var data: Dictionary = Catalog.get_mission(index)
 	if data.is_empty():
+		return
+	var need: int = required_respect(index)
+	if player != null and player.respect < need:
+		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+		if hud != null and hud.has_method("show_radio_banner"):
+			hud.call("show_radio_banner", "🔒 ОБРӮ КАМ АСТ", "Барои ин миссия %d обрӯ лозим (ҳозир %d). Таксӣ, пойга ва шартномаҳоро иҷро кунед." % [need, player.respect])
 		return
 	current_mission = index
 	next_mission = index
@@ -354,6 +373,7 @@ func _complete_mission() -> void:
 	_clear_mission_targets()
 	if player != null:
 		player.cash += mission_reward
+		player.add_respect(respect_for_reward(mission_reward))
 	if endless_active:
 		endless_level += 1
 		endless_active = false
