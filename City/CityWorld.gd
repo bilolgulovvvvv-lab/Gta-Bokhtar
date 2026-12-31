@@ -1106,13 +1106,6 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			roof2.material_override = _standard_material(row_colors[bi].lightened(0.14), 0.9, 0.0)
 			roof2.position.y = bh * 0.5 + 0.1
 			bld.add_child(roof2)
-			var shop2 := MeshInstance3D.new()
-			var smesh2 := BoxMesh.new()
-			smesh2.size = Vector3(0.25, 2.4, 13.0)
-			shop2.mesh = smesh2
-			shop2.material_override = _standard_material(Color(0.30, 0.48, 0.62), 0.3, 0.2)
-			shop2.position = Vector3(-side_sign * 6.1, -bh * 0.5 + 1.3, 0.0)
-			bld.add_child(shop2)
 			var awn := MeshInstance3D.new()
 			var amesh := BoxMesh.new()
 			amesh.size = Vector3(0.9, 0.12, 13.4)
@@ -1136,25 +1129,79 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 						Vector3(0.09, 0.50, 2.45), Color(0.72, 0.80, 0.86))
 					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 1.05, slab_y + 0.62, cz),
 						Vector3(0.13, 0.08, 2.5), Color(0.92, 0.91, 0.87))
+			# Мағозаи шишагии ҳақиқӣ дар қабати якум: дохили гарми равшан,
+			# рафҳо бо мол, дар, чорчӯбаи торик ва цоколи сангӣ — на девори
+			# ҳамвори кабуд. Ҳама дар ҳамон MultiMesh, барои телефон сабук.
+			var ground_y: float = -bh * 0.5
+			var frame_c := Color(0.15, 0.17, 0.19)
+			var interior_cols: Array[Color] = [Color(0.98, 0.82, 0.56), Color(0.96, 0.76, 0.52), Color(0.93, 0.85, 0.64)]
+			var product_cols: Array[Color] = [Color(0.62, 0.34, 0.30), Color(0.38, 0.55, 0.40), Color(0.76, 0.62, 0.38), Color(0.42, 0.55, 0.70), Color(0.80, 0.78, 0.72)]
+			_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.10, ground_y + 0.18, 0.0),
+				Vector3(0.20, 0.36, 13.0), Color(0.46, 0.45, 0.43))
+			for bay in range(6):
+				var bay_z: float = -5.42 + float(bay) * 2.17
+				var is_door: bool = bay == 2
+				var panel_c: Color = Color(0.16, 0.34, 0.46) if is_door else interior_cols[(bi + bay) % interior_cols.size()]
+				_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.07, ground_y + 1.48, bay_z),
+					Vector3(0.14, 2.24, 1.95), panel_c)
+				if is_door:
+					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.18, ground_y + 1.48, bay_z),
+						Vector3(0.08, 2.24, 0.10), frame_c)
+					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.34, ground_y + 1.05, bay_z + 0.22),
+						Vector3(0.07, 0.52, 0.07), Color(0.85, 0.86, 0.88))
+					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.16, ground_y + 0.52, bay_z),
+						Vector3(0.06, 0.30, 1.80), Color(0.55, 0.57, 0.60))
+				else:
+					for shelf in range(3):
+						var shelf_y: float = ground_y + 0.78 + float(shelf) * 0.62
+						_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.17, shelf_y, bay_z),
+							Vector3(0.10, 0.07, 1.75), Color(0.42, 0.28, 0.18))
+						for p in range(5):
+							_detail_add(rtf, rcol, Transform3D.IDENTITY,
+								Vector3(face_x - side_sign * 0.18, shelf_y + 0.19, bay_z - 0.68 + float(p) * 0.34),
+								Vector3(0.12, 0.30, 0.20), product_cols[(bay + p + shelf + bi) % product_cols.size()])
+					# Тобиши шиша: тасмаи равшани нишеб болои витрина
+					_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.25, ground_y + 2.05, bay_z),
+						Vector3(0.04, 0.15, 1.45), Color(0.78, 0.90, 0.98), 0.45)
+			for m in range(7):
+				_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.13, ground_y + 1.42, -6.5 + float(m) * 2.17),
+					Vector3(0.22, 2.45, 0.14), frame_c)
+			_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.13, ground_y + 2.62, 0.0),
+				Vector3(0.22, 0.16, 13.1), frame_c)
+			_detail_add(rtf, rcol, Transform3D.IDENTITY, Vector3(face_x - side_sign * 0.13, ground_y + 0.38, 0.0),
+				Vector3(0.22, 0.10, 13.1), frame_c)
 			# Лавҳаи тоҷикӣ болои мағоза
 			var sign_board := MeshInstance3D.new()
 			var sb_mesh := BoxMesh.new()
 			sb_mesh.size = Vector3(0.18, 0.95, 9.0)
 			sign_board.mesh = sb_mesh
-			sign_board.material_override = _standard_material(Color(0.10, 0.28, 0.55), 0.5, 0.0)
+			sign_board.material_override = _standard_material(Color(0.94, 0.90, 0.82), 0.5, 0.0)
 			sign_board.position = Vector3(face_x - side_sign * 0.22, -bh * 0.5 + 3.55, 0.0)
 			bld.add_child(sign_board)
 			var sign_label := Label3D.new()
 			sign_label.text = row_signs[side_i * 3 + bi]
 			sign_label.font_size = 128
 			sign_label.pixel_size = 0.0045
-			sign_label.modulate = Color(1.0, 0.95, 0.80)
+			sign_label.modulate = [Color(0.62, 0.14, 0.11), Color(0.08, 0.42, 0.26), Color(0.08, 0.26, 0.58)][bi]
 			sign_label.outline_size = 12
-			sign_label.outline_modulate = Color(0.05, 0.10, 0.25)
+			sign_label.outline_modulate = Color(0.94, 0.90, 0.82)
 			sign_label.position = Vector3(face_x - side_sign * 0.36, -bh * 0.5 + 3.55, 0.0)
 			sign_label.double_sided = false
 			sign_label.rotation.y = -side_sign * PI * 0.5
 			bld.add_child(sign_label)
+			# Шишаи шаффофи витрина болои рафҳо — мағоза мисли мағоза дида шавад
+			var glass := MeshInstance3D.new()
+			var glass_mesh := BoxMesh.new()
+			glass_mesh.size = Vector3(0.05, 2.24, 12.9)
+			glass.mesh = glass_mesh
+			var glass_mat := StandardMaterial3D.new()
+			glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass_mat.albedo_color = Color(0.32, 0.54, 0.72, 0.46)
+			glass_mat.roughness = 0.12
+			glass_mat.metallic = 0.15
+			glass.material_override = glass_mat
+			glass.position = Vector3(face_x - side_sign * 0.28, ground_y + 1.48, 0.0)
+			bld.add_child(glass)
 			bld.add_child(_make_detail_multimesh("AvenueBalconies", rtf, rcol, row_detail_mat))
 	print("LAMPS ", lamps, " DASHES ", dashes, " ZEBRAS ", zebras)
 
@@ -1357,7 +1404,7 @@ func _draw_window_room(img: Image, emit: Image, wx: int, wy: int, rng: RandomNum
 	if lit:
 		wall = Color(0.92, 0.78, 0.52)
 	else:
-		wall = wall.lerp(Color(0.42, 0.52, 0.64), 0.20).lightened(0.08) # ранги шишаи рӯзона
+		wall = wall.lerp(Color(0.24, 0.46, 0.68), 0.48) # шишаи кабуди рӯзона мисли акси намуна
 	img.fill_rect(Rect2i(wx, wy, 26, 34), wall)
 	# Шифт ва фарш (перспективаи ҳуҷра)
 	img.fill_rect(Rect2i(wx, wy, 26, 4), wall.lightened(0.18))
@@ -1403,8 +1450,9 @@ func _draw_window_room(img: Image, emit: Image, wx: int, wy: int, rng: RandomNum
 		img.fill_rect(Rect2i(ox + 2, wy + 23, 1, 5), dark)
 	# Акси сабуки осмон дар шиша (ҳуҷраро намепӯшонад)
 	if not lit:
-		img.fill_rect(Rect2i(wx + 18, wy + 1, 5, 8), Color(0.72, 0.82, 0.90))
-		img.fill_rect(Rect2i(wx + 15, wy + 9, 4, 6), Color(0.62, 0.73, 0.84))
+		img.fill_rect(Rect2i(wx + 17, wy + 1, 6, 10), Color(0.62, 0.80, 0.94))
+		img.fill_rect(Rect2i(wx + 13, wy + 11, 5, 8), Color(0.48, 0.68, 0.88))
+		img.fill_rect(Rect2i(wx + 2, wy + 1, 4, 6), Color(0.55, 0.74, 0.90))
 
 func _facade_textures(base: Color, seed_value: int) -> Dictionary:
 	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
@@ -1445,7 +1493,7 @@ func _facade_textures(base: Color, seed_value: int) -> Dictionary:
 			_draw_window_room(img, emit, wx, wy, rng, lit)
 			height_img.fill_rect(Rect2i(wx, wy, 26, 34), Color(0.28, 0.28, 0.28))
 			# Парда дар баъзе тирезаҳо
-			if rng.randf() < 0.38:
+			if rng.randf() < 0.20:
 				var curtain_x: int = wx if rng.randf() < 0.5 else wx + 17
 				img.fill_rect(Rect2i(curtain_x, wy, 9, 34), Color(0.90, 0.85, 0.74))
 				img.fill_rect(Rect2i(curtain_x + 3, wy, 2, 34), Color(0.80, 0.74, 0.62))
@@ -1478,8 +1526,8 @@ func _create_box_city(map_loaded: bool) -> void:
 		return
 	await get_tree().physics_frame
 	var world: World3D = get_world_3d()
-	var wall_colors: Array[Color] = [Color(0.94, 0.88, 0.76), Color(0.88, 0.74, 0.60),
-		Color(0.80, 0.86, 0.92), Color(0.90, 0.80, 0.74), Color(0.84, 0.88, 0.78), Color(0.92, 0.84, 0.66)]
+	var wall_colors: Array[Color] = [Color(0.88, 0.76, 0.58), Color(0.82, 0.62, 0.48),
+		Color(0.68, 0.76, 0.86), Color(0.86, 0.68, 0.60), Color(0.74, 0.80, 0.66), Color(0.88, 0.74, 0.50)]
 	var awning_colors: Array[Color] = [Color(0.75, 0.22, 0.18), Color(0.16, 0.55, 0.34),
 		Color(0.15, 0.38, 0.72), Color(0.85, 0.55, 0.14), Color(0.55, 0.25, 0.60), Color(0.12, 0.55, 0.58)]
 	var balcony_colors: Array[Color] = [Color(0.88, 0.86, 0.80), Color(0.45, 0.62, 0.64),
@@ -1501,7 +1549,9 @@ func _create_box_city(map_loaded: bool) -> void:
 		mat.normal_enabled = true
 		mat.normal_texture = ImageTexture.create_from_image(normal_img)
 		mat.normal_scale = 0.9
-		mat.roughness = 0.85
+		mat.roughness = 0.62
+		mat.metallic = 0.06
+		mat.metallic_specular = 0.65
 		mat.texture_repeat = 1
 		facade_mats.append(mat)
 	var roof_mat := _standard_material(Color(0.32, 0.29, 0.27), 0.95, 0.0)
