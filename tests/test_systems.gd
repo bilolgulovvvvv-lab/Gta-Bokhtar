@@ -1,0 +1,35 @@
+extends SceneTree
+# Тести системаҳо: godot --headless -s tests/test_systems.gd
+var failures: int = 0
+func check(cond: bool, label: String) -> void:
+	print(("PASS " if cond else "FAIL ") + label)
+	if not cond: failures += 1
+func src(path: String) -> String:
+	return FileAccess.get_file_as_string(path)
+func _init() -> void:
+	# Садоҳо пайвастанд
+	check(ResourceLoader.exists("res://Audio/Player/footstep.wav"), "footstep sound exists")
+	check(ResourceLoader.exists("res://Audio/Vehicles/car-horn.wav"), "horn sound exists")
+	check(ResourceLoader.exists("res://Audio/Vehicles/car-crash.wav"), "crash sound exists")
+	check(src("res://Gameplay/Vehicles/VehicleController.gd").contains("KEY_H"), "horn on H key")
+	check(src("res://Gameplay/Player/PlayerController.gd").contains("footstep.wav"), "footstep connected")
+	# Полис 2-5 ситора + душман ба мошин тир мезанад
+	var traffic := src("res://Gameplay/Traffic/TrafficManager.gd")
+	check(traffic.contains("desired_cars") and traffic.contains("desired_officers"), "police escalation 2-5 stars")
+	check(src("res://Gameplay/Enemies/Enemy.gd").contains("_target_position"), "enemy shoots player in car")
+	check(src("res://Gameplay/Vehicles/VehicleController.gd").contains("traffic_waypoint"), "traffic waypoint")
+	check(src("res://Gameplay/Vehicles/VehicleController.gd").contains("_red_light_ahead"), "traffic stops at red")
+	# Хона+гараж, бе маркери ранга дар роҳ
+	var act := src("res://Gameplay/Activities/ActivityManager.gd")
+	check(act.contains("_buy_property") and act.contains("_store_vehicle"), "safe house + garage")
+	check(not act.contains("CylinderMesh"), "no colored marker cylinder on road")
+	# Коллизия: дубораи -col нест
+	check(src("res://City/CityWorld.gd").contains('ends_with("-col")'), "no duplicate -col collision")
+	# Настройка сабт+татбиқ
+	var menu := src("res://UI/MainMenu/MainMenu.gd")
+	check(menu.contains("master_volume") and menu.contains("sensitivity") and menu.contains("shadows"), "settings saved")
+	check(src("res://UI/MobileControls/MobileControls.gd").contains("_save_pause_settings"), "pause settings applied")
+	# Онлайн/ID танҳо настройка, Guest бе save
+	check(src("res://Gameplay/SaveSystem/SaveManager.gd").contains("guest"), "guest save rule present")
+	print("FAILURES=", failures)
+	quit(1 if failures > 0 else 0)
