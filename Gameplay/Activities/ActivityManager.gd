@@ -192,21 +192,7 @@ func _make_marker(pos: Vector3, color: Color, text: String, map_label: String, r
 	root.add_to_group("activity_markers")
 	root.set_meta("map_color", color)
 	root.set_meta("map_label", map_label)
-	var cyl: MeshInstance3D = MeshInstance3D.new()
-	var mesh: CylinderMesh = CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	cyl.mesh = mesh
-	cyl.position.y = height * 0.5
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.35)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cyl.material_override = mat
-	cyl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(cyl)
+	# Маркери ранга дар роҳ нест (қоидаи Geniye): танҳо миникарта ва навишта
 	if not text.is_empty():
 		var label: Label3D = Label3D.new()
 		label.text = text

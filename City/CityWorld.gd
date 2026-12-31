@@ -259,6 +259,11 @@ func _add_terrain_collision(map_root: Node) -> void:
 		var mesh_name: String = mesh_instance.name
 		if mesh_name.contains("_Water") or mesh_name.contains("_Glass") or mesh_name.contains("Flag_"):
 			continue
+		# Mesh-и "-col" аз импорти glTF аллакай коллизия дорад — дубораи вазнин насоз
+		if mesh_name.ends_with("-col") or mesh_name.contains("-col_") or mesh_name.contains("_col"):
+			continue
+		if mesh_instance.get_parent().get_node_or_null(mesh_name + "Collision") != null:
+			continue
 
 		var collision_body: StaticBody3D = StaticBody3D.new()
 		collision_body.name = mesh_instance.name + "Collision"
