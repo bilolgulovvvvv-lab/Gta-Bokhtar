@@ -18,6 +18,9 @@ var shadows_check: CheckBox
 var fog_check: CheckBox
 var plate_edit: LineEdit
 var plate_preview: Label
+var offline_btn: Button
+var online_btn: Button
+var online_note: Panel
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 
@@ -93,9 +96,30 @@ func _build_ui() -> void:
 	subtitle.add_theme_constant_override("shadow_offset_y", 2)
 	title_box.add_child(subtitle)
 
+	# Интихоби Offline / Online ва вуруди Guest
+	var mode_row: HBoxContainer = HBoxContainer.new()
+	mode_row.position = Vector2(80.0, 188.0)
+	mode_row.add_theme_constant_override("separation", 12)
+	add_child(mode_row)
+	offline_btn = _make_mode_button("OFFLINE", true)
+	offline_btn.pressed.connect(_on_offline_pressed)
+	mode_row.add_child(offline_btn)
+	online_btn = _make_mode_button("ONLINE", false)
+	online_btn.pressed.connect(_on_online_pressed)
+	mode_row.add_child(online_btn)
+
+	var guest_label: Label = Label.new()
+	guest_label.text = "Вуруд: GUEST — бе аккаунт, ҳамин ҳоло бозӣ кун"
+	guest_label.position = Vector2(80.0, 246.0)
+	guest_label.add_theme_font_size_override("font_size", 16)
+	guest_label.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
+	add_child(guest_label)
+
+	_build_online_note()
+
 	# Менюи тугмаҳои асосӣ
 	main_buttons_container = VBoxContainer.new()
-	main_buttons_container.position = Vector2(80.0, 240.0)
+	main_buttons_container.position = Vector2(80.0, 282.0)
 	main_buttons_container.add_theme_constant_override("separation", 14)
 	add_child(main_buttons_container)
 
@@ -113,6 +137,99 @@ func _build_ui() -> void:
 	_build_settings_panel()
 	_build_controls_panel()
 	_build_about_panel()
+
+func _make_mode_button(text: String, selected: bool) -> Button:
+	var btn: Button = Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(174.0, 48.0)
+	btn.add_theme_font_size_override("font_size", 20)
+	btn.focus_mode = Control.FOCUS_NONE
+	_style_mode_button(btn, selected)
+	btn.pressed.connect(_play_click)
+	return btn
+
+func _style_mode_button(btn: Button, selected: bool) -> void:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.30, 0.22, 0.05, 0.95) if selected else Color(0.08, 0.14, 0.22, 0.75)
+	style.corner_radius_top_left = 8
+	style.corner_radius_top_right = 8
+	style.corner_radius_bottom_left = 8
+	style.corner_radius_bottom_right = 8
+	style.border_width_left = 3
+	style.border_width_top = 3
+	style.border_width_right = 3
+	style.border_width_bottom = 3
+	style.border_color = Color(0.96, 0.76, 0.22) if selected else Color(0.38, 0.74, 0.96, 0.5)
+	btn.add_theme_stylebox_override("normal", style)
+	btn.add_theme_stylebox_override("hover", style)
+	btn.add_theme_stylebox_override("pressed", style)
+	btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35) if selected else Color(0.92, 0.95, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.35))
+
+func _build_online_note() -> void:
+	online_note = Panel.new()
+	online_note.position = Vector2(480.0, 240.0)
+	online_note.size = Vector2(460.0, 190.0)
+	online_note.visible = false
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.10, 0.16, 0.97)
+	style.corner_radius_top_left = 16
+	style.corner_radius_top_right = 16
+	style.corner_radius_bottom_left = 16
+	style.corner_radius_bottom_right = 16
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color(0.96, 0.76, 0.22, 0.6)
+	online_note.add_theme_stylebox_override("panel", style)
+	add_child(online_note)
+
+	var info: Label = Label.new()
+	info.position = Vector2(24.0, 20.0)
+	info.size = Vector2(412.0, 100.0)
+	info.text = "ONLINE ба зудӣ\nОнлайн бо дӯстон сервер мехоҳад.\nҲоло OFFLINE / GUEST бозӣ кун."
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 19)
+	online_note.add_child(info)
+
+	var btn_ok: Button = Button.new()
+	btn_ok.text = "ФАҲМИДАМ"
+	btn_ok.position = Vector2(24.0, 128.0)
+	btn_ok.size = Vector2(412.0, 44.0)
+	btn_ok.focus_mode = Control.FOCUS_NONE
+	btn_ok.add_theme_font_size_override("font_size", 17)
+	var ok_style: StyleBoxFlat = StyleBoxFlat.new()
+	ok_style.bg_color = Color(0.14, 0.26, 0.40, 0.95)
+	ok_style.corner_radius_top_left = 8
+	ok_style.corner_radius_top_right = 8
+	ok_style.corner_radius_bottom_left = 8
+	ok_style.corner_radius_bottom_right = 8
+	ok_style.border_width_left = 2
+	ok_style.border_width_top = 2
+	ok_style.border_width_right = 2
+	ok_style.border_width_bottom = 2
+	ok_style.border_color = Color(0.96, 0.76, 0.22, 0.7)
+	btn_ok.add_theme_stylebox_override("normal", ok_style)
+	btn_ok.add_theme_stylebox_override("hover", ok_style)
+	btn_ok.add_theme_stylebox_override("pressed", ok_style)
+	btn_ok.pressed.connect(func():
+		_play_click()
+		online_note.visible = false
+	)
+	online_note.add_child(btn_ok)
+
+func _on_offline_pressed() -> void:
+	_style_mode_button(offline_btn, true)
+	_style_mode_button(online_btn, false)
+	online_note.visible = false
+
+func _on_online_pressed() -> void:
+	# Онлайн ҳоло нест: сервер лозим, қалбакӣ нишон намедиҳем.
+	settings_panel.visible = false
+	controls_panel.visible = false
+	about_panel.visible = false
+	online_note.visible = true
 
 func _add_menu_button(text: String, callback: Callable) -> Button:
 	var btn: Button = Button.new()
@@ -346,16 +463,19 @@ func _on_new_game_pressed() -> void:
 	get_tree().change_scene_to_file("res://City/Main.tscn")
 
 func _on_settings_pressed() -> void:
+	online_note.visible = false
 	controls_panel.visible = false
 	about_panel.visible = false
 	settings_panel.visible = true
 
 func _on_controls_pressed() -> void:
+	online_note.visible = false
 	settings_panel.visible = false
 	about_panel.visible = false
 	controls_panel.visible = true
 
 func _on_about_pressed() -> void:
+	online_note.visible = false
 	settings_panel.visible = false
 	controls_panel.visible = false
 	about_panel.visible = true
