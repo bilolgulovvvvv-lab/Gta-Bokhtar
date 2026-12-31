@@ -913,12 +913,24 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 			holder.name = "GlbBuilding%d" % placed
 			var inst: Node = scenes[placed % scenes.size()].instantiate()
 			holder.add_child(inst)
+			add_child(holder)
+			# Поёни ҳақиқии ҳар модел аз AABB: навъҳои бе base поёнашон
+			# +0.1 болотар аст, бо base — 0. Як offset барои ҳама
+			# биноҳоро дар ҳаво мемонд (Geniye: «дар ҳаво мондаӣ»).
+			var local_aabb := AABB()
+			var have_aabb: bool = false
+			for node in inst.find_children("*", "MeshInstance3D", true, false):
+				var mi0 := node as MeshInstance3D
+				if mi0 != null and mi0.mesh != null:
+					var rel: Transform3D = holder.global_transform.affine_inverse() * mi0.global_transform
+					var box: AABB = rel * mi0.get_aabb()
+					local_aabb = box if not have_aabb else local_aabb.merge(box)
+					have_aabb = true
 			var sc: float = 6.0 # 12 м бар, 7.8 м чуқурӣ — қатор як хат монад
 			var sc_y: float = sc * rng.randf_range(0.92, 1.05)
 			holder.scale = Vector3(sc, sc_y, sc)
-			# GLB-ҳо y=-1..1 (марказ 0): бе бардоштан ним бино зери замин
-			# мемонд ва қатор пасти 2-ошёна дида мешуд. Поёнаш ба замин.
-			holder.position = Vector3(centre.x, gy + sc_y, centre.z)
+			# Поёни AABB аниқ ба болои сангфарш (gy+0.10): на ҳаво, на зери замин
+			holder.position = Vector3(centre.x, gy + 0.10 - local_aabb.position.y * sc_y, centre.z)
 			holder.rotation.y = float(spec[1]) # фасад аниқ ба кӯча, каҷ не
 			# Ранг каме гуногун
 			for node in inst.find_children("*", "MeshInstance3D", true, false):
@@ -933,12 +945,11 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 			var body := StaticBody3D.new()
 			var shape := CollisionShape3D.new()
 			var col := BoxShape3D.new()
-			col.size = Vector3(2.0, 2.0, 1.3) # айнан қадди GLB (-1..1)
+			col.size = local_aabb.size # коллизия айнан андозаи модел
 			shape.shape = col
-			shape.position.y = 0.0
+			shape.position = local_aabb.get_center()
 			body.add_child(shape)
 			holder.add_child(body)
-			add_child(holder)
 			# Сангфарш дар атрофи бино ва пеши фасад: алаф байни қаторҳо
 			# намонад, мисли кӯчаи реали тротуар то фасад мерасад.
 			# Канораш аз меҳвари роҳ 5.2 м дур — дар асфалт нест.
