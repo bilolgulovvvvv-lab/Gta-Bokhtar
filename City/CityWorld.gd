@@ -21,6 +21,7 @@ const PedestrianScript: GDScript = preload("res://Gameplay/Pedestrians/Pedestria
 const EnemyScript: GDScript = preload("res://Gameplay/Enemies/Enemy.gd")
 const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLight.gd")
 const OnlineManagerScript: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
+const DushanbeBuildingScript: GDScript = preload("res://City/Buildings/DushanbeBuilding.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
 	"res://Gameplay/Vehicles/red-sports-car.glb",
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_create_street_lamps_and_markings(map_loaded)
 	_create_towers(map_loaded)
 	_create_box_city(map_loaded)
+	_create_dushanbe_buildings(map_loaded)
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
 	_create_enemies(map_loaded)
@@ -785,6 +787,71 @@ func _create_towers(map_loaded: bool) -> void:
 		sign.position = Vector3(0.0, height * 0.28, -11.3)
 		sign.rotation.y = PI
 		tower.add_child(sign)
+
+func _create_dushanbe_buildings(map_loaded: bool) -> void:
+	# Модели мустақили бинои Душанбе (City/Buildings/DushanbeBuilding.gd):
+	# чанд нусха дар замини холӣ, пойгоҳ+5 м ҳошия бе роҳ/тротуар, рост
+	# ба кӯча (гардиш танҳо 0/90/180/270), каҷ не.
+	if not map_loaded:
+		return
+	await get_tree().physics_frame
+	var world: World3D = get_world_3d()
+	var shop_texts: Array[String] = ["МАҒОЗА", "КАФЕ", "ДОРУХОНА", "БОНК",
+		"РЕСТОРАН", "БОЗОР", "МЕҲМОНХОНА", "КИНО"]
+	var spots: Array = []
+	for gx in range(-130, 131, 26):
+		for gz in range(-130, 131, 26):
+			var c := Vector3(float(gx), 0.0, float(gz))
+			var dist: float = Vector2(c.x, c.z).length()
+			if dist < 48.0 or dist > 128.0:
+				continue
+			# Пеш ба марказ, вале гардиш танҳо ба 90° рост — каҷ не
+			var rot: float = round(atan2(c.x, c.z) / (PI * 0.5)) * PI * 0.5
+			spots.append([c, rot, 4 + int(dist / 26.0) % 4,
+				shop_texts[spots.size() % shop_texts.size()], dist])
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return float(a[4]) < float(b[4]))
+	var wall_colors: Array[Color] = [Color(0.88, 0.78, 0.62), Color(0.84, 0.70, 0.58),
+		Color(0.78, 0.82, 0.88), Color(0.88, 0.72, 0.64), Color(0.80, 0.84, 0.70)]
+	var accents: Array[Color] = [Color(0.16, 0.55, 0.34), Color(0.75, 0.22, 0.18),
+		Color(0.15, 0.38, 0.72), Color(0.85, 0.55, 0.14), Color(0.55, 0.25, 0.60)]
+	var placed: int = 0
+	var placed_at: Array[Vector3] = []
+	for i in range(spots.size()):
+		if placed >= 6:
+			break
+		var centre: Vector3 = spots[i][0]
+		var w: float = 18.0
+		var d: float = 12.0
+		var half: float = maxf(w, d) * 0.5 + 5.0
+		if not _clear_of_roads(world, centre, half):
+			continue
+		var clear: bool = true
+		for probe in [centre, centre + Vector3(half, 0, half), centre + Vector3(-half, 0, half),
+				centre + Vector3(half, 0, -half), centre + Vector3(-half, 0, -half)]:
+			var gy: float = _get_ground_height(probe, 99.0)
+			if gy > 1.6 or gy < -1.0:
+				clear = false
+		for other in placed_at:
+			if Vector2(centre.x - other.x, centre.z - other.z).length() < 34.0:
+				clear = false
+		if not clear:
+			continue
+		var building: Node3D = DushanbeBuildingScript.new()
+		building.name = "DushanbeBuilding%d" % placed
+		building.set("floors", int(spots[i][2]))
+		building.set("width", w)
+		building.set("depth", d)
+		building.set("wall_color", wall_colors[placed % wall_colors.size()])
+		building.set("accent_color", accents[placed % accents.size()])
+		building.set("shop_text", String(spots[i][3]))
+		building.set("seed_value", placed + 1)
+		building.position = Vector3(centre.x, _get_ground_height(centre, 0.0), centre.z)
+		building.rotation.y = float(spots[i][1])
+		add_child(building)
+		placed_at.append(centre)
+		placed += 1
+		print("DUSHANBE_BUILDING placed ", building.position, " rot ", building.rotation.y)
+	print("DUSHANBE_BUILDINGS total ", placed)
 
 func _create_traffic_lights(map_loaded: bool) -> void:
 	# Светофорҳо дар роҳи ҳақиқӣ: нуқтаи роҳи наздиктарин ба марказро меёбем
