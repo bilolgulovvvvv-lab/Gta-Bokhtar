@@ -138,6 +138,12 @@ func _beautify_map(map_root: Node) -> void:
 		if mi.name.contains("Tree_Conifer") or mi.name.contains("Tree_Chinar"):
 			mi.visible = false
 			continue
+		# Балкон ва соябони якҷояшудаи харита вайрон аст: плитаҳои дароз
+		# мисли чӯб аз болои роҳ мегузаранд. Биноҳои худамон балкон ва
+		# соябони худро доранд, инҳоро пинҳон мекунем.
+		if mi.name.contains("Arch_Balcony") or mi.name.contains("Arch_Awning"):
+			mi.visible = false
+			continue
 		var tint := Color.WHITE
 		var glow: float = 0.0
 		if mi.name.contains("Road_Asphalt"):
