@@ -867,8 +867,8 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 					if absf(bz - cz) < 10.0:
 						near_cross = true
 				if not near_cross:
-					rows.append([Vector3(bx, 0.0, bz), -side * PI * 0.5])
-				bz += 14.0
+					rows.append([Vector3(bx, 0.0, bz), -side * PI * 0.5, street_x == 26.0 and bz > -72.0 and bz < 32.0])
+				bz += 13.2
 	# Кӯчаҳои кундаланг
 	for cz2 in [-52.0, -16.0, 12.0, 48.0]:
 		for side2 in [-1.0, 1.0]:
@@ -880,8 +880,8 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 					if absf(bx2 - vx) < 15.0:
 						near_vert = true
 				if not near_vert:
-					rows.append([Vector3(bx2, 0.0, bz2), 0.0 if side2 < 0.0 else PI])
-				bx2 += 14.0
+					rows.append([Vector3(bx2, 0.0, bz2), 0.0 if side2 < 0.0 else PI, false])
+				bx2 += 13.2
 	var placed: int = 0
 	for spec in rows:
 		if placed >= 84: # нисфи шаҳр ҳозир; баъд Geniye боз GLB мефиристад
@@ -897,14 +897,14 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 			var hit: Dictionary = world.direct_space_state.intersect_ray(q)
 			if not hit.is_empty() and float((hit.position as Vector3).y) > 2.5:
 				occupied = true
-		if occupied:
+		if occupied and not bool(spec[2]):
 			continue
 		var gy: float = _get_ground_height(centre, 99.0)
 		if gy > 1.6 or gy < -1.0:
 			continue
 		var too_close: bool = false
 		for other in glb_building_positions:
-			if Vector2(centre.x - other.x, centre.z - other.z).length() < 13.0:
+			if Vector2(centre.x - other.x, centre.z - other.z).length() < 12.6:
 				too_close = true
 		if too_close:
 			continue
@@ -936,8 +936,31 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 			body.add_child(shape)
 			holder.add_child(body)
 			add_child(holder)
+			# Сангфарш дар атрофи бино ва пеши фасад: алаф байни қаторҳо
+			# намонад, мисли кӯчаи реали тротуар то фасад мерасад.
+			# Канораш аз меҳвари роҳ 5.2 м дур — дар асфалт нест.
+			var apron := MeshInstance3D.new()
+			apron.name = "GlbApron%d" % placed
+			var apron_mesh := BoxMesh.new()
+			apron_mesh.size = Vector3(14.0, 0.10, 15.0)
+			apron.mesh = apron_mesh
+			apron.material_override = _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+			apron.position = Vector3(centre.x, gy + 0.05, centre.z)
+			apron.rotation.y = float(spec[1])
+			add_child(apron)
 			glb_building_positions.append(centre)
 			placed += 1
+	# Сангфарши пайваста дар пеши қаторҳои хиёбони марказӣ:
+	# байни тротуар ва фасад алаф намонад, мисли акси намуна.
+	for strip_x in [18.8, 33.2]:
+		var strip := MeshInstance3D.new()
+		strip.name = "AvenueFacadePaving"
+		var strip_mesh := BoxMesh.new()
+		strip_mesh.size = Vector3(6.4, 0.09, 118.0)
+		strip.mesh = strip_mesh
+		strip.material_override = _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+		strip.position = Vector3(strip_x, 0.045, -20.0)
+		add_child(strip)
 	print("GLB_BUILDINGS total ", placed)
 
 func _create_dushanbe_buildings(map_loaded: bool) -> void:
@@ -1301,7 +1324,9 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	var row_detail_mat := StandardMaterial3D.new()
 	row_detail_mat.vertex_color_use_as_albedo = true
 	row_detail_mat.roughness = 0.85
-	for side_i in range(2):
+	# Қуттиҳои кӯҳнаи AvenueBuilding НЕСТ шуданд: ҷойи онҳоро қаторҳои
+	# GLB-и Geniye гирифтанд (Geniye: «Безеб шуд», қуттиҳоро нобуд кун).
+	for side_i in range(0):
 		var side_sign: float = 1.0 if side_i == 0 else -1.0
 		for bi in range(3):
 			var bh: float = [18.0, 21.0, 18.0][bi]
