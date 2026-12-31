@@ -21,6 +21,7 @@ var plate_preview: Label
 var offline_btn: Button
 var online_btn: Button
 var online_note: Panel
+var login_panel: Panel
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 
@@ -87,7 +88,7 @@ func _build_ui() -> void:
 	var title: Label = Label.new()
 	title.text = "GTA: BOKHTAR"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_font_size_override("font_size", 64)
 	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22)) # Ранги тиллоии GTA
 	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
 	title.add_theme_constant_override("shadow_offset_x", 4)
@@ -103,7 +104,7 @@ func _build_ui() -> void:
 	subtitle.add_theme_constant_override("shadow_offset_y", 2)
 	column.add_child(subtitle)
 
-	# Интихоби Offline / Online ва вуруди Guest
+	# Интихоби Offline / Online
 	var mode_row: HBoxContainer = HBoxContainer.new()
 	mode_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	mode_row.add_theme_constant_override("separation", 16)
@@ -115,23 +116,12 @@ func _build_ui() -> void:
 	online_btn.pressed.connect(_on_online_pressed)
 	mode_row.add_child(online_btn)
 
-	var guest_label: Label = Label.new()
-	guest_label.text = "Вуруд: GUEST — бе аккаунт, ҳамин ҳоло бозӣ кун"
-	guest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	guest_label.add_theme_font_size_override("font_size", 21)
-	guest_label.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
-	column.add_child(guest_label)
-
 	# Менюи тугмаҳои асосӣ
 	main_buttons_container = VBoxContainer.new()
 	main_buttons_container.add_theme_constant_override("separation", 12)
 	column.add_child(main_buttons_container)
 
-	if SaveManager.has_save_file():
-		_add_menu_button("▶  ИДОМАИ БОЗӢ (CONTINUE)", _on_start_pressed)
-		_add_menu_button("🔄  БОЗИИ НАВ (NEW GAME)", _on_new_game_pressed)
-	else:
-		_add_menu_button("▶  ОҒОЗИ БОЗӢ (START GAME)", _on_start_pressed)
+	_add_menu_button("▶  ОҒОЗИ БОЗӢ (START GAME)", _on_start_pressed)
 
 	_add_menu_button("⚙  ТАНЗИМОТ (SETTINGS)", _on_settings_pressed)
 	_add_menu_button("🎮  ИДОРАКУНӢ (CONTROLS)", _on_controls_pressed)
@@ -142,6 +132,7 @@ func _build_ui() -> void:
 	_build_controls_panel()
 	_build_about_panel()
 	_build_online_note()
+	_build_login_panel()
 
 func _make_mode_button(text: String, selected: bool) -> Button:
 	var btn: Button = Button.new()
@@ -233,6 +224,81 @@ func _build_online_note() -> void:
 	)
 	online_note.add_child(btn_ok)
 
+# Вуруд баъди START GAME (фармони Geniye 2026-12-31): аввал бозӣ карданро
+# пахш кун, баъд «бо яктоаш бидаро ва бозӣ кун». Дар менюи асосӣ аккаунт нест.
+func _build_login_panel() -> void:
+	login_panel = Panel.new()
+	_center_panel(login_panel, 640.0, 600.0)
+	login_panel.visible = false
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.10, 0.16, 1.0)
+	style.corner_radius_top_left = 16
+	style.corner_radius_top_right = 16
+	style.corner_radius_bottom_left = 16
+	style.corner_radius_bottom_right = 16
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color(0.96, 0.76, 0.22, 0.6)
+	login_panel.add_theme_stylebox_override("panel", style)
+	add_child(login_panel)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.position = Vector2(40.0, 28.0)
+	vbox.size = Vector2(560.0, 544.0)
+	vbox.add_theme_constant_override("separation", 12)
+	login_panel.add_child(vbox)
+
+	var title: Label = Label.new()
+	title.text = "Бо яктоаш бидаро ва бозӣ кун"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22))
+	vbox.add_child(title)
+
+	for account_id in ["guest", "google", "facebook", "vk", "twitter"]:
+		var label: String = String(SaveManager.ACCOUNTS[account_id])
+		if account_id == "guest":
+			label += " — ҳеҷ чиз сохранит намешавад"
+		elif FileAccess.file_exists("user://gta_bokhtar_save_%s.json" % account_id):
+			label += " — идома, чизҳоят ҳастанд"
+		else:
+			label += " — чизҳоят сохранит мешаванд"
+		var btn: Button = Button.new()
+		btn.text = label
+		btn.custom_minimum_size = Vector2(560.0, 62.0)
+		btn.add_theme_font_size_override("font_size", 24)
+		btn.focus_mode = Control.FOCUS_NONE
+		_style_mode_button(btn, account_id == "guest")
+		btn.pressed.connect(_on_login_chosen.bind(account_id))
+		btn.pressed.connect(_play_click)
+		vbox.add_child(btn)
+
+	var cloud_note: Label = Label.new()
+	cloud_note.text = "Ҳоло сохранит дар телефон аст; дар худи аккаунт баъд, бо калид ва сервер"
+	cloud_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cloud_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cloud_note.add_theme_font_size_override("font_size", 16)
+	cloud_note.add_theme_color_override("font_color", Color(0.55, 0.65, 0.78))
+	vbox.add_child(cloud_note)
+
+	var btn_back: Button = Button.new()
+	btn_back.text = "◀  БОЗГАШТ"
+	btn_back.custom_minimum_size = Vector2(560.0, 56.0)
+	btn_back.add_theme_font_size_override("font_size", 23)
+	btn_back.focus_mode = Control.FOCUS_NONE
+	_style_mode_button(btn_back, false)
+	btn_back.pressed.connect(func():
+		_play_click()
+		login_panel.visible = false
+	)
+	vbox.add_child(btn_back)
+
+func _on_login_chosen(account_id: String) -> void:
+	SaveManager.set_account(account_id)
+	get_tree().change_scene_to_file("res://City/Main.tscn")
+
 func _on_offline_pressed() -> void:
 	_style_mode_button(offline_btn, true)
 	_style_mode_button(online_btn, false)
@@ -245,10 +311,10 @@ func _on_online_pressed() -> void:
 	about_panel.visible = false
 	online_note.visible = true
 
-func _add_menu_button(text: String, callback: Callable) -> Button:
+func _add_menu_button(text: String, callback: Callable, parent: Container = null) -> Button:
 	var btn: Button = Button.new()
 	btn.text = text
-	btn.custom_minimum_size = Vector2(560.0, 62.0)
+	btn.custom_minimum_size = Vector2(560.0, 58.0)
 	btn.add_theme_font_size_override("font_size", 25)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.24)) # Зард ҳангоми нишон додан
@@ -278,7 +344,7 @@ func _add_menu_button(text: String, callback: Callable) -> Button:
 		callback.call()
 	)
 	btn.mouse_entered.connect(_play_click)
-	main_buttons_container.add_child(btn)
+	(parent if parent != null else main_buttons_container).add_child(btn)
 	return btn
 
 func _build_settings_panel() -> void:
@@ -467,25 +533,29 @@ func _build_about_panel() -> void:
 	about_panel.add_child(btn_back)
 
 func _on_start_pressed() -> void:
-	get_tree().change_scene_to_file("res://City/Main.tscn")
-
-func _on_new_game_pressed() -> void:
-	SaveManager.delete_save_file()
-	get_tree().change_scene_to_file("res://City/Main.tscn")
+	# Аввал START GAME, баъд вуруд бо як аккаунт
+	settings_panel.visible = false
+	controls_panel.visible = false
+	about_panel.visible = false
+	online_note.visible = false
+	login_panel.visible = true
 
 func _on_settings_pressed() -> void:
+	login_panel.visible = false
 	online_note.visible = false
 	controls_panel.visible = false
 	about_panel.visible = false
 	settings_panel.visible = true
 
 func _on_controls_pressed() -> void:
+	login_panel.visible = false
 	online_note.visible = false
 	settings_panel.visible = false
 	about_panel.visible = false
 	controls_panel.visible = true
 
 func _on_about_pressed() -> void:
+	login_panel.visible = false
 	online_note.visible = false
 	settings_panel.visible = false
 	controls_panel.visible = false

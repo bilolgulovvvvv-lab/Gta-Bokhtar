@@ -5,23 +5,59 @@ class_name SaveManager
 # Gameplay/SaveSystem/SaveManager.gd
 # Системаи сабт ва боркунии пешрафти бозӣ (Save & Load System)
 
-const SAVE_FILE_PATH: String = "user://gta_bokhtar_save.json"
+const SAVE_FILE_PATH: String = "user://gta_bokhtar_save.json" # файли кӯҳна, то аккаунтҳо
+
+# Аккаунтҳо (фармони Geniye 2026-12-31): GUEST — ҳеҷ чиз сохранит намешавад.
+# Google/Facebook/VK/Twitter — ҳар кадом файли ҷудо дар телефон (user://),
+# бо ҳамон аккаунт дароӣ, чизҳоят бармегарданд. Сохранит дар худи аккаунт
+# (облако) баъд мешавад: калиди разработчик ва сервер лозим, қалбакӣ не.
+const ACCOUNTS: Dictionary = {
+	"guest": "GUEST",
+	"google": "Google",
+	"facebook": "Facebook",
+	"vk": "VK",
+	"twitter": "Twitter",
+}
+static var current_account: String = "guest"
+
+static func set_account(account_id: String) -> void:
+	current_account = account_id if ACCOUNTS.has(account_id) else "guest"
+	# Пешрафти кӯҳна (пеш аз аккаунтҳо) ба аввалин аккаунти интихобшуда мегузарад
+	if not is_guest() and not FileAccess.file_exists(save_path()) and FileAccess.file_exists(SAVE_FILE_PATH):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_FILE_PATH), ProjectSettings.globalize_path(save_path()))
+
+static func is_guest() -> bool:
+	return current_account == "guest"
+
+static func account_label() -> String:
+	return String(ACCOUNTS.get(current_account, "GUEST"))
+
+static func save_path() -> String:
+	return "" if is_guest() else "user://gta_bokhtar_save_%s.json" % current_account
 
 static func has_save_file() -> bool:
-	return FileAccess.file_exists(SAVE_FILE_PATH)
+	return not is_guest() and FileAccess.file_exists(save_path())
 
 static func delete_save_file() -> void:
 	if has_save_file():
-		var error: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_FILE_PATH))
+		var error: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path()))
 		if error != OK:
 			push_error("Хатогӣ ҳангоми нест кардани файли сабти бозӣ: %d" % error)
 
 static func save_game(player: PlayerController, mission_mgr: Node = null, show_notification: bool = true) -> bool:
 	if player == null or not is_instance_valid(player):
 		return false
+	if is_guest():
+		# GUEST: ҳеҷ чиз навишта намешавад
+		if show_notification:
+			var guest_hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
+			if guest_hud != null and guest_hud.has_method("show_radio_banner"):
+				guest_hud.call("show_radio_banner", "GUEST", "Guest — сохранит намешавад")
+		return false
 
 	var save_dict: Dictionary = {
 		"version": "1.0",
+		"account": current_account,
 		"timestamp": Time.get_datetime_string_from_system(),
 		"player": {
 			"cash": player.cash,
@@ -52,7 +88,7 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 		save_dict["activities"] = activity_mgr.call("get_save_data")
 
 	var json_string: String = JSON.stringify(save_dict, "\t")
-	var file: FileAccess = FileAccess.open(SAVE_FILE_PATH, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(save_path(), FileAccess.WRITE)
 	if file == null:
 		push_error("Хатогӣ ҳангоми сохтани файли сабти бозӣ: %d" % FileAccess.get_open_error())
 		return false
@@ -63,14 +99,14 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 	if show_notification:
 		var hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
 		if hud != null and hud.has_method("show_radio_banner"):
-			hud.call("show_radio_banner", "💾 ЗАХИРАИ БОЗӢ", "Пешрафти бозӣ бо муваффақият сабт шуд!")
+			hud.call("show_radio_banner", "💾 ЗАХИРАИ БОЗӢ", "Дар аккаунти %s (телефон) сабт шуд!" % account_label())
 	return true
 
 static func load_game(player: PlayerController, mission_mgr: Node = null) -> bool:
 	if not has_save_file() or player == null or not is_instance_valid(player):
 		return false
 
-	var file: FileAccess = FileAccess.open(SAVE_FILE_PATH, FileAccess.READ)
+	var file: FileAccess = FileAccess.open(save_path(), FileAccess.READ)
 	if file == null:
 		return false
 
@@ -133,5 +169,5 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 
 	var hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_radio_banner"):
-		hud.call("show_radio_banner", "📂 БОРКУНИИ БОЗӢ", "Бозии захирашуда барқарор гардид!")
+		hud.call("show_radio_banner", "📂 БОРКУНИИ БОЗӢ", "Чизҳои аккаунти %s барқарор шуданд!" % account_label())
 	return true
