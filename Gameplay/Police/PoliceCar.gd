@@ -20,6 +20,7 @@ var ram_damage: float = 25.0
 func _ready() -> void:
 	super._ready()
 	add_to_group("police_vehicles")
+	add_to_group("police")
 	engine_power = 2600.0 # Мошини тезтар барои таъқиб
 	traffic_speed_target = 18.0
 	_setup_police_siren()
@@ -110,22 +111,23 @@ func _process_police_ai(delta: float) -> void:
 		return
 
 	var is_wanted: bool = target_player.wanted_level > 0
-	var dist_to_player: float = global_position.distance_to(target_player.global_position)
+	var target_pos: Vector3 = target_player.current_vehicle.global_position if is_instance_valid(target_player.current_vehicle) else target_player.global_position
+	var dist_to_player: float = global_position.distance_to(target_pos)
 
-	if is_wanted and dist_to_player < 160.0:
+	if is_wanted and dist_to_player < 200.0:
 		set_siren(true)
 		# Таъқиби ҷинояткор (Pursuit AI)
-		var local_target: Vector3 = to_local(target_player.global_position)
+		var local_target: Vector3 = to_local(target_pos)
 		var target_steer: float = clampf(local_target.x * 0.18, -steering_limit, steering_limit)
-		steering = move_toward(steering, target_steer, 3.0 * delta)
+		steering = move_toward(steering, target_steer, 3.2 * delta)
 
-		var forward_dot: float = -transform.basis.z.dot((target_player.global_position - global_position).normalized())
-		if forward_dot > -0.2:
-			engine_force = engine_power * 1.05
+		var pursuit_boost: float = 1.15 if target_player.wanted_level >= 3 else 1.05
+		if local_target.z > -1.0:
+			engine_force = engine_power * pursuit_boost
 			brake = 0.0
 		else:
-			# Агар бозигар дар қафо бошад, тормоз ва гардиш мекунем
-			engine_force = -reverse_power * 0.7
+			# Агар бозигар дар қафо бошад, ба қафо гардиш мекунем
+			engine_force = -reverse_power * 0.75
 			brake = 0.0
 
 		# Санҷиши дастгир кардан (Arrest check)

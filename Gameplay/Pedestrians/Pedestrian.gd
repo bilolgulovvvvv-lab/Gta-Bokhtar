@@ -125,6 +125,9 @@ func on_gunshot_heard(gun_pos: Vector3) -> void:
 		current_state = State.FLEE
 		state_timer = randf_range(6.0, 10.0)
 
+func apply_vehicle_knockback(impulse: Vector3) -> void:
+	velocity += impulse
+
 func take_damage(amount: float) -> void:
 	health -= amount
 	danger_point = global_position + Vector3(randf_range(-5, 5), 0, randf_range(-5, 5))

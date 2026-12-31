@@ -9,7 +9,7 @@ signal fire_requested
 signal interact_requested
 
 const LAYOUT_PATH: String = "user://hud_layout.cfg"
-const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save"]
+const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "pause"]
 const DEFAULT_POSITIONS: Dictionary = {
 	"joystick": Vector2(0.025, 0.62),
 	"run": Vector2(0.82, 0.57),
@@ -21,6 +21,7 @@ const DEFAULT_POSITIONS: Dictionary = {
 	"weapon": Vector2(0.73, 0.83),
 	"map": Vector2(0.025, 0.15),
 	"save": Vector2(0.025, 0.26),
+	"pause": Vector2(0.025, 0.37),
 }
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
@@ -156,6 +157,13 @@ class RadarView extends Control:
 				else:
 					draw_rect(Rect2(center + off_c - Vector2(2, 2), Vector2(4, 4)), Color(0.2, 0.8, 0.9))
 
+		# Кормандони полис
+		for officer in get_tree().get_nodes_in_group("police_officers"):
+			var diff_p: Vector2 = Vector2(officer.global_position.x - p_pos.x, officer.global_position.z - p_pos.z)
+			var off_p: Vector2 = diff_p * radar_scale
+			if off_p.length() < radius - 4.0:
+				draw_circle(center + off_p, 3.0, Color(0.25, 0.55, 1.0))
+
 		# Душманон
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			var diff_e: Vector2 = Vector2(enemy.global_position.x - p_pos.x, enemy.global_position.z - p_pos.z)
@@ -177,9 +185,11 @@ var crosshair: CrosshairView
 var radar: RadarView
 var cash_label: Label
 var ammo_label: Label
+var respect_label: Label
 var wanted_stars_label: Label
 var health_bar: ProgressBar
 var armor_bar: ProgressBar
+var stamina_bar: ProgressBar
 
 # Панели иттилоотӣ ва супоришҳо (Banners)
 var notification_banner: Panel
@@ -191,6 +201,11 @@ var banner_timer: float = 0.0
 var map_modal: Panel
 var map_is_open: bool = false
 var map_canvas: Control
+
+# Менюи таваққуф (Pause Menu Modal)
+var pause_modal: Panel
+var pause_is_open: bool = false
+var pause_info_label: Label
 
 # Дӯконҳо ва тиҷорат (Shops Modal)
 var shop_modal: Panel
@@ -215,6 +230,7 @@ var edit_button: Button
 
 func _ready() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("mobile_hud")
 	_load_layout()
 	_build_hud()
@@ -238,10 +254,14 @@ func _process(delta: float) -> void:
 				PlayerController.WeaponType.AK47: w_name = "🪖 AK-47"
 				PlayerController.WeaponType.SHOTGUN: w_name = "💥 Дробовик"
 			ammo_label.text = "%s: %d" % [w_name, player.ammo]
+		if respect_label != null:
+			respect_label.text = "⭐ Respect: %d | 🏃 Lvl %.1f" % [player.respect, player.stamina_level]
 		if health_bar != null:
 			health_bar.value = player.health
 		if armor_bar != null:
 			armor_bar.value = player.armor
+		if stamina_bar != null:
+			stamina_bar.value = player.stamina
 		if wanted_stars_label != null:
 			var stars: String = ""
 			for i in range(5):
@@ -256,13 +276,24 @@ func _process(delta: float) -> void:
 	if radar != null:
 		radar.queue_redraw()
 
-	if banner_timer > 0.0:
+	if banner_timer > 0.0 and not pause_is_open:
 		banner_timer -= delta
 		if banner_timer <= 0.0 and notification_banner != null:
 			notification_banner.visible = false
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			if shop_modal != null and shop_modal.visible:
+				close_shop()
+			elif map_is_open:
+				toggle_map()
+			else:
+				toggle_pause()
+			get_viewport().set_input_as_handled()
+			return
+		if pause_is_open:
+			return
 		if event.keycode == KEY_M:
 			toggle_map()
 		elif event.keycode == KEY_Q:
@@ -342,6 +373,12 @@ func _build_hud() -> void:
 	ammo_label.add_theme_color_override("font_color", Color(0.95, 0.82, 0.25))
 	stats_box.add_child(ammo_label)
 
+	respect_label = Label.new()
+	respect_label.text = "⭐ Respect: 0 | 🏃 Lvl 1.0"
+	respect_label.add_theme_font_size_override("font_size", 13)
+	respect_label.add_theme_color_override("font_color", Color(0.72, 0.88, 1.0))
+	stats_box.add_child(respect_label)
+
 	wanted_stars_label = Label.new()
 	wanted_stars_label.text = "☆ ☆ ☆ ☆ ☆"
 	wanted_stars_label.add_theme_font_size_override("font_size", 18)
@@ -367,6 +404,16 @@ func _build_hud() -> void:
 	ab_style.bg_color = Color(0.20, 0.55, 0.92)
 	armor_bar.add_theme_stylebox_override("fill", ab_style)
 	stats_box.add_child(armor_bar)
+
+	stamina_bar = ProgressBar.new()
+	stamina_bar.custom_minimum_size = Vector2(180.0, 8.0)
+	stamina_bar.max_value = 100.0
+	stamina_bar.value = 100.0
+	stamina_bar.show_percentage = false
+	var sb_style: StyleBoxFlat = StyleBoxFlat.new()
+	sb_style.bg_color = Color(0.95, 0.78, 0.18)
+	stamina_bar.add_theme_stylebox_override("fill", sb_style)
+	stats_box.add_child(stamina_bar)
 
 	# Сарлавҳаи боло (Header)
 	var title_panel: Panel = Panel.new()
@@ -418,6 +465,7 @@ func _build_hud() -> void:
 	_add_action_button("weapon", "🔫 Q", Color(0.48, 0.35, 0.12), _on_weapon_cycle)
 	_add_action_button("map", "🗺️ MAP", Color(0.16, 0.42, 0.65), toggle_map)
 	_add_action_button("save", "💾 SAVE", Color(0.10, 0.45, 0.32), _on_save_pressed)
+	_add_action_button("pause", "⏸ PAUSE", Color(0.28, 0.32, 0.42), toggle_pause)
 
 	shop_prompt_button = _make_button("🛒 ВОРИД ШУДАН БА ДӮКОН [E]", Color(0.12, 0.52, 0.38), Vector2(340.0, 44.0))
 	shop_prompt_button.name = "ShopPromptButton"
@@ -427,6 +475,7 @@ func _build_hud() -> void:
 	hud_root.add_child(shop_prompt_button)
 
 	_build_shop_modal()
+	_build_pause_modal()
 
 	edit_button = _make_button("LAYOUT", Color(0.08, 0.13, 0.21), Vector2(100.0, 36.0))
 	edit_button.name = "LayoutButton"
@@ -512,12 +561,13 @@ func _build_map_modal() -> void:
 	var landmarks: Array[String] = [
 		"📍 Нишонаи кабуд: Шумо дар инҷо ҳастед",
 		"⭐ Нишонаи зард: Нуқтаи супориш (Миссия)",
-		"🏛️ Марказ: Муҷассамаи Исмоили Сомонӣ",
+		"🔫 Дӯкони аслиҳа (Ammu-Nation): Ғарби марказ",
+		"🚗 Автоусто (Pay 'n' Spray): Ҷануби ғарбӣ",
+		"🥟 Чойхонаи Бохтар: Шарқи марказ",
+		"🏠 Хонаи шахсӣ (Safe House) ва 🚘 Гараж: Шарқ",
 		"🏢 Шимол: Донишгоҳи Давлатии Бохтар",
-		"🛒 Шарқ: Бозори Ҳоҷӣ Шариф",
 		"✈️ Ғарб: Фурудгоҳи Бохтар",
-		"🚓 Ҷануб: Шӯъбаи Милитсия (Полис)",
-		"🏥 Ҷануби ғарбӣ: Беморхонаи шаҳрӣ"
+		"🚓 Ҷануб: Шӯъбаи Милитсия (Полис)"
 	]
 	for lm in landmarks:
 		var lbl: Label = Label.new()
@@ -530,11 +580,148 @@ func toggle_map() -> void:
 	map_is_open = not map_is_open
 	if map_modal != null:
 		map_modal.visible = map_is_open
+	if OS.has_feature("pc"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_is_open else Input.MOUSE_MODE_CAPTURED
 
 func _on_save_pressed() -> void:
 	if is_instance_valid(player):
 		var mm: Node = get_tree().get_first_node_in_group("mission_manager")
 		SaveManager.save_game(player, mm)
+
+func _build_pause_modal() -> void:
+	pause_modal = Panel.new()
+	pause_modal.name = "PauseModal"
+	pause_modal.visible = false
+	pause_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg_style: StyleBoxFlat = StyleBoxFlat.new()
+	bg_style.bg_color = Color(0.02, 0.05, 0.09, 0.90)
+	pause_modal.add_theme_stylebox_override("panel", bg_style)
+	hud_root.add_child(pause_modal)
+
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var box: Panel = Panel.new()
+	box.size = Vector2(680.0, 440.0)
+	box.position = Vector2(maxf((vp_size.x - 680.0) * 0.5, 20.0), maxf((vp_size.y - 440.0) * 0.5, 20.0))
+	var box_style: StyleBoxFlat = StyleBoxFlat.new()
+	box_style.bg_color = Color(0.06, 0.11, 0.18, 0.97)
+	box_style.border_width_left = 2
+	box_style.border_width_top = 2
+	box_style.border_width_right = 2
+	box_style.border_width_bottom = 2
+	box_style.border_color = Color(0.96, 0.76, 0.22, 0.85)
+	box_style.corner_radius_top_left = 14
+	box_style.corner_radius_top_right = 14
+	box_style.corner_radius_bottom_left = 14
+	box_style.corner_radius_bottom_right = 14
+	box.add_theme_stylebox_override("panel", box_style)
+	pause_modal.add_child(box)
+
+	var p_title: Label = Label.new()
+	p_title.text = "⏸ ТАВАҚҚУФ — GTA: BOKHTAR"
+	p_title.position = Vector2(26.0, 18.0)
+	p_title.add_theme_font_size_override("font_size", 22)
+	p_title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22))
+	box.add_child(p_title)
+
+	var btns_col: VBoxContainer = VBoxContainer.new()
+	btns_col.position = Vector2(26.0, 70.0)
+	btns_col.size = Vector2(260.0, 340.0)
+	btns_col.add_theme_constant_override("separation", 12)
+	box.add_child(btns_col)
+
+	var btn_resume: Button = _make_button("▶ ИДОМАИ БОЗӢ [ESC]", Color(0.12, 0.50, 0.36), Vector2(260.0, 48.0))
+	btn_resume.pressed.connect(toggle_pause)
+	btns_col.add_child(btn_resume)
+
+	var btn_missions: Button = _make_button("📋 РӮЙХАТИ МИССИЯҲО", Color(0.14, 0.34, 0.54), Vector2(260.0, 48.0))
+	btn_missions.pressed.connect(_show_pause_missions)
+	btns_col.add_child(btn_missions)
+
+	var btn_stats: Button = _make_button("📊 ОМОР ВА МАҲОРАТҲО", Color(0.14, 0.34, 0.54), Vector2(260.0, 48.0))
+	btn_stats.pressed.connect(_refresh_pause_info)
+	btns_col.add_child(btn_stats)
+
+	var btn_save: Button = _make_button("💾 ЗАХИРАИ БОЗӢ [F5]", Color(0.20, 0.42, 0.28), Vector2(260.0, 48.0))
+	btn_save.pressed.connect(_on_save_pressed)
+	btns_col.add_child(btn_save)
+
+	var btn_menu: Button = _make_button("🏠 МЕНЮИ АСОСӢ", Color(0.58, 0.20, 0.18), Vector2(260.0, 48.0))
+	btn_menu.pressed.connect(_return_to_main_menu)
+	btns_col.add_child(btn_menu)
+
+	pause_info_label = Label.new()
+	pause_info_label.position = Vector2(310.0, 70.0)
+	pause_info_label.size = Vector2(344.0, 340.0)
+	pause_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_info_label.add_theme_font_size_override("font_size", 14)
+	pause_info_label.add_theme_color_override("font_color", Color(0.88, 0.94, 1.0))
+	box.add_child(pause_info_label)
+
+func toggle_pause() -> void:
+	pause_is_open = not pause_is_open
+	get_tree().paused = pause_is_open
+	if pause_modal != null:
+		pause_modal.visible = pause_is_open
+	if pause_is_open:
+		_refresh_pause_info()
+		if OS.has_feature("pc"):
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		if OS.has_feature("pc"):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _refresh_pause_info() -> void:
+	if pause_info_label == null:
+		return
+	if not is_instance_valid(player):
+		pause_info_label.text = "Омори бозигар дастрас нест."
+		return
+	var house_str: String = "✅ Доред" if player.owns_safehouse else "❌ Надоред ($1500)"
+	var garage_str: String = "✅ Доред" if player.owns_garage else "❌ Надоред ($1000)"
+	pause_info_label.text = (
+		"📊 ОМОРИ ҚАҲРАМОН:\n\n" +
+		"• Пул: $%d\n" +
+		"• Саломатӣ: %d / %d\n" +
+		"• Зиреҳ (Armor): %d%%\n" +
+		"• Қувва (Stamina): %d%% (Сатҳи %.1f)\n" +
+		"• Эҳтиром (Respect): %d\n" +
+		"• Дақиқии тир (Aim Skill): %.2f\n" +
+		"• Хонаи шахсӣ (Safe House): %s\n" +
+		"• Гаражи шахсӣ: %s"
+	) % [
+		player.cash,
+		int(player.health), int(player.max_health),
+		int(player.armor),
+		int(player.stamina), player.stamina_level,
+		player.respect,
+		player.aim_skill,
+		house_str,
+		garage_str
+	]
+
+func _show_pause_missions() -> void:
+	if pause_info_label == null:
+		return
+	var mm = get_tree().get_first_node_in_group("mission_manager")
+	var status_line: String = "Озод (Ба сутуни зарди 3D равед)"
+	if mm != null and "mission_active" in mm and mm.mission_active:
+		status_line = "🔥 Фаъол: %s" % mm.mission_title
+	pause_info_label.text = (
+		"📋 СУПОРИШҲОИ ШАҲРИ БОХТАР:\n\n" +
+		"Ҳолати кунунӣ:\n%s\n\n" +
+		"Рӯйхати супоришҳо:\n" +
+		"1. 🚖 Таксии Бохтар — Донишгоҳи Давлатӣ (+$350, +50 Respect)\n" +
+		"2. 📦 Боркашонии Махсус — Фурудгоҳи Бохтар (+$600, +50 Respect)\n" +
+		"3. ⚔️ Ҷанги Гуруҳҳо дар Маҳалла (+$1200, +50 Respect)\n\n" +
+		"Тугмаи [M] — Харита | [F5] — Захира"
+	) % status_line
+
+func _return_to_main_menu() -> void:
+	pause_is_open = false
+	get_tree().paused = false
+	if OS.has_feature("pc"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://UI/MainMenu/MainMenu.tscn")
 
 func _build_shop_modal() -> void:
 	shop_modal = Panel.new()
@@ -608,8 +795,28 @@ func open_shop() -> void:
 		_add_shop_item_btn("🥟 Самбӯсаи варақӣ (+35 Ҷон) — $15", func(): if sm: sm.buy_food_item(0))
 		_add_shop_item_btn("🍛 Оши палави Бохтар (100% Ҷон) — $45", func(): if sm: sm.buy_food_item(1))
 		_add_shop_item_btn("☕ Чойи кабуди ташнагишикан (+20 Броня) — $8", func(): if sm: sm.buy_food_item(2))
+	elif active_shop_type == 3: # SAFE_HOUSE
+		if is_instance_valid(player) and not player.owns_safehouse:
+			_add_shop_item_btn("🏠 Харидани Хонаи Шахсӣ (+250 Respect) — $1500", func():
+				if sm and sm.buy_safehouse_action(0):
+					open_shop()
+			)
+		else:
+			_add_shop_item_btn("🛏️ Истироҳат, пур кардани ҷон ва Захира (+6 соат)", func(): if sm: sm.buy_safehouse_action(1))
+			_add_shop_item_btn("👕 Иваз кардани либос (Change Outfit)", func(): if sm: sm.buy_safehouse_action(2))
+	elif active_shop_type == 4: # GARAGE_PROPERTY
+		if is_instance_valid(player) and not player.owns_garage:
+			_add_shop_item_btn("🚘 Харидани Гаражи Шахсӣ (+150 Respect) — $1000", func():
+				if sm and sm.buy_garage_action(0):
+					open_shop()
+			)
+		else:
+			_add_shop_item_btn("🏎️ Баровардани Суперкари Шахсӣ (Spawn Car)", func(): if sm: sm.buy_garage_action(1))
+			_add_shop_item_btn("🔧 Таъмир ва ранги ройгони мошин", func(): if sm: sm.buy_garage_action(2))
 
 	shop_modal.visible = true
+	if OS.has_feature("pc"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _add_shop_item_btn(text: String, callback: Callable) -> void:
 	var btn: Button = _make_button(text, Color(0.12, 0.28, 0.44), Vector2(450.0, 48.0))
@@ -619,6 +826,8 @@ func _add_shop_item_btn(text: String, callback: Callable) -> void:
 func close_shop() -> void:
 	if shop_modal != null:
 		shop_modal.visible = false
+	if OS.has_feature("pc") and not pause_is_open and not map_is_open:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _on_weapon_cycle() -> void:
 	if is_instance_valid(player):

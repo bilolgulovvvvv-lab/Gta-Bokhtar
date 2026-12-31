@@ -174,6 +174,7 @@ func _complete_mission() -> void:
 	mission_active = false
 	if player != null:
 		player.cash += mission_reward
+		player.add_respect(50)
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_mission_completed"):
 		hud.call("show_mission_completed", mission_title, mission_reward)

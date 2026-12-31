@@ -78,14 +78,9 @@ func _physics_process(delta: float) -> void:
 
 	shoot_timer = maxf(shoot_timer - delta, 0.0)
 
-	if is_instance_valid(target_player) and not target_player.visible:
-		# Агар бозигар дар мошин бошад ё пинҳон шавад
-		_process_patrol(delta)
-		move_and_slide()
-		return
-
 	if is_instance_valid(target_player):
-		var dist_to_player: float = global_position.distance_to(target_player.global_position)
+		var target_node: Node3D = target_player.current_vehicle if is_instance_valid(target_player.current_vehicle) else target_player
+		var dist_to_player: float = global_position.distance_to(target_node.global_position)
 		if dist_to_player <= attack_range:
 			current_state = State.ATTACK
 		elif dist_to_player <= aggro_range or current_state == State.CHASE:
@@ -102,6 +97,11 @@ func _physics_process(delta: float) -> void:
 			_process_attack(delta)
 
 	move_and_slide()
+
+func _get_target_pos() -> Vector3:
+	if is_instance_valid(target_player.current_vehicle):
+		return target_player.current_vehicle.global_position
+	return target_player.global_position
 
 func _process_patrol(delta: float) -> void:
 	patrol_timer -= delta
@@ -126,7 +126,7 @@ func _process_patrol(delta: float) -> void:
 func _process_chase(delta: float) -> void:
 	if not is_instance_valid(target_player):
 		return
-	var diff: Vector3 = target_player.global_position - global_position
+	var diff: Vector3 = _get_target_pos() - global_position
 	diff.y = 0.0
 	var dir: Vector3 = diff.normalized()
 	velocity.x = dir.x * run_speed
@@ -143,7 +143,7 @@ func _process_attack(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, 0.0, 14.0 * delta)
 
 	# Рӯ ба сӯи қаҳрамон гардондан
-	var diff: Vector3 = target_player.global_position - global_position
+	var diff: Vector3 = _get_target_pos() - global_position
 	diff.y = 0.0
 	var target_angle: float = atan2(-diff.x, -diff.z)
 	rotation.y = lerp_angle(rotation.y, target_angle, 14.0 * delta)
@@ -165,16 +165,18 @@ func _fire_at_player() -> void:
 	if anim_player != null and anim_player.has_animation("shoot"):
 		anim_player.play("shoot")
 
-	# Рентген (Raycast) ба сӯи қаҳрамон
+	# Рентген (Raycast) ба сӯи қаҳрамон ё мошини ӯ
 	if is_instance_valid(target_player):
 		var ray_origin: Vector3 = global_position + Vector3(0.0, 1.4, 0.0)
-		var ray_target: Vector3 = target_player.global_position + Vector3(0.0, 1.2, 0.0)
+		var ray_target: Vector3 = _get_target_pos() + Vector3(0.0, 1.0, 0.0)
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_origin, ray_target)
 		query.exclude = [get_rid()]
 		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		var collider: Object = hit.get("collider") as Object
 		if collider == target_player:
 			target_player.take_damage(damage_per_shot)
+		elif is_instance_valid(target_player.current_vehicle) and collider == target_player.current_vehicle:
+			target_player.take_damage(damage_per_shot * 0.65)
 
 func _pick_patrol_target() -> void:
 	patrol_timer = randf_range(5.0, 9.0)
@@ -185,17 +187,22 @@ func on_gunshot_heard(gun_pos: Vector3) -> void:
 	if global_position.distance_to(gun_pos) < 55.0:
 		current_state = State.CHASE
 
+func apply_vehicle_knockback(impulse: Vector3) -> void:
+	velocity += impulse
+
 func take_damage(amount: float) -> void:
 	health -= amount
 	current_state = State.CHASE
-	if is_instance_valid(target_player):
+	if not is_instance_valid(target_player):
 		target_player = get_tree().get_first_node_in_group("player") as PlayerController
 
 	if health <= 0.0:
 		current_state = State.DEAD
-		# Мукофот: Пул ва тир барои қаҳрамон
+		# Мукофот: Пул, тир ва Эҳтиром (Respect) барои қаҳрамон
 		if is_instance_valid(target_player):
 			target_player.cash += randi_range(150, 320)
+			target_player.add_respect(15)
+			target_player.aim_skill = minf(target_player.aim_skill + 0.04, 3.0)
 			if target_player.has_method("add_ammo"):
 				target_player.add_ammo(target_player.current_weapon, 20)
 		var mm: Node = get_tree().get_first_node_in_group("mission_manager")

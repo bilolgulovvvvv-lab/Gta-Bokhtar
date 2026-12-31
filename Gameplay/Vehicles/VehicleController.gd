@@ -21,9 +21,16 @@ var mobile_brake_pressed: bool = false
 var model_resource_path: String = ""
 var start_sound_player: AudioStreamPlayer3D
 var acceleration_sound_player: AudioStreamPlayer3D
+var horn_sound_player: AudioStreamPlayer3D
+var crash_sound_player: AudioStreamPlayer3D
 var obstacle_raycast: RayCast3D
+var ram_area: Area3D
 var stuck_timer: float = 0.0
+var ram_cooldown: float = 0.0
 var radio_system: RadioSystem
+
+@export var traffic_waypoints: Array[Vector3] = []
+var current_waypoint_idx: int = 0
 
 func _ready() -> void:
 	add_to_group("drivable")
@@ -35,6 +42,15 @@ func _ready() -> void:
 	_create_model()
 	_create_audio()
 	_create_traffic_sensors()
+	_create_ram_detector()
+	if traffic_waypoints.is_empty():
+		traffic_waypoints = [
+			Vector3(6.0, 0.5, 42.0),
+			Vector3(42.0, 0.5, 42.0),
+			Vector3(42.0, 0.5, -42.0),
+			Vector3(-42.0, 0.5, -42.0),
+			Vector3(-42.0, 0.5, 42.0),
+		]
 	radio_system = RadioSystem.new()
 	radio_system.name = "RadioSystem"
 	add_child(radio_system)
@@ -47,7 +63,41 @@ func _create_traffic_sensors() -> void:
 	obstacle_raycast.enabled = true
 	add_child(obstacle_raycast)
 
+func _create_ram_detector() -> void:
+	ram_area = Area3D.new()
+	ram_area.name = "RamDetector"
+	ram_area.monitoring = true
+	ram_area.monitorable = false
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(2.2, 1.1, 4.5)
+	col.shape = box
+	col.position = Vector3(0.0, 0.7, 0.0)
+	ram_area.add_child(col)
+	ram_area.body_entered.connect(_on_ram_body_entered)
+	add_child(ram_area)
+
+func _on_ram_body_entered(body: Node) -> void:
+	if body == self or body == current_player or ram_cooldown > 0.0:
+		return
+	var speed: float = linear_velocity.length()
+	if speed < 4.5:
+		return
+	if body.has_method("take_damage"):
+		ram_cooldown = 0.25
+		var dmg: float = clampf(speed * 5.2, 22.0, 120.0)
+		if body.has_method("apply_vehicle_knockback"):
+			var knock: Vector3 = linear_velocity.normalized() * clampf(speed * 0.85, 5.0, 16.0) + Vector3(0.0, 4.0, 0.0)
+			body.call("apply_vehicle_knockback", knock)
+		body.call("take_damage", dmg)
+		if crash_sound_player != null and not crash_sound_player.playing:
+			crash_sound_player.play()
+		if is_controlled and is_instance_valid(current_player):
+			if body is Pedestrian or body.is_in_group("police_officers"):
+				current_player.add_crime_stars(1)
+
 func _physics_process(delta: float) -> void:
+	ram_cooldown = maxf(ram_cooldown - delta, 0.0)
 	if not is_controlled:
 		if ai_traffic_enabled:
 			_process_traffic_ai(delta)
@@ -111,6 +161,15 @@ func set_mobile_jump_pressed(value: bool) -> void:
 		exit_vehicle()
 
 func _process_traffic_ai(delta: float) -> void:
+	# Маҳдудияти ҳудуди шаҳр: агар мошин аз ҳад дур равад ё афтад, ба роҳ бармегардонем
+	if global_position.length() > 220.0 or global_position.y < -15.0:
+		if not traffic_waypoints.is_empty():
+			var wp_reset: Vector3 = traffic_waypoints[current_waypoint_idx]
+			global_position = Vector3(wp_reset.x, 1.5, wp_reset.z)
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+		return
+
 	var speed: float = linear_velocity.length()
 	var has_obstacle: bool = obstacle_raycast != null and obstacle_raycast.is_colliding()
 
@@ -119,14 +178,25 @@ func _process_traffic_ai(delta: float) -> void:
 		engine_force = 0.0
 		brake = brake_power * 1.6
 		stuck_timer += delta
-		if stuck_timer > 3.0:
+		if stuck_timer > 2.5:
 			# Агар роҳ муддати дароз банд бошад, ба қафо гардиш мекунем
-			engine_force = -reverse_power * 0.6
-			steering = steering_limit * 0.7
+			engine_force = -reverse_power * 0.7
+			steering = steering_limit * 0.75
 			brake = 0.0
 	else:
 		stuck_timer = 0.0
-		steering = move_toward(steering, 0.0, 1.8 * delta)
+		if not traffic_waypoints.is_empty():
+			var wp: Vector3 = traffic_waypoints[current_waypoint_idx]
+			var flat_dist: float = Vector2(wp.x - global_position.x, wp.z - global_position.z).length()
+			if flat_dist < 8.0:
+				current_waypoint_idx = (current_waypoint_idx + 1) % traffic_waypoints.size()
+				wp = traffic_waypoints[current_waypoint_idx]
+			var local_wp: Vector3 = to_local(wp)
+			var target_steer: float = clampf(local_wp.x * 0.14, -steering_limit, steering_limit)
+			steering = move_toward(steering, target_steer, 2.4 * delta)
+		else:
+			steering = move_toward(steering, 0.0, 1.8 * delta)
+
 		if speed < traffic_speed_target:
 			engine_force = 1200.0
 			brake = 0.0
@@ -194,12 +264,26 @@ func cycle_radio() -> void:
 	if radio_system != null and is_controlled:
 		radio_system.next_station()
 
+func repair_and_respray() -> void:
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	rotation.x = 0.0
+	rotation.z = 0.0
+	var colors: Array[Color] = [Color.RED, Color.DODGER_BLUE, Color.GOLD, Color.WEB_GREEN, Color.WHITE, Color.BLACK]
+	var rnd_col: Color = colors[randi() % colors.size()]
+	var body_mesh: MeshInstance3D = get_node_or_null("VehicleModel/Body") as MeshInstance3D
+	if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
+		(body_mesh.material_override as StandardMaterial3D).albedo_color = rnd_col
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_controlled:
+	if not is_controlled or get_tree().paused:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_R:
 			cycle_radio()
+		elif event.keycode == KEY_H:
+			if horn_sound_player != null and not horn_sound_player.playing:
+				horn_sound_player.play()
 
 func _create_chassis_collision() -> void:
 	for child in get_children():
@@ -299,6 +383,8 @@ func _sanitize_loaded_meshes(node: Node) -> void:
 func _create_audio() -> void:
 	start_sound_player = _create_audio_player("StartSound", start_sound_path)
 	acceleration_sound_player = _create_audio_player("AccelerationSound", acceleration_sound_path)
+	horn_sound_player = _create_audio_player("HornSound", "res://Audio/Vehicles/car-horn.wav")
+	crash_sound_player = _create_audio_player("CrashSound", "res://Audio/Vehicles/car-crash.wav")
 	if acceleration_sound_player != null:
 		acceleration_sound_player.stream_paused = true
 

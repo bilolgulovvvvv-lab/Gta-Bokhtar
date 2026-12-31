@@ -28,9 +28,25 @@ enum WeaponType { FISTS, PISTOL, AK47, SHOTGUN }
 @export var max_health: float = 100.0
 @export var health: float = 100.0
 @export var armor: float = 50.0
+@export var max_stamina: float = 100.0
+@export var stamina: float = 100.0
+@export var stamina_level: float = 1.0
+@export var respect: int = 0
+@export var aim_skill: float = 1.0
+@export var owns_safehouse: bool = false
+@export var owns_garage: bool = false
+@export var outfit_index: int = 0
 @export var cash: int = 2500
 @export var wanted_level: int = 0
 @export var current_weapon: WeaponType = WeaponType.PISTOL
+
+var stamina_exhausted: bool = false
+const OUTFIT_COLORS: Array[Color] = [
+	Color(0.12, 0.28, 0.52), # Кабуди классикӣ
+	Color(0.10, 0.45, 0.20), # Сабзи Grove Street
+	Color(0.55, 0.12, 0.15), # Сурхи мафия
+	Color(0.75, 0.58, 0.14), # Тиллоии VIP
+]
 
 var weapon_ammo: Dictionary = {
 	WeaponType.FISTS: 999,
@@ -125,16 +141,31 @@ func add_ammo(type: WeaponType, count: int) -> void:
 	if weapon_ammo.has(type):
 		weapon_ammo[type] += count
 
+func add_respect(amount: int) -> void:
+	respect = maxi(respect + amount, 0)
+
+func apply_outfit(index: int) -> void:
+	outfit_index = index % OUTFIT_COLORS.size()
+	if model == null:
+		return
+	var col: Color = OUTFIT_COLORS[outfit_index]
+	var chest: MeshInstance3D = model.find_child("Chest", true, false) as MeshInstance3D
+	if chest != null and chest.material_override is StandardMaterial3D:
+		(chest.material_override as StandardMaterial3D).albedo_color = col
+	var collar: MeshInstance3D = model.find_child("Collar", true, false) as MeshInstance3D
+	if collar != null and collar.material_override is StandardMaterial3D:
+		(collar.material_override as StandardMaterial3D).albedo_color = col.darkened(0.25)
+
 func cycle_weapon() -> void:
 	var next_type: int = (int(current_weapon) + 1) % 4
 	set_weapon(WeaponType.values()[next_type])
 
 func _unhandled_input(event: InputEvent) -> void:
+	if get_tree().paused:
+		return
 	rotate_camera_with_mouse(event)
 	rotate_camera_with_touch(event)
-	
-	if event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 	if event.is_action_pressed("ui_accept"):
 		jump_buffer_timer = 0.12
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -152,6 +183,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			cycle_weapon()
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if OS.has_feature("pc") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		fire()
 
 func _physics_process(delta: float) -> void:
@@ -162,8 +195,13 @@ func _physics_process(delta: float) -> void:
 			wanted_level -= 1
 			if wanted_level > 0:
 				crime_cooldown_timer = 20.0
+			else:
+				add_respect(30) # Раҳо шудан аз таъқиби полис эҳтиром меорад!
 
 	if is_instance_valid(current_vehicle):
+		stamina = minf(max_stamina, stamina + 24.0 * stamina_level * delta)
+		if stamina >= 18.0:
+			stamina_exhausted = false
 		current_vehicle.set_mobile_move_input(mobile_move_input)
 		current_vehicle.set_mobile_run_pressed(mobile_run_pressed)
 		current_vehicle.set_mobile_brake_pressed(mobile_brake_pressed)
@@ -233,13 +271,27 @@ func move(delta: float) -> void:
 	direction = direction.normalized() if direction.length() > 0.001 else Vector3.ZERO
 
 	is_crouching = mobile_crouch_pressed or Input.is_key_pressed(KEY_CTRL)
-	is_running = (mobile_run_pressed or Input.is_key_pressed(KEY_SHIFT)) and not is_crouching
+	var wants_run: bool = (mobile_run_pressed or Input.is_key_pressed(KEY_SHIFT)) and not is_crouching and direction != Vector3.ZERO
+
+	if wants_run and not stamina_exhausted and stamina > 0.5:
+		is_running = true
+		var drain: float = (17.0 / maxf(stamina_level, 1.0)) * delta
+		stamina = maxf(stamina - drain, 0.0)
+		stamina_level = minf(stamina_level + 0.015 * delta, 3.0)
+		if stamina <= 0.5:
+			stamina_exhausted = true
+	else:
+		is_running = false
+		var regen: float = (20.0 if direction == Vector3.ZERO else 10.0) * stamina_level * delta
+		stamina = minf(max_stamina, stamina + regen)
+		if stamina >= 18.0:
+			stamina_exhausted = false
 
 	var target_speed: float = walk_speed
 	if is_crouching:
 		target_speed = crouch_speed
 	elif is_running:
-		target_speed = run_speed
+		target_speed = run_speed + (stamina_level - 1.0) * 1.1
 
 	var target_velocity: Vector3 = direction * target_speed
 	var blend: float = friction if direction == Vector3.ZERO else acceleration
@@ -362,12 +414,15 @@ func _fire_in_camera_direction() -> void:
 		WeaponType.SHOTGUN: damage = 16.0 # 16 x 6 pellets = 96 max damage!
 
 	var hit_enemy: bool = false
+	var spread_scale: float = clampf(1.2 - (aim_skill - 1.0) * 0.35, 0.35, 1.0)
 	for p in range(pellets_count):
 		var spread: Vector3 = Vector3.ZERO
 		if current_weapon == WeaponType.SHOTGUN:
-			spread = Vector3(randf_range(-0.04, 0.04), randf_range(-0.04, 0.04), 0.0)
+			var s: float = 0.04 * spread_scale
+			spread = Vector3(randf_range(-s, s), randf_range(-s, s), 0.0)
 		elif current_weapon == WeaponType.AK47:
-			spread = Vector3(randf_range(-0.015, 0.015), randf_range(-0.015, 0.015), 0.0)
+			var s: float = 0.015 * spread_scale
+			spread = Vector3(randf_range(-s, s), randf_range(-s, s), 0.0)
 
 		var ray_dir: Vector3 = (-camera.global_transform.basis.z + spread).normalized()
 		var ray_dist: float = 2.8 if current_weapon == WeaponType.FISTS else fire_range
@@ -380,10 +435,11 @@ func _fire_in_camera_direction() -> void:
 		if target != null and target.has_method("take_damage"):
 			target.call("take_damage", damage)
 			hit_enemy = true
-			if target is Pedestrian:
-				add_crime_stars(1) # Зарба ба шаҳрвандон = ситораи полис!
+			if target is Pedestrian or (target is Node and (target as Node).is_in_group("police_officers")):
+				add_crime_stars(1) # Зарба ба шаҳрвандон ё полис = ситораи ҷиноят!
 
 	if hit_enemy:
+		aim_skill = minf(aim_skill + 0.02, 3.0)
 		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 		if hud != null and hud.has_method("notify_hit"):
 			hud.call("notify_hit")
@@ -403,18 +459,28 @@ func take_damage(amount: float) -> void:
 		_on_player_died()
 
 func _on_player_died() -> void:
+	if is_instance_valid(current_vehicle):
+		current_vehicle.exit_vehicle()
 	# Беморхонаи Бохтар (Respawn)
+	wanted_level = 0
+	crime_cooldown_timer = 0.0
 	health = max_health
+	stamina = max_stamina
+	stamina_exhausted = false
 	armor = 50.0
 	cash = maxi(cash - 100, 0)
 	position = Vector3(0.0, 1.5, 8.0)
 
 func get_arrested() -> void:
+	if is_instance_valid(current_vehicle):
+		current_vehicle.exit_vehicle()
 	# Бозигар аз тарафи полис дастгир шуд (BUSTED)
 	wanted_level = 0
 	crime_cooldown_timer = 0.0
 	cash = maxi(cash - 250, 0)
 	health = max_health
+	stamina = max_stamina
+	stamina_exhausted = false
 	armor = 25.0
 	position = Vector3(12.0, 1.5, 4.0) # Пойгоҳи шӯъбаи милитсия
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")

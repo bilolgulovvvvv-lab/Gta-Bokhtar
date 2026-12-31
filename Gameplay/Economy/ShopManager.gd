@@ -8,7 +8,9 @@ class_name ShopManager
 enum ShopType {
 	GUN_SHOP,
 	PAY_N_SPRAY,
-	FOOD_CHAIKHANA
+	FOOD_CHAIKHANA,
+	SAFE_HOUSE,
+	GARAGE_PROPERTY
 }
 
 class ShopLocation:
@@ -24,10 +26,13 @@ class ShopLocation:
 		name = n
 		position = pos
 
+const VehicleControllerScript: GDScript = preload("res://Gameplay/Vehicles/VehicleController.gd")
+
 var shops: Array[ShopLocation] = []
 var player: PlayerController
 var active_shop: ShopLocation = null
 var current_rotation: float = 0.0
+var personal_car: VehicleController = null
 
 func _ready() -> void:
 	add_to_group("shop_manager")
@@ -60,6 +65,24 @@ func _setup_shops() -> void:
 	)
 	_build_shop_marker(food, Color(0.2, 0.85, 0.3))
 	shops.append(food)
+
+	# 4. Хонаи шахсӣ (Safe House)
+	var safehouse = ShopLocation.new(
+		ShopType.SAFE_HOUSE,
+		"🏠 ХОНАИ ШАХСӢ (SAFE HOUSE)",
+		Vector3(28.0, 0.2, 16.0)
+	)
+	_build_shop_marker(safehouse, Color(1.0, 0.85, 0.2))
+	shops.append(safehouse)
+
+	# 5. Гаражи шахсӣ (Personal Garage)
+	var personal_garage = ShopLocation.new(
+		ShopType.GARAGE_PROPERTY,
+		"🚘 ГАРАЖИ ШАХСӢ (PERSONAL GARAGE)",
+		Vector3(35.0, 0.2, 16.0)
+	)
+	_build_shop_marker(personal_garage, Color(0.65, 0.35, 0.95))
+	shops.append(personal_garage)
 
 func _build_shop_marker(shop: ShopLocation, color: Color) -> void:
 	var root: Node3D = Node3D.new()
@@ -106,10 +129,11 @@ func _process(delta: float) -> void:
 		if s.beacon_mesh != null:
 			s.beacon_mesh.rotation.y = current_rotation
 
+	var player_pos: Vector3 = player.current_vehicle.global_position if is_instance_valid(player.current_vehicle) else player.global_position
 	var nearest: ShopLocation = null
-	var min_dist: float = 3.8
+	var min_dist: float = 4.2
 	for s in shops:
-		var dist: float = player.global_position.distance_to(s.position)
+		var dist: float = player_pos.distance_to(s.position)
 		if dist < min_dist:
 			min_dist = dist
 			nearest = s
@@ -121,7 +145,7 @@ func _process(delta: float) -> void:
 			if active_shop != null:
 				hud.call("set_shop_prompt", true, active_shop.name, int(active_shop.type))
 			else:
-				hud.call("set_shop_prompt", false, "", 0)
+				hud.call("set_shop_prompt", false, "", -1)
 
 # Харид дар Дӯкони Аслиҳа
 func buy_gun_item(item_id: int) -> bool:
@@ -131,27 +155,27 @@ func buy_gun_item(item_id: int) -> bool:
 			if player.cash >= 50:
 				player.cash -= 50
 				player.add_ammo(PlayerController.WeaponType.PISTOL, 30)
-				SaveManager.save_game(player)
+				SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
 				return true
 		1: # Автомати AK-47 бо 90 тир ($750)
 			if player.cash >= 750:
 				player.cash -= 750
 				player.add_ammo(PlayerController.WeaponType.AK47, 90)
 				player.set_weapon(PlayerController.WeaponType.AK47)
-				SaveManager.save_game(player)
+				SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
 				return true
 		2: # Дробовик бо 25 тир ($450)
 			if player.cash >= 450:
 				player.cash -= 450
 				player.add_ammo(PlayerController.WeaponType.SHOTGUN, 25)
 				player.set_weapon(PlayerController.WeaponType.SHOTGUN)
-				SaveManager.save_game(player)
+				SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
 				return true
 		3: # Бронежилет 100% ($200)
 			if player.cash >= 200:
 				player.cash -= 200
 				player.armor = 100.0
-				SaveManager.save_game(player)
+				SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
 				return true
 	return false
 
@@ -162,14 +186,9 @@ func buy_garage_service() -> bool:
 	if player.cash >= cost:
 		player.cash -= cost
 		player.wanted_level = 0 # Тоза кардани ситораҳои милитсия!
-		if player.current_vehicle != null:
-			# Таъмир ва рангкунии тасодуфии мошин
-			var colors: Array[Color] = [Color.RED, Color.DODGER_BLUE, Color.GOLD, Color.WEB_GREEN, Color.WHITE, Color.BLACK]
-			var rnd_col: Color = colors[randi() % colors.size()]
-			var body_mesh: MeshInstance3D = player.current_vehicle.get_node_or_null("Model/Body") as MeshInstance3D
-			if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
-				(body_mesh.material_override as StandardMaterial3D).albedo_color = rnd_col
-		SaveManager.save_game(player)
+		if is_instance_valid(player.current_vehicle):
+			player.current_vehicle.repair_and_respray()
+		SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
 		return true
 	return false
 
@@ -181,18 +200,86 @@ func buy_food_item(item_id: int) -> bool:
 			if player.cash >= 15:
 				player.cash -= 15
 				player.health = minf(player.max_health, player.health + 35.0)
-				SaveManager.save_game(player)
+				player.stamina = player.max_stamina
+				SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
 				return true
 		1: # Оши палав ($45) -> 100% Health
 			if player.cash >= 45:
 				player.cash -= 45
 				player.health = player.max_health
-				SaveManager.save_game(player)
+				player.stamina = player.max_stamina
+				SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
 				return true
 		2: # Чойи кабуд ($8) -> +20 Armor
 			if player.cash >= 8:
 				player.cash -= 8
 				player.armor = minf(100.0, player.armor + 20.0)
-				SaveManager.save_game(player)
+				player.stamina = minf(player.max_stamina, player.stamina + 40.0)
+				SaveManager.save_game(player, get_tree().get_first_node_in_group("mission_manager"))
+				return true
+	return false
+
+# Амалиёт дар Хонаи Шахсӣ (Safe House)
+func buy_safehouse_action(action_id: int) -> bool:
+	if player == null: return false
+	var mm: Node = get_tree().get_first_node_in_group("mission_manager")
+	if not player.owns_safehouse:
+		if action_id == 0 and player.cash >= 1500:
+			player.cash -= 1500
+			player.owns_safehouse = true
+			player.add_respect(250)
+			SaveManager.save_game(player, mm)
+			return true
+		return false
+
+	match action_id:
+		1: # Истироҳат, пур кардани ҷону қувват ва захира
+			player.health = player.max_health
+			player.stamina = player.max_stamina
+			player.wanted_level = 0
+			var dnc: Node = get_parent().get_node_or_null("DayNightCycle")
+			if dnc != null and "time_of_day" in dnc:
+				dnc.time_of_day = fmod(float(dnc.time_of_day) + 0.25, 1.0)
+			SaveManager.save_game(player, mm)
+			return true
+		2: # Иваз кардани либос
+			player.apply_outfit(player.outfit_index + 1)
+			SaveManager.save_game(player, mm)
+			return true
+	return false
+
+# Амалиёт дар Гаражи Шахсӣ (Personal Garage)
+func buy_garage_action(action_id: int) -> bool:
+	if player == null: return false
+	var mm: Node = get_tree().get_first_node_in_group("mission_manager")
+	if not player.owns_garage:
+		if action_id == 0 and player.cash >= 1000:
+			player.cash -= 1000
+			player.owns_garage = true
+			player.add_respect(150)
+			SaveManager.save_game(player, mm)
+			return true
+		return false
+
+	match action_id:
+		1: # Овардани Суперкари шахсӣ
+			var spawn_pos: Vector3 = Vector3(35.0, 1.2, 22.0)
+			if not is_instance_valid(personal_car):
+				personal_car = VehicleControllerScript.new()
+				personal_car.name = "PersonalSupercar"
+				personal_car.model_resource_path = "res://Gameplay/Vehicles/gullwing-door-supercar.glb"
+				personal_car.ai_traffic_enabled = false
+				personal_car.engine_power = 2800.0
+				personal_car.position = spawn_pos
+				get_parent().add_child(personal_car)
+			else:
+				personal_car.global_position = spawn_pos
+				personal_car.linear_velocity = Vector3.ZERO
+				personal_car.angular_velocity = Vector3.ZERO
+				personal_car.rotation = Vector3.ZERO
+			return true
+		2: # Таъмири ройгон дар гараж
+			if is_instance_valid(player.current_vehicle):
+				player.current_vehicle.repair_and_respray()
 				return true
 	return false

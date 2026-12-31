@@ -19,12 +19,19 @@ static func save_game(player: PlayerController, mission_mgr: Node = null) -> boo
 		return false
 
 	var save_dict: Dictionary = {
-		"version": "1.0",
+		"version": "1.1",
 		"timestamp": Time.get_datetime_string_from_system(),
 		"player": {
 			"cash": player.cash,
 			"health": player.health,
 			"armor": player.armor,
+			"stamina": player.stamina,
+			"stamina_level": player.stamina_level,
+			"respect": player.respect,
+			"aim_skill": player.aim_skill,
+			"owns_safehouse": player.owns_safehouse,
+			"owns_garage": player.owns_garage,
+			"outfit_index": player.outfit_index,
 			"current_weapon": int(player.current_weapon),
 			"weapon_ammo": {
 				"0": player.weapon_ammo.get(PlayerController.WeaponType.FISTS, 999),
@@ -51,8 +58,8 @@ static func save_game(player: PlayerController, mission_mgr: Node = null) -> boo
 	file.close()
 
 	var hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
-	if hud != null and hud.has_method("show_radio_banner"):
-		hud.call("show_radio_banner", "💾 ЗАХИРАИ БОЗӢ", "Пешрафти бозӣ бо муваффақият сабт шуд!")
+	if hud != null and hud.has_method("show_mission_banner"):
+		hud.call("show_mission_banner", "💾 ЗАХИРАИ БОЗӢ", "Пешрафти бозӣ бо муваффақият сабт шуд!")
 	return true
 
 static func load_game(player: PlayerController, mission_mgr: Node = null) -> bool:
@@ -76,6 +83,13 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 	if p_data.has("cash"): player.cash = int(p_data["cash"])
 	if p_data.has("health"): player.health = float(p_data["health"])
 	if p_data.has("armor"): player.armor = float(p_data["armor"])
+	if p_data.has("stamina"): player.stamina = float(p_data["stamina"])
+	if p_data.has("stamina_level"): player.stamina_level = float(p_data["stamina_level"])
+	if p_data.has("respect"): player.respect = int(p_data["respect"])
+	if p_data.has("aim_skill"): player.aim_skill = float(p_data["aim_skill"])
+	if p_data.has("owns_safehouse"): player.owns_safehouse = bool(p_data["owns_safehouse"])
+	if p_data.has("owns_garage"): player.owns_garage = bool(p_data["owns_garage"])
+	if p_data.has("outfit_index"): player.apply_outfit(int(p_data["outfit_index"]))
 
 	if p_data.has("weapon_ammo"):
 		var ammo_data: Dictionary = p_data["weapon_ammo"]
@@ -95,7 +109,11 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 			float(p_data["position_z"])
 		)
 
+	var m_data: Dictionary = data.get("missions", {})
+	if mission_mgr != null and m_data.has("current_mission") and "current_mission" in mission_mgr:
+		mission_mgr.current_mission = clampi(int(m_data["current_mission"]), 0, 3)
+
 	var hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
-	if hud != null and hud.has_method("show_radio_banner"):
-		hud.call("show_radio_banner", "📂 БОРКУНИИ БОЗӢ", "Бозии захирашуда барқарор гардид!")
+	if hud != null and hud.has_method("show_mission_banner"):
+		hud.call("show_mission_banner", "📂 БОРКУНИИ БОЗӢ", "Бозии захирашуда барқарор гардид!")
 	return true

@@ -14,6 +14,7 @@ const PREFERRED_MAP_PATHS: Array[String] = [
 ]
 const VehicleControllerScript: GDScript = preload("res://Gameplay/Vehicles/VehicleController.gd")
 const PoliceCarScript: GDScript = preload("res://Gameplay/Police/PoliceCar.gd")
+const PoliceManagerScript: GDScript = preload("res://Gameplay/Police/PoliceManager.gd")
 const MissionManagerScript: GDScript = preload("res://Gameplay/Missions/MissionManager.gd")
 const DayNightCycleScript: GDScript = preload("res://City/DayNightCycle.gd")
 const ShopManagerScript: GDScript = preload("res://Gameplay/Economy/ShopManager.gd")
@@ -51,6 +52,9 @@ func _ready() -> void:
 	var shop_manager: Node = ShopManagerScript.new()
 	shop_manager.name = "ShopManager"
 	add_child(shop_manager)
+	var police_manager: Node = PoliceManagerScript.new()
+	police_manager.name = "PoliceManager"
+	add_child(police_manager)
 
 	var player_node: PlayerController = get_node_or_null("Player") as PlayerController
 	if player_node != null and SaveManager.has_save_file():
@@ -211,12 +215,28 @@ func _standard_material(color: Color, roughness: float, metallic: float) -> Stan
 	return material
 
 func _create_vehicles(map_loaded: bool) -> void:
+	var inner_loop: Array[Vector3] = [
+		Vector3(6.0, 0.5, 36.0),
+		Vector3(36.0, 0.5, 36.0),
+		Vector3(36.0, 0.5, -36.0),
+		Vector3(-36.0, 0.5, -36.0),
+		Vector3(-36.0, 0.5, 36.0),
+	]
+	var outer_loop: Array[Vector3] = [
+		Vector3(-60.0, 0.5, 60.0),
+		Vector3(60.0, 0.5, 60.0),
+		Vector3(60.0, 0.5, -60.0),
+		Vector3(-60.0, 0.5, -60.0),
+	]
+
 	var spawn_positions: Array[Vector3] = [
 		Vector3(4.5, 0.5, 4.0),
 		Vector3(-4.5, 0.5, 14.0),
 		Vector3(4.5, 0.5, 24.0),
 		Vector3(-4.5, 0.5, -10.0),
 		Vector3(4.5, 0.5, -24.0),
+		Vector3(48.0, 0.5, 10.0),
+		Vector3(-48.0, 0.5, -15.0),
 	]
 
 	for i in range(spawn_positions.size()):
@@ -227,6 +247,8 @@ func _create_vehicles(map_loaded: bool) -> void:
 		if i < 2:
 			vehicle.start_sound_path = "res://Audio/Vehicles/car-starting-and-accelerating.mp3"
 			vehicle.acceleration_sound_path = "res://Audio/Vehicles/car-acceleration.mp3"
+		vehicle.traffic_waypoints = inner_loop.duplicate() if i % 2 == 0 else outer_loop.duplicate()
+		vehicle.current_waypoint_idx = i % vehicle.traffic_waypoints.size()
 		vehicle.position = spawn_positions[i]
 		if map_loaded:
 			vehicle.position.y = _get_ground_height(vehicle.position, vehicle.position.y) + 0.6
@@ -236,6 +258,7 @@ func _create_vehicles(map_loaded: bool) -> void:
 	# Мошини полиси шаҳри Бохтар (Милитсия бо сирена ва маяк)
 	var police: PoliceCar = PoliceCarScript.new()
 	police.name = "PoliceCruiser"
+	police.traffic_waypoints = inner_loop.duplicate()
 	police.position = Vector3(-6.5, 0.5, 32.0)
 	if map_loaded:
 		police.position.y = _get_ground_height(police.position, police.position.y) + 0.6
