@@ -20,6 +20,7 @@ const ShopManagerScript: GDScript = preload("res://Gameplay/Economy/ShopManager.
 const PedestrianScript: GDScript = preload("res://Gameplay/Pedestrians/Pedestrian.gd")
 const EnemyScript: GDScript = preload("res://Gameplay/Enemies/Enemy.gd")
 const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLight.gd")
+const OnlineManagerScript: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
 	"res://Gameplay/Vehicles/red-sports-car.glb",
@@ -66,6 +67,11 @@ func _ready() -> void:
 	var shop_manager: Node = ShopManagerScript.new()
 	shop_manager.name = "ShopManager"
 	add_child(shop_manager)
+	# Онлайн бо ID / офлайн танҳо (фармони Geniye 2026-12-31)
+	if OnlineManagerScript.my_id.is_empty():
+		OnlineManagerScript.ensure_id(SaveManager.current_account)
+	var online_manager: Node = OnlineManagerScript.new()
+	add_child(online_manager)
 
 	var player_node: PlayerController = get_node_or_null("Player") as PlayerController
 	if player_node != null and SaveManager.has_save_file():

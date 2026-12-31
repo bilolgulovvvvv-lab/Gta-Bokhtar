@@ -1,6 +1,8 @@
 extends Control
 class_name MainMenu
 
+const OnlineManagerScript: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
+
 # GTA-BOKHTAR
 # UI/MainMenu/MainMenu.gd
 # Менюи асосӣ ва танзимот бо сабки GTA San Andreas (Шаҳри Бохтар)
@@ -20,8 +22,12 @@ var plate_edit: LineEdit
 var plate_preview: Label
 var offline_btn: Button
 var online_btn: Button
-var online_note: Panel
 var login_panel: Panel
+var lobby_panel: Panel
+var lobby_id_label: Label
+var lobby_status: Label
+var join_edit: LineEdit
+var mode_online: bool = false
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 
@@ -131,8 +137,8 @@ func _build_ui() -> void:
 	_build_settings_panel()
 	_build_controls_panel()
 	_build_about_panel()
-	_build_online_note()
 	_build_login_panel()
+	_build_lobby_panel()
 
 func _make_mode_button(text: String, selected: bool) -> Button:
 	var btn: Button = Button.new()
@@ -171,58 +177,6 @@ func _center_panel(panel: Panel, w: float, h: float) -> void:
 	panel.offset_top = -h * 0.5
 	panel.offset_right = w * 0.5
 	panel.offset_bottom = h * 0.5
-
-func _build_online_note() -> void:
-	online_note = Panel.new()
-	_center_panel(online_note, 560.0, 220.0)
-	online_note.visible = false
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.10, 0.16, 0.97)
-	style.corner_radius_top_left = 16
-	style.corner_radius_top_right = 16
-	style.corner_radius_bottom_left = 16
-	style.corner_radius_bottom_right = 16
-	style.border_width_left = 2
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.border_color = Color(0.96, 0.76, 0.22, 0.6)
-	online_note.add_theme_stylebox_override("panel", style)
-	add_child(online_note)
-
-	var info: Label = Label.new()
-	info.position = Vector2(24.0, 20.0)
-	info.size = Vector2(512.0, 110.0)
-	info.text = "ONLINE ба зудӣ\nОнлайн бо дӯстон сервер мехоҳад.\nҲоло OFFLINE / GUEST бозӣ кун."
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_theme_font_size_override("font_size", 22)
-	online_note.add_child(info)
-
-	var btn_ok: Button = Button.new()
-	btn_ok.text = "ФАҲМИДАМ"
-	btn_ok.position = Vector2(24.0, 148.0)
-	btn_ok.size = Vector2(512.0, 52.0)
-	btn_ok.focus_mode = Control.FOCUS_NONE
-	btn_ok.add_theme_font_size_override("font_size", 20)
-	var ok_style: StyleBoxFlat = StyleBoxFlat.new()
-	ok_style.bg_color = Color(0.14, 0.26, 0.40, 0.95)
-	ok_style.corner_radius_top_left = 8
-	ok_style.corner_radius_top_right = 8
-	ok_style.corner_radius_bottom_left = 8
-	ok_style.corner_radius_bottom_right = 8
-	ok_style.border_width_left = 2
-	ok_style.border_width_top = 2
-	ok_style.border_width_right = 2
-	ok_style.border_width_bottom = 2
-	ok_style.border_color = Color(0.96, 0.76, 0.22, 0.7)
-	btn_ok.add_theme_stylebox_override("normal", ok_style)
-	btn_ok.add_theme_stylebox_override("hover", ok_style)
-	btn_ok.add_theme_stylebox_override("pressed", ok_style)
-	btn_ok.pressed.connect(func():
-		_play_click()
-		online_note.visible = false
-	)
-	online_note.add_child(btn_ok)
 
 # Вуруд баъди START GAME (фармони Geniye 2026-12-31): аввал бозӣ карданро
 # пахш кун, баъд «бо яктоаш бидаро ва бозӣ кун». Дар менюи асосӣ аккаунт нест.
@@ -297,19 +251,139 @@ func _build_login_panel() -> void:
 
 func _on_login_chosen(account_id: String) -> void:
 	SaveManager.set_account(account_id)
+	OnlineManagerScript.ensure_id(account_id)
+	login_panel.visible = false
+	if mode_online:
+		_show_lobby()
+	else:
+		OnlineManagerScript.set_offline(self)
+		get_tree().change_scene_to_file("res://City/Main.tscn")
+
+# Лоббии ONLINE: ID-и ман, HOST, JOIN бо ID/IP-и дӯст (дар мобайн, калон)
+func _build_lobby_panel() -> void:
+	lobby_panel = Panel.new()
+	_center_panel(lobby_panel, 680.0, 620.0)
+	lobby_panel.visible = false
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.10, 0.16, 1.0)
+	for c in ["top_left", "top_right", "bottom_left", "bottom_right"]:
+		style.set("corner_radius_" + c, 16)
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color(0.96, 0.76, 0.22, 0.6)
+	lobby_panel.add_theme_stylebox_override("panel", style)
+	add_child(lobby_panel)
+	var vbox := VBoxContainer.new()
+	vbox.position = Vector2(40.0, 26.0)
+	vbox.size = Vector2(600.0, 568.0)
+	vbox.add_theme_constant_override("separation", 12)
+	lobby_panel.add_child(vbox)
+	var title := Label.new()
+	title.text = "ONLINE — дар як шаҳри Бохтар бо ҳам"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color(0.96, 0.76, 0.22))
+	vbox.add_child(title)
+	lobby_id_label = Label.new()
+	lobby_id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_id_label.add_theme_font_size_override("font_size", 34)
+	lobby_id_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45))
+	vbox.add_child(lobby_id_label)
+	var host_btn := Button.new()
+	host_btn.text = "Соҳиб шаҳр шав (HOST)"
+	host_btn.custom_minimum_size = Vector2(600.0, 64.0)
+	host_btn.add_theme_font_size_override("font_size", 25)
+	host_btn.focus_mode = Control.FOCUS_NONE
+	_style_mode_button(host_btn, true)
+	host_btn.pressed.connect(_on_host_pressed)
+	host_btn.pressed.connect(_play_click)
+	vbox.add_child(host_btn)
+	join_edit = LineEdit.new()
+	join_edit.placeholder_text = "ID-и дӯстро навис (ё IP-и ӯ дар ҳамон Wi-Fi)"
+	join_edit.custom_minimum_size = Vector2(600.0, 60.0)
+	join_edit.add_theme_font_size_override("font_size", 22)
+	join_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(join_edit)
+	var join_btn := Button.new()
+	join_btn.text = "Ҳамроҳ шав (JOIN)"
+	join_btn.custom_minimum_size = Vector2(600.0, 64.0)
+	join_btn.add_theme_font_size_override("font_size", 25)
+	join_btn.focus_mode = Control.FOCUS_NONE
+	_style_mode_button(join_btn, false)
+	join_btn.pressed.connect(_on_join_pressed)
+	join_btn.pressed.connect(_play_click)
+	vbox.add_child(join_btn)
+	lobby_status = Label.new()
+	lobby_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lobby_status.add_theme_font_size_override("font_size", 17)
+	lobby_status.add_theme_color_override("font_color", Color(0.65, 0.75, 0.88))
+	lobby_status.text = "Рост: бо ID аз интернет якдигарро ёфтан сервер мехоҳад. Ҳоло: як кас HOST шавад, дуюм дар ҳамон Wi-Fi IP-и ӯро нависад — дар як шаҳр бозӣ мекунед."
+	vbox.add_child(lobby_status)
+	var back_btn := Button.new()
+	back_btn.text = "◀  БОЗГАШТ"
+	back_btn.custom_minimum_size = Vector2(600.0, 56.0)
+	back_btn.add_theme_font_size_override("font_size", 23)
+	back_btn.focus_mode = Control.FOCUS_NONE
+	_style_mode_button(back_btn, false)
+	back_btn.pressed.connect(func() -> void:
+		_play_click()
+		lobby_panel.visible = false
+	)
+	vbox.add_child(back_btn)
+
+func _show_lobby() -> void:
+	lobby_id_label.text = "ID-и ман: %s\nIP-и ман (Wi-Fi): %s" % [OnlineManagerScript.my_id, OnlineManagerScript.local_ip()]
+	lobby_panel.visible = true
+
+func _on_host_pressed() -> void:
+	var err: Error = OnlineManagerScript.host_game(self)
+	if err != OK:
+		lobby_status.text = "HOST нашуд (хато %d) — боз кӯшиш кун" % err
+		return
 	get_tree().change_scene_to_file("res://City/Main.tscn")
 
+func _on_join_pressed() -> void:
+	var code: String = join_edit.text.strip_edges()
+	if code.is_empty():
+		lobby_status.text = "Аввал ID ё IP-и дӯстро навис"
+		return
+	if code.begins_with("BX-") or code.begins_with("bx-"):
+		lobby_status.text = "ID %s қабул шуд. Рост: бо ID аз интернет сервер лозим аст. Ҳоло IP-и соҳибро (ҳамон Wi-Fi) навис, масалан 192.168.1.5" % code.to_upper()
+		return
+	lobby_status.text = "Пайваст шуда истодааст ба %s ..." % code
+	var err: Error = OnlineManagerScript.join_game(self, code)
+	if err != OK:
+		lobby_status.text = "Пайваст нашуд (хато %d) — IP-ро санҷ" % err
+		return
+	var ok: bool = await _wait_connected(5.0)
+	if ok:
+		get_tree().change_scene_to_file("res://City/Main.tscn")
+	else:
+		OnlineManagerScript.set_offline(self)
+		lobby_status.text = "Пайваст нашуд — соҳиб HOST карда бошад ва ҳамон Wi-Fi бошед"
+
+func _wait_connected(seconds: float) -> bool:
+	var waited: float = 0.0
+	while waited < seconds:
+		if multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+			return true
+		await get_tree().create_timer(0.2).timeout
+		waited += 0.2
+	return false
+
 func _on_offline_pressed() -> void:
+	mode_online = false
 	_style_mode_button(offline_btn, true)
 	_style_mode_button(online_btn, false)
-	online_note.visible = false
 
 func _on_online_pressed() -> void:
-	# Онлайн ҳоло нест: сервер лозим, қалбакӣ нишон намедиҳем.
-	settings_panel.visible = false
-	controls_panel.visible = false
-	about_panel.visible = false
-	online_note.visible = true
+	# ONLINE: баъди START GAME ва вуруд — лобби бо ID (HOST/JOIN)
+	mode_online = true
+	_style_mode_button(offline_btn, false)
+	_style_mode_button(online_btn, true)
 
 func _add_menu_button(text: String, callback: Callable, parent: Container = null) -> Button:
 	var btn: Button = Button.new()
@@ -537,26 +611,22 @@ func _on_start_pressed() -> void:
 	settings_panel.visible = false
 	controls_panel.visible = false
 	about_panel.visible = false
-	online_note.visible = false
 	login_panel.visible = true
 
 func _on_settings_pressed() -> void:
 	login_panel.visible = false
-	online_note.visible = false
 	controls_panel.visible = false
 	about_panel.visible = false
 	settings_panel.visible = true
 
 func _on_controls_pressed() -> void:
 	login_panel.visible = false
-	online_note.visible = false
 	settings_panel.visible = false
 	about_panel.visible = false
 	controls_panel.visible = true
 
 func _on_about_pressed() -> void:
 	login_panel.visible = false
-	online_note.visible = false
 	settings_panel.visible = false
 	controls_panel.visible = false
 	about_panel.visible = true
