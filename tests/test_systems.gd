@@ -56,6 +56,9 @@ func _init() -> void:
 	var passport := src("res://City/PassportSystem.gd")
 	check(passport.contains("ИДОРАИ ҲУҶҶАТ") and passport.contains("has_passport"), "passport office")
 	check(passport.contains("police_check") and passport.contains("ҲАБС"), "police check + detention")
+	check(passport.contains("_begin_stop") and passport.contains("SPEED_LIMIT") and passport.contains("Ҳуҷҷатҳоро нишон деҳ"), "police stops speeding car, auto docs")
+	check(not passport.contains("[USE]") and not src("res://City/TravelCountry.gd").contains("[USE]"), "no floating sample labels")
+	check(src("res://City/CityWorld.gd").contains("REF_STREET_COPY") and src("res://City/CityWorld.gd").contains("RefTree"), "ref GLB trees/lamps/traffic copied")
 	check(src("res://City/TravelCountry.gd").contains("САРҲАД"), "border passport control")
 	check(src("res://Gameplay/SaveSystem/SaveManager.gd").contains("passport_number"), "passport saved")
 	# Милитсия дар роҳҳо: 2 патрул дар хати рост + афсар дар тротуар

@@ -209,16 +209,6 @@ func _setup_next_giver() -> void:
 	var model: Node3D = HumanoidModel.create_humanoid(false, giver_color,
 		Color(0.15, 0.16, 0.20), Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false)
 	giver_node.add_child(model)
-	var label := Label3D.new()
-	label.text = giver_name
-	label.position = Vector3(0.0, 2.15, 0.0)
-	label.font_size = 48
-	label.pixel_size = 0.008
-	label.modulate = Color(1.0, 0.92, 0.55)
-	label.outline_size = 8
-	label.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	giver_node.add_child(label)
 	add_child(giver_node)
 	_place_giver()
 

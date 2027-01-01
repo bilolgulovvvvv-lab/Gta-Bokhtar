@@ -254,15 +254,6 @@ func _sync_player(pos: Vector3, rot_y: float, sender_id: String, origin_peer: in
 		avatar.name = "RemotePlayer_%d" % peer_id
 		var model: Node3D = HumanoidModel.create_humanoid(false, Color(0.85, 0.35, 0.15), Color(0.12, 0.15, 0.22), Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false)
 		avatar.add_child(model)
-		var label := Label3D.new()
-		label.text = "Дӯст" # ID танҳо дар настройка нишон дода мешавад
-		label.position = Vector3(0.0, 2.15, 0.0)
-		label.font_size = 64
-		label.pixel_size = 0.006
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.modulate = Color(1.0, 0.9, 0.45)
-		label.outline_size = 12
-		avatar.add_child(label)
 		get_parent().add_child(avatar)
 		_remotes[peer_id] = avatar
 		_set_status("Дӯст дар шаҳр аст!")

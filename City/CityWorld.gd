@@ -60,6 +60,7 @@ func _ready() -> void:
 	_create_ref_road_grid(map_loaded)
 	_create_trees(map_loaded)
 	_create_traffic_lights(map_loaded)
+	_create_ref_street_copy(map_loaded) # дарахт/чароғ/светофори худи GLB
 	_create_street_lamps_and_markings(map_loaded)
 	if map_loaded:
 		var decor: Node3D = RoadDecoratorScript.new()
@@ -958,12 +959,12 @@ func _create_ref_road_grid(map_loaded: bool) -> void:
 	for vx in GRID_VERTICAL_X:
 		if vx == 26.0:
 			continue
-		_grid_street(Vector3(vx, 0.06, -8.0), Vector3(7.0, 0.08, 239.0),
+		_grid_street(Vector3(vx, 0.06, -8.0), Vector3(7.0, 0.08, 232.0), # аниқ -124..108, ба алаф не
 			asphalt_mat, walk_mat, true, idx)
 		idx += 1
 	# Кундаланг: аз x=-86 то 82 — ҳалқаи пӯшида, бе роҳи ба алаф
 	for hz in GRID_HORIZONTAL_Z:
-		_grid_street(Vector3(-2.0, 0.055, hz), Vector3(175.0, 0.08, 7.0),
+		_grid_street(Vector3(-2.0, 0.055, hz), Vector3(168.0, 0.08, 7.0), # аниқ -86..82, ҳалқа пӯшида
 			asphalt_mat, walk_mat, false, idx)
 		idx += 1
 	# Хатҳо + зебраҳо: MultiMesh (як draw call), мисли Lane_lines/
@@ -1533,6 +1534,114 @@ func _create_traffic_lights(map_loaded: bool) -> void:
 		light.rotation.y = spots[i][1]
 		light.set("phase_offset", spots[i][2])
 		add_child(light)
+
+# Ҳамаашро аз GLB копӣ кун (фармони Geniye 2027-01-01): дарахтон,
+# чароғҳо ва светофорҳои худи ref_city.glb дар шабакаи роҳ.
+# Светофор: корпуси GLB + чароғҳои коркунандаи мо (сурх ист).
+func _create_ref_street_copy(map_loaded: bool) -> void:
+	if not map_loaded or not ResourceLoader.exists("res://City/ref_city.glb"):
+		return
+	await get_tree().physics_frame
+	var packed: PackedScene = load("res://City/ref_city.glb")
+	if packed == null:
+		return
+	var template: Node = packed.instantiate()
+	var tree_srcs: Array = []
+	var lamp_src: MeshInstance3D = null
+	var traffic_src: MeshInstance3D = null
+	for node in template.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		if mi.name.begins_with("Tree_") and tree_srcs.size() < 12:
+			tree_srcs.append(mi)
+		elif mi.name.begins_with("Lamp_") and lamp_src == null:
+			lamp_src = mi
+		elif mi.name.begins_with("Traffic_light_") and traffic_src == null:
+			traffic_src = mi
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var trees: int = 0
+	var lamps: int = 0
+	# Дарахтон: паси тротуар, дар роҳ не, назди чорроҳа не
+	if not tree_srcs.is_empty():
+		for vx in GRID_VERTICAL_X:
+			var z: float = -116.0
+			while z < 104.0:
+				for side in [-1.0, 1.0]:
+					var near_cross: bool = false
+					for hz in GRID_HORIZONTAL_Z:
+						if absf(z - hz) < 9.0:
+							near_cross = true
+					if near_cross:
+						continue
+					var src: MeshInstance3D = tree_srcs[(trees * 5) % tree_srcs.size()]
+					var inst := src.duplicate() as MeshInstance3D
+					inst.name = "RefTree%d" % trees
+					inst.transform = Transform3D.IDENTITY
+					var sc: float = rng.randf_range(0.62, 0.82)
+					inst.scale = Vector3(sc, sc, sc)
+					inst.rotation.y = rng.randf_range(0.0, TAU)
+					inst.position = Vector3(vx + side * 6.9, 0.10, z + (4.0 if side > 0.0 else 0.0))
+					inst.visibility_range_end = 280.0
+					add_child(inst)
+					trees += 1
+				z += 16.0
+		for hz in GRID_HORIZONTAL_Z:
+			var x: float = -78.0
+			while x < 78.0:
+				for side in [-1.0, 1.0]:
+					var near_cross2: bool = false
+					for vx2 in GRID_VERTICAL_X:
+						if absf(x - vx2) < 9.0:
+							near_cross2 = true
+					if near_cross2:
+						continue
+					var src2: MeshInstance3D = tree_srcs[(trees * 7) % tree_srcs.size()]
+					var inst2 := src2.duplicate() as MeshInstance3D
+					inst2.name = "RefTree%d" % trees
+					inst2.transform = Transform3D.IDENTITY
+					var sc2: float = rng.randf_range(0.62, 0.82)
+					inst2.scale = Vector3(sc2, sc2, sc2)
+					inst2.rotation.y = rng.randf_range(0.0, TAU)
+					inst2.position = Vector3(x + (4.0 if side > 0.0 else 0.0), 0.10, hz + side * 6.9)
+					inst2.visibility_range_end = 280.0
+					add_child(inst2)
+					trees += 1
+				x += 16.0
+	# Чароғҳои GLB дар канори роҳ
+	if lamp_src != null:
+		for vx in GRID_VERTICAL_X:
+			var z2: float = -110.0
+			var flip: float = 1.0
+			while z2 < 104.0:
+				var li := lamp_src.duplicate() as MeshInstance3D
+				li.name = "RefLamp%d" % lamps
+				li.transform = Transform3D.IDENTITY
+				li.position = Vector3(vx + flip * 4.6, 0.12, z2)
+				li.visibility_range_end = 280.0
+				add_child(li)
+				lamps += 1
+				flip = -flip
+				z2 += 28.0
+	# Светофорҳои GLB: корпус иваз, чароғҳои сурх/зард/сабзи мо мемонанд
+	var lights_done: int = 0
+	if traffic_src != null:
+		for light in get_tree().get_nodes_in_group("traffic_lights"):
+			for child in light.get_children():
+				if child.name in ["Pole", "Head"] or child is MeshInstance3D and (child as MeshInstance3D).mesh is BoxMesh:
+					(child as Node3D).visible = false
+			var gi := traffic_src.duplicate() as MeshInstance3D
+			gi.name = "RefTrafficLight"
+			gi.transform = Transform3D.IDENTITY
+			gi.scale = Vector3(0.8, 0.8, 0.8)
+			gi.rotation.y = -PI * 0.5 # бозу болои роҳ
+			gi.position = Vector3(0, 0, 0)
+			gi.visibility_range_end = 300.0
+			light.add_child(gi)
+			lights_done += 1
+	template.free()
+	print("REF_STREET_COPY trees ", trees, " lamps ", lamps, " traffic ", lights_done)
 
 func _create_pedestrians(map_loaded: bool) -> void:
 	var ped_spawns: Array[Vector3] = []

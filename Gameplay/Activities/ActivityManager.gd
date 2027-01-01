@@ -192,18 +192,7 @@ func _make_marker(pos: Vector3, color: Color, text: String, map_label: String, r
 	root.add_to_group("activity_markers")
 	root.set_meta("map_color", color)
 	root.set_meta("map_label", map_label)
-	# Маркери ранга дар роҳ нест (қоидаи Geniye): танҳо миникарта ва навишта
-	if not text.is_empty():
-		var label: Label3D = Label3D.new()
-		label.text = text
-		label.font_size = 56
-		label.pixel_size = 0.008
-		label.outline_size = 10
-		label.modulate = color.lightened(0.3)
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = false
-		label.position.y = height + 0.9
-		root.add_child(label)
+	# Навиштаи шинокунанда/намуна нест (қоидаи Geniye): танҳо миникарта
 	return root
 
 func _ground(pos: Vector3) -> Vector3:
@@ -251,29 +240,10 @@ func _setup_world_spots() -> void:
 		race_starts.append({"data": data, "pos": start, "marker": marker})
 
 func _refresh_property_labels(spot: Dictionary) -> void:
-	var data: Dictionary = spot["data"]
-	var owned: bool = owned_properties.has(String(data["id"]))
-	for key in ["house_marker", "garage_marker"]:
-		var marker: Node3D = spot[key]
-		for child in marker.get_children():
-			if child is Label3D:
-				child.queue_free()
-		var label: Label3D = Label3D.new()
-		label.font_size = 52
-		label.pixel_size = 0.008
-		label.outline_size = 10
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.position.y = 3.2 if key == "house_marker" else 1.6
-		if key == "house_marker":
-			label.text = ("🏠 Хонаи шумо\n%s" % data["name"]) if owned else ("🏠 %s\nФурӯш: %d смн" % [data["name"], int(data["price"])])
-			label.modulate = Color(0.5, 1.0, 0.6)
-		else:
-			var stored: int = (garages.get(String(data["id"]), []) as Array).size()
-			label.text = ("🅿 Гараж %d/%d" % [stored, int(data["slots"])]) if owned else "🅿 Гараж (бо хона)"
-			label.modulate = Color(0.55, 0.85, 1.0)
-		marker.add_child(label)
-		marker.visible = owned or key == "house_marker"
-
+	# Навиштаи шинокунанда нест — танҳо миникарта
+	var owned: bool = owned_properties.has(String(spot["data"]["id"]))
+	(spot["house_marker"] as Node3D).visible = true
+	(spot["garage_marker"] as Node3D).visible = owned
 func _update_prompt() -> void:
 	prompt_text = ""
 	prompt_action = Callable()

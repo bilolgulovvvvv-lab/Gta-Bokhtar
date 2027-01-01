@@ -114,7 +114,6 @@ func _build_airport(pos: Vector3, title: String, ticket: String, target: Vector3
 	_box(root, Vector3(0, 3.2, 6.9), Vector3(28, 4.6, 0.3), _mat(Color(0.15, 0.45, 0.75), 0.15, 0.5))
 	_box(root, Vector3(0, 8.3, 12), Vector3(32, 0.6, 12), _mat(Color(0.10, 0.25, 0.50), 0.5), true)
 	_label(root, title, Vector3(0, 9.6, 6.6), 0.0, 150, Color(1, 0.85, 0.2))
-	_label(root, ticket + "  [USE]", Vector3(0, 3.4, 3.4), 0.0, 90, Color(0.3, 1, 0.6))
 	_booth(pos + Vector3(0, 0, 4.6), target, country)
 	# Роҳи давиш + хатҳо + ҳавопаймо
 	_box(root, Vector3(0, 0.08, -16), Vector3(60, 0.16, 12), _mat(Color(0.10, 0.10, 0.12), 0.95))
@@ -207,4 +206,3 @@ func _build_dubai() -> void:
 	_box(root, Vector3(-28, 45, -28), Vector3(10, 90, 10), _mat(Color(0.35, 0.65, 0.90), 0.2, 0.35), true)
 	_box(root, Vector3(-28, 105, -28), Vector3(4, 30, 4), _mat(Color(0.55, 0.80, 1.0), 0.2, 0.5), true)
 	_label(root, "DUBAI • UAE", Vector3(0, 16, 68), PI, 170, Color(1, 0.85, 0.2))
-	_label(root, "Welcome to Dubai", Vector3(0, 12.5, 68), PI, 90, Color(0.4, 1, 0.8))
