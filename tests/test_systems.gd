@@ -112,7 +112,7 @@ func _init() -> void:
 	# Симҳои болои кӯча: сутун паси тротуар, овез, MultiMesh
 	var wires := src("res://City/StreetWires.gd")
 	check(wires.contains("STREET_WIRES") and wires.contains("SAG") and wires.contains("MultiMesh"), "street wires with sag multimesh")
-	check(city.contains("StreetWiresScript"), "street wires connected")
+	check(city.contains("StreetWiresScript") or city.contains("STREET_WIRES_PATH"), "street wires connected")
 	# Дарҳо: то одам бо USE накушояд пӯшида, баъд худ пӯшида мешаванд
 	check(veh.contains("open_doors_by_person") and veh.contains("doors_open: bool = false"), "car doors closed until person opens")
 	check(veh.contains("door_close_timer") and veh.contains("close_doors()"), "car doors close after opening")
@@ -124,5 +124,12 @@ func _init() -> void:
 	check(not city.contains("building_%s.glb") and city.contains("UGLY_ORANGE_BOX_REMOVED"), "ugly orange citybits rows destroyed")
 	check(not travel.contains("building_C.glb") and travel.contains("stalin_apartment.glb"), "dubai ugly buildings destroyed")
 	check(not disco.contains("building_H.glb") and not src("res://City/PassportSystem.gd").contains("building_F.glb"), "disco passport orange box destroyed")
+	# Ғайриреалии безеб нобуд: лавҳаи шинокунанда, чароғи такрорӣ, конус, реклама
+	check(not city.contains('sign.billboard') and city.contains("Лавҳаи шинокунандаи неон нобуд"), "floating neon tower signs destroyed")
+	check(not city.contains('lamp.name = "StreetLamp') and city.contains("RefLamp"), "procedural duplicate lamps destroyed glb lamps stay")
+	check(city.contains('node_name == "Sidewalks"') and city.contains("Color(0.52, 0.52, 0.50)"), "sidewalk not blown white")
+	check(not src("res://City/PassportSystem.gd").contains("Color(0.95, 0.45, 0.08)"), "orange cones on road destroyed")
+	check(src("res://City/Roads/RoadDecorator.gd").contains("max_boards: int = 0"), "flat info boards destroyed")
+	check(not src("res://City/PassportSystem.gd").contains("no_depth_test") and not travel.contains("l.billboard"), "signs fixed on facade not floating")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

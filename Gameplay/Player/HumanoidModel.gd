@@ -64,8 +64,8 @@ static func create_humanoid(
 	return root
 
 const WOMAN_DRESS: Array[Color] = [
-	Color(0.75, 0.18, 0.28), Color(0.55, 0.25, 0.70), Color(0.15, 0.55, 0.60),
-	Color(0.90, 0.55, 0.15), Color(0.25, 0.45, 0.85), Color(0.85, 0.35, 0.55),
+	Color(0.45, 0.16, 0.20), Color(0.32, 0.22, 0.42), Color(0.16, 0.34, 0.36),
+	Color(0.48, 0.34, 0.20), Color(0.20, 0.30, 0.46), Color(0.48, 0.26, 0.32),
 ]
 
 static func _attach_aligned(skeleton: Skeleton3D, names: Array[String], node_name: String, mesh: MeshInstance3D, offset: Vector3) -> bool:
@@ -106,7 +106,7 @@ static func _make_woman(root: Node3D, _skeleton: Skeleton3D) -> void:
 	skirt.name = "WomanSkirt"
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.16
-	cyl.bottom_radius = 0.26
+	cyl.bottom_radius = 0.21
 	cyl.height = 0.5
 	cyl.radial_segments = 20
 	skirt.mesh = cyl

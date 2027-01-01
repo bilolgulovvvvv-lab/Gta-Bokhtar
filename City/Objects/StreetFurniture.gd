@@ -62,7 +62,7 @@ static func add_collision(root: Node3D, size: Vector3, center: Vector3) -> void:
 static func make_bench() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Bench"
-	var wood := mat("wood", Color(0.78, 0.47, 0.20), 0.65)
+	var wood := mat("wood", Color(0.40, 0.29, 0.19), 0.65)
 	var iron := mat("iron", Color(0.08, 0.08, 0.09), 0.45, 0.6)
 	for i in range(3):
 		box(root, Vector3(1.8, 0.04, 0.12), Vector3(0.0, 0.45, -0.16 + i * 0.16), wood)
@@ -80,7 +80,7 @@ static func make_bench() -> Node3D:
 static func make_trash_bin() -> Node3D:
 	var root := Node3D.new()
 	root.name = "TrashBin"
-	var wood := mat("wood", Color(0.78, 0.47, 0.20), 0.65)
+	var wood := mat("wood", Color(0.40, 0.29, 0.19), 0.65)
 	var iron := mat("iron", Color(0.08, 0.08, 0.09), 0.45, 0.6)
 	var bag := mat("bag", Color(0.03, 0.03, 0.03), 0.3)
 	var slats: int = 12
@@ -103,7 +103,7 @@ static func make_bus_stop(stop_name: String) -> Node3D:
 	glass.albedo_color = Color(0.65, 0.85, 0.95, 0.28)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.roughness = 0.05
-	var roof := mat("stop_roof", Color(0.10, 0.35, 0.62), 0.4, 0.3)
+	var roof := mat("stop_roof", Color(0.23, 0.26, 0.29), 0.4, 0.3)
 	for x in [-1.9, 1.9]:
 		for z in [-0.6, 0.6]:
 			box(root, Vector3(0.08, 2.5, 0.08), Vector3(x, 1.25, z), frame)

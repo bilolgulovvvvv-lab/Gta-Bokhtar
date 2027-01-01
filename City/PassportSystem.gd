@@ -234,8 +234,9 @@ func _label(parent: Node3D, text: String, pos: Vector3, size: int, color: Color)
 	l.pixel_size = 0.01
 	l.modulate = color
 	l.outline_size = 14
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
+	l.double_sided = false
+	l.shaded = true
+	l.rotation.y = PI * 0.5
 	l.outline_modulate = Color(0.02, 0.02, 0.08)
 	l.position = pos
 	parent.add_child(l)
@@ -316,17 +317,7 @@ func _build_checkpoint() -> void:
 	_officer = officer
 	var baton := _box(root, Vector3(0.45, 1.85, 0.35), Vector3(0.07, 0.55, 0.07), _mat(Color(0.95, 0.15, 0.12), 0.4, 0.7))
 	baton.rotation.z = -0.5
-	# Конусҳо дар канори роҳ (дар хат не)
-	for i in range(4):
-		var cone := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.06
-		cm.bottom_radius = 0.28
-		cm.height = 0.7
-		cone.mesh = cm
-		cone.material_override = _mat(Color(0.95, 0.45, 0.08), 0.6)
-		cone.position = Vector3(1.4, 0.35, -4.5 + float(i) * 3.0) # дар роҳ, хатро танг мекунад
-		root.add_child(cone)
+	# Конуси оранҷии безеб дар роҳ нобуд
 	var booth := PoliceBooth.new()
 	booth.name = "PoliceCheckpoint"
 	booth.system = self
@@ -350,4 +341,4 @@ func _build_jail() -> void:
 	_box(root, Vector3(0, 5.2, 0), Vector3(10.4, 0.4, 10.4), _mat(Color(0.30, 0.30, 0.33)), true)
 	for i in range(9): # панҷара
 		_box(root, Vector3(4.8, 2.5, -4.0 + float(i)), Vector3(0.12, 5, 0.12), _mat(Color(0.15, 0.15, 0.18), 0.4), true)
-	_label(root, "🚔 ҲАБСХОНА", Vector3(0, 6.2, 0), 110, Color(1, 0.5, 0.4))
+	_label(root, "ҲАБСХОНА", Vector3(0, 6.2, 0), 110, Color(1, 0.5, 0.4))

@@ -84,6 +84,11 @@ func _ref_material(node_name: String, tile_m: float) -> Material:
 					copy.texture_repeat = 1
 					copy.metallic = 0.0
 					copy.metallic_specular = 0.25
+					# БЕЗЕБ НОБУД: Paving/Road paint-и GLB дар офтоб сафед месӯхт
+					if node_name == "Sidewalks":
+						copy.albedo_color = Color(0.52, 0.52, 0.50)
+					elif node_name == "Lane_lines":
+						copy.albedo_color = Color(0.54, 0.54, 0.52)
 					result = copy
 			template.free()
 	if result == null:
@@ -880,7 +885,7 @@ func _create_plaza(map_loaded: bool) -> void:
 	for ty in range(16):
 		for tx in range(16):
 			var warm: float = rng.randf_range(-0.03, 0.03)
-			var base := Color(0.54 + warm, 0.51 + warm, 0.45 + warm)
+			var base := Color(0.36 + warm, 0.34 + warm, 0.30 + warm)
 			if (tx + ty) % 2 == 0:
 				base = base.darkened(0.07)
 			img.fill_rect(Rect2i(tx * tile, ty * tile, tile, tile), base)
@@ -922,8 +927,6 @@ func _create_towers(map_loaded: bool) -> void:
 		"res://City/Buildings/tower_round_harbour.glb",
 		"res://City/Buildings/stalin_apartment.glb",
 	]
-	var sign_texts: Array[String] = ["БОХТАР", "МАҒОЗА", "КАФЕ", "МЕҲМОНХОНА", "БОЗОР", "КИНО"]
-	var sign_colors: Array[Color] = [Color(1.0,0.35,0.25), Color(0.25,0.85,0.45), Color(1.0,0.75,0.25), Color(0.35,0.65,1.0), Color(1.0,0.5,0.9), Color(0.4,0.95,0.95)]
 	var spots: Array = [
 		[Vector3(-58.0,0.0,-34.0),48.0],[Vector3(-58.0,0.0,30.0),60.0],
 		[Vector3(54.0,0.0,-106.0),42.0],[Vector3(54.0,0.0,66.0),54.0],
@@ -970,17 +973,7 @@ func _create_towers(map_loaded: bool) -> void:
 		shape.position = Vector3(pos.x, 0.10 + fp.y * 0.5, pos.z)
 		body.add_child(shape)
 		add_child(body)
-		var sign := Label3D.new()
-		sign.name = "Sign%d" % i
-		sign.text = sign_texts[i]
-		sign.font_size = 160
-		sign.pixel_size = 0.02
-		sign.modulate = sign_colors[i]
-		sign.outline_size = 24
-		sign.outline_modulate = Color(0.05,0.05,0.08)
-		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sign.position = Vector3(pos.x, fp.y * 0.72, pos.z)
-		add_child(sign)
+		# Лавҳаи шинокунандаи неон нобуд: бинои GLB худаш зебост
 		placed += 1
 	print("NO_BOX_TOWERS glb=", placed, " box_towers=0")
 
@@ -1784,13 +1777,6 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 		return
 	await get_tree().physics_frame
 	var world: World3D = get_world_3d()
-	var pole_mat := _standard_material(Color(0.22, 0.24, 0.27), 0.6, 0.4)
-	var head_mat := StandardMaterial3D.new()
-	head_mat.albedo_color = Color(1.0, 0.85, 0.55)
-	head_mat.emission_enabled = true
-	head_mat.emission = Color(1.0, 0.78, 0.42)
-	head_mat.emission_energy_multiplier = 3.5
-	head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var dash_mat: Material = _ref_material("Lane_lines", 1.0)
 	var yellow_mat: Material = _ref_material("Lane_lines", 1.0)
 	var lamps: int = 0
@@ -1859,43 +1845,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 						stripe.rotation.y = rot_y
 						add_child(stripe)
 					zebras += 1
-			# Чароғ: дар канор, на дар роҳ; танҳо ҳар дуюм нуқта
-			if lamps >= 48 or (gx / 8 + gz / 8) % 4 != 0:
-				continue
-			var spot: Vector3 = probe + side * 6.5
-			if WorldUtil.is_road(world, spot):
-				spot = probe - side * 6.5
-				if WorldUtil.is_road(world, spot):
-					continue
-			var lamp := Node3D.new()
-			lamp.name = "StreetLamp%d" % lamps
-			lamp.position = Vector3(spot.x, _get_ground_height(spot, 0.0), spot.z)
-			lamp.look_at_from_position(lamp.position, Vector3(probe.x, lamp.position.y, probe.z), Vector3.UP)
-			var pole := MeshInstance3D.new()
-			var pole_mesh := CylinderMesh.new()
-			pole_mesh.top_radius = 0.07
-			pole_mesh.bottom_radius = 0.11
-			pole_mesh.height = 6.0
-			pole.mesh = pole_mesh
-			pole.material_override = pole_mat
-			pole.position.y = 3.0
-			lamp.add_child(pole)
-			var arm := MeshInstance3D.new()
-			var arm_mesh := BoxMesh.new()
-			arm_mesh.size = Vector3(0.07, 0.07, 1.4)
-			arm.mesh = arm_mesh
-			arm.material_override = pole_mat
-			arm.position = Vector3(0.0, 5.95, -0.65)
-			lamp.add_child(arm)
-			var head := MeshInstance3D.new()
-			var head_mesh := BoxMesh.new()
-			head_mesh.size = Vector3(0.26, 0.10, 0.65)
-			head.mesh = head_mesh
-			head.material_override = head_mat
-			head.position = Vector3(0.0, 5.90, -1.30)
-			lamp.add_child(head)
-			add_child(lamp)
-			lamps += 1
+			# Чароғи процедуралӣ нобуд: чароғи GLB-и ref_city мемонад (32)
 	# Роҳи марказӣ (x~26): хатҳоро дақиқ дар мобайни асфалт мегузорем
 	for gz in range(-96, 57, 8):
 		var min_x: float = 1e9

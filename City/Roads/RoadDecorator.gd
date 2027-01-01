@@ -14,7 +14,7 @@ class_name RoadDecorator
 @export var max_benches: int = 28
 @export var max_bins: int = 34
 @export var max_bus_stops: int = 6
-@export var max_boards: int = 8
+@export var max_boards: int = 0 # лавҳаи рекламаи ҳамвори безеб нобуд
 
 const BUS_STOP_NAMES: Array[String] = ["Маркази шаҳр", "Майдони Сомонӣ", "Бозори Фаровон", "Донишгоҳ", "Беморхона", "Кӯчаи Айнӣ", "Стадион", "Автовокзал"]
 const BOARDS: Array = [

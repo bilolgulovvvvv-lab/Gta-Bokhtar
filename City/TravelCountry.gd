@@ -121,7 +121,8 @@ func _label(parent: Node3D, text: String, pos: Vector3, rot_y: float, size: int,
 	l.pixel_size = 0.01
 	l.modulate = color
 	l.outline_size = 14
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.double_sided = false
+	l.shaded = true
 	l.outline_modulate = Color(0.02, 0.02, 0.08)
 	l.position = pos
 	l.rotation.y = rot_y
