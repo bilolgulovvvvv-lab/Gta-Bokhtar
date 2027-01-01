@@ -5,7 +5,7 @@ class_name Pedestrian
 # Gameplay/Pedestrians/Pedestrian.gd
 # Пиёдагардони шаҳри Бохтар бо зеҳни сунъии гаштугузор (AI Wander) ва гурехтан аз хатар (Flee)
 
-enum State { IDLE, WANDER, FLEE, DEAD, ENTER_CAR }
+enum State { IDLE, WANDER, FLEE, DEAD, ENTER_CAR, CHAT }
 
 @export var walk_speed: float = 2.4
 @export var run_speed: float = 6.2
@@ -19,6 +19,17 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 # Шаҳрванд метавонад ба мошини истода савор шуда, онро ронад (мисли GTA IV)
 var target_vehicle: VehicleController
 var home_area: Rect2 = Rect2() # агар холӣ набошад, танҳо дар ҳамин майдон мегардад (МОШИНБОЗОР)
+# Шаҳри зинда: одамон меистанд ва бо ҳам гап мезананд
+var chat_partner: Pedestrian = null
+var chat_cooldown: float = 0.0
+var chat_phrase_timer: float = 0.0
+var chat_bubble: Label3D = null
+const CHAT_PHRASES: Array[String] = [
+	"Салом! Чӣ ҳол дорӣ?", "Бозор имрӯз пур одам аст",
+	"Бохтар зебо шудааст", "Мошинҳо зиёд шуданд",
+	"Чой мехӯрем?", "Ҳаво имрӯз гарм аст",
+	"Кори ту чӣ хел?", "Шаҳр зинда шудааст",
+]
 
 @onready var model: Node3D
 @onready var anim_player: AnimationPlayer
@@ -63,6 +74,17 @@ func _build_body() -> void:
 	model = HumanoidModel.create_humanoid(false, j_col, p_col, s_col, h_col, false)
 	add_child(model)
 	anim_player = model.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	chat_bubble = Label3D.new()
+	chat_bubble.position = Vector3(0.0, 2.2, 0.0)
+	chat_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	chat_bubble.no_depth_test = true
+	chat_bubble.pixel_size = 0.0045
+	chat_bubble.font_size = 64
+	chat_bubble.modulate = Color(1.0, 1.0, 1.0)
+	chat_bubble.outline_size = 12
+	chat_bubble.outline_modulate = Color(0.05, 0.05, 0.08, 0.9)
+	chat_bubble.visible = false
+	add_child(chat_bubble)
 
 func _physics_process(delta: float) -> void:
 	if current_state == State.DEAD:
@@ -72,6 +94,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 
 	state_timer -= delta
+	chat_cooldown = maxf(chat_cooldown - delta, 0.0)
 
 	match current_state:
 		State.IDLE:
@@ -80,7 +103,45 @@ func _physics_process(delta: float) -> void:
 			if anim_player != null and anim_player.current_animation != "idle":
 				anim_player.play("idle")
 			if state_timer <= 0.0:
-				_pick_new_target()
+				if not _try_start_chat():
+					_pick_new_target()
+
+		State.CHAT:
+			if not is_instance_valid(chat_partner) or chat_partner.current_state != State.CHAT:
+				_end_chat()
+			else:
+				var to_partner: Vector3 = chat_partner.global_position - global_position
+				to_partner.y = 0.0
+				var chat_dist: float = to_partner.length()
+				if chat_dist > 1.7:
+					var chat_dir: Vector3 = to_partner.normalized()
+					var chat_speed: float = minf(walk_speed, chat_dist)
+					velocity.x = chat_dir.x * chat_speed
+					velocity.z = chat_dir.z * chat_speed
+					rotation.y = lerp_angle(rotation.y, atan2(-chat_dir.x, -chat_dir.z), 8.0 * delta)
+					if anim_player != null and anim_player.current_animation != "walk":
+						anim_player.play("walk")
+				else:
+					velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+					velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+					if chat_dist > 0.05:
+						var face_dir: Vector3 = to_partner.normalized()
+						rotation.y = lerp_angle(rotation.y, atan2(-face_dir.x, -face_dir.z), 8.0 * delta)
+					if anim_player != null and anim_player.current_animation != "idle":
+						anim_player.play("idle")
+					chat_phrase_timer -= delta
+					if chat_phrase_timer <= 0.0:
+						chat_phrase_timer = 2.4
+						# Навбат ба навбат гап мезананд: танҳо як ҳубоб дида мешавад
+						var my_turn: bool = not chat_bubble.visible
+						chat_bubble.visible = my_turn
+						chat_partner.chat_bubble.visible = not my_turn
+						if my_turn:
+							chat_bubble.text = CHAT_PHRASES[randi() % CHAT_PHRASES.size()]
+						else:
+							chat_partner.chat_bubble.text = CHAT_PHRASES[randi() % CHAT_PHRASES.size()]
+				if state_timer <= 0.0:
+					_end_chat()
 
 		State.WANDER:
 			var diff: Vector3 = target_pos - global_position
@@ -137,14 +198,63 @@ func _physics_process(delta: float) -> void:
 				if anim_player != null and anim_player.current_animation != "walk":
 					anim_player.play("walk")
 
-	# Аз ҳамдигар дур меистанд, ҷамъ намешаванд
-	for other in get_tree().get_nodes_in_group("pedestrians"):
-		if other != self and other is Node3D:
+	# Аз ҳамдигар дур меистанд, ҷамъ намешаванд (дар гапзанӣ не — ҷуфт меистад)
+	for other in get_tree().get_nodes_in_group("pedestrians") if current_state != State.CHAT else []:
+		if other != self and other != chat_partner and other is Node3D:
 			var away: Vector3 = global_position - (other as Node3D).global_position
 			away.y = 0.0
 			if away.length() > 0.01 and away.length() < 2.2:
 				velocity += away.normalized() * 1.6
 	move_and_slide()
+
+func _try_start_chat() -> bool:
+	if chat_cooldown > 0.0 or randf() > 0.55:
+		return false
+	var best: Pedestrian = null
+	var best_dist: float = 9.0
+	for other in get_tree().get_nodes_in_group("pedestrians"):
+		if other == self or not (other is Pedestrian):
+			continue
+		var ped := other as Pedestrian
+		if ped.current_state != State.IDLE and ped.current_state != State.WANDER:
+			continue
+		if ped.chat_cooldown > 0.0 or ped.chat_partner != null:
+			continue
+		var d: float = global_position.distance_to(ped.global_position)
+		if d > 2.0 and d < best_dist:
+			best = ped
+			best_dist = d
+	if best == null:
+		return false
+	var dur: float = randf_range(6.0, 9.0)
+	chat_partner = best
+	best.chat_partner = self
+	current_state = State.CHAT
+	best.current_state = State.CHAT
+	state_timer = dur
+	best.state_timer = dur
+	chat_phrase_timer = 0.1
+	best.chat_phrase_timer = 999.0
+	chat_bubble.text = CHAT_PHRASES[randi() % CHAT_PHRASES.size()]
+	chat_bubble.visible = true
+	best.chat_bubble.visible = false
+	return true
+
+func _end_chat() -> void:
+	var partner: Pedestrian = chat_partner
+	chat_partner = null
+	chat_cooldown = randf_range(25.0, 45.0)
+	if chat_bubble != null:
+		chat_bubble.visible = false
+	if is_instance_valid(partner) and partner.chat_partner == self:
+		partner.chat_partner = null
+		partner.chat_cooldown = randf_range(25.0, 45.0)
+		if partner.chat_bubble != null:
+			partner.chat_bubble.visible = false
+		if partner.current_state == State.CHAT:
+			partner._pick_new_target()
+	if current_state == State.CHAT:
+		_pick_new_target()
 
 func _pick_new_target() -> void:
 	current_state = State.WANDER
@@ -161,11 +271,15 @@ func _pick_new_target() -> void:
 		target_pos = global_position + offset
 
 func go_to_vehicle(vehicle: VehicleController) -> void:
+	if current_state == State.CHAT:
+		_end_chat()
 	target_vehicle = vehicle
 	current_state = State.ENTER_CAR
 	state_timer = 25.0
 
 func flee_from(point: Vector3, duration: float) -> void:
+	if current_state == State.CHAT:
+		_end_chat()
 	target_vehicle = null
 	danger_point = point
 	current_state = State.FLEE

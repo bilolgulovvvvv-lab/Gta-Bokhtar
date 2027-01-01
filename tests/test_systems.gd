@@ -62,5 +62,9 @@ func _init() -> void:
 	check(city.contains("PolicePatrol") and city.contains("Vector3(24.25, 0.5, -38.0)"), "police patrol cars on avenue lanes")
 	check(city.contains("PoliceOfficerPost") and city.contains("duty_post"), "police officers at sidewalk posts")
 	check(src("res://Gameplay/Enemies/Enemy.gd").contains("PoliceCap"), "officer cap distinguishes police")
+	# Шаҳри зинда: одамон меистанд ва гап мезананд
+	var ped := src("res://Gameplay/Pedestrians/Pedestrian.gd")
+	check(ped.contains("State.CHAT") and ped.contains("_try_start_chat"), "pedestrians stop and chat")
+	check(ped.contains("CHAT_PHRASES") and ped.contains("chat_bubble"), "chat speech bubbles")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
