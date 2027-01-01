@@ -17,6 +17,7 @@ enum State { PATROL, CHASE, ATTACK, DEAD }
 
 var is_mission_target: bool = false
 var is_police: bool = false # Милитсияи пиёда: танҳо вақте ҳамла мекунад, ки бозигар ситора дорад
+var duty_post: Vector3 = Vector3(9999.0, 0.0, 9999.0) # Пости милитсия дар тротуар: патрул танҳо дар ҳамин хат
 var arrest_distance: float = 2.2
 var current_state: State = State.PATROL
 var target_player: PlayerController
@@ -65,6 +66,29 @@ func _build_body() -> void:
 		true # Бо пистолет мусаллаҳ
 	)
 	add_child(model)
+	if is_police:
+		# Кулоҳи милитсия — аз одами одӣ фарқ кунад (текстураи GLB якхела аст)
+		var cap_mat := StandardMaterial3D.new()
+		cap_mat.albedo_color = Color(0.08, 0.14, 0.34)
+		cap_mat.roughness = 0.6
+		var cap_top := MeshInstance3D.new()
+		cap_top.name = "PoliceCap"
+		var cap_cyl := CylinderMesh.new()
+		cap_cyl.top_radius = 0.13
+		cap_cyl.bottom_radius = 0.145
+		cap_cyl.height = 0.09
+		cap_top.mesh = cap_cyl
+		cap_top.material_override = cap_mat
+		cap_top.position = Vector3(0.0, 1.76, 0.0)
+		add_child(cap_top)
+		var brim := MeshInstance3D.new()
+		brim.name = "PoliceCapBrim"
+		var brim_box := BoxMesh.new()
+		brim_box.size = Vector3(0.20, 0.02, 0.14)
+		brim.mesh = brim_box
+		brim.material_override = cap_mat
+		brim.position = Vector3(0.0, 1.72, -0.16) # модел рӯ ба -Z
+		add_child(brim)
 
 	anim_player = model.get_node_or_null("AnimationPlayer") as AnimationPlayer
 	muzzle_light = model.find_child("MuzzleLight", true, false) as OmniLight3D
@@ -224,6 +248,10 @@ func _process_police_officer(delta: float) -> void:
 
 func _pick_patrol_target() -> void:
 	patrol_timer = randf_range(5.0, 9.0)
+	if is_police and duty_post.x < 9000.0:
+		# Дар пости худ мемонад: танҳо дар тротуар, ба роҳ намебарояд
+		patrol_target = duty_post + Vector3(0.0, 0.0, randf_range(-6.0, 6.0))
+		return
 	var offset: Vector3 = Vector3(randf_range(-18.0, 18.0), 0.0, randf_range(-18.0, 18.0))
 	patrol_target = global_position + offset
 

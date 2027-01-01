@@ -95,6 +95,13 @@ func _setup_police_lightbar() -> void:
 	bar_root.add_child(blue_beacon_light)
 
 func _physics_process(delta: float) -> void:
+	if global_position.y < -5.0 and not is_controlled:
+		# Аз роҳ баромада афтод — ба хати патрули хиёбон бармегардад, гум намешавад
+		var lane_x: float = patrol_lane_x if patrol_lane_x != 0.0 else 24.25
+		global_position = Vector3(lane_x, 1.0, 70.0 if lane_x > 26.0 else -38.0)
+		rotation = Vector3(0.0, PI if lane_x > 26.0 else 0.0, 0.0)
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
 	if is_destroyed:
 		set_siren(false)
 		super._physics_process(delta)

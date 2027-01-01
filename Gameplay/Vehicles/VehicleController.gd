@@ -80,6 +80,7 @@ var hold_brake: bool = false
 var road_steer_target: float = 0.0
 var off_road_time: float = 0.0
 var follow_gap: float = 999.0 # Фосила то мошини пеш дар ҳамон хат
+var patrol_lane_x: float = 0.0 # Патрули милитсия: хати собити хиёбон, гардиши тасодуфӣ не (0 = хомӯш)
 
 func _ready() -> void:
 	add_to_group("drivable")
@@ -327,6 +328,13 @@ func _update_road_steering(speed: float) -> void:
 	var right: bool = WorldUtil.is_road(world, origin + forward.rotated(Vector3.UP, -0.45) * look)
 	var on_road: bool = WorldUtil.is_road(world, origin)
 	off_road_time = 0.0 if on_road else off_road_time + 0.15
+	if patrol_lane_x != 0.0:
+		# Патрул дар хати худ рост меравад: ба тротуар намебарояд, намегардад
+		var right_p: Vector3 = Vector3(-forward.z, 0.0, forward.x)
+		var rel: float = (patrol_lane_x - origin.x) * right_p.x
+		road_steer_target = clampf(-rel * 0.09, -steering_limit * 0.6, steering_limit * 0.6)
+		traffic_turn_sign = 0.0
+		return
 	if ahead:
 		if traffic_turn_sign != 0.0 and global_position.distance_to(traffic_waypoint) < 6.0:
 			traffic_turn_sign = 0.0
