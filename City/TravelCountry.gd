@@ -5,6 +5,15 @@ extends Node3D
 # Guest save намешавад.
 
 const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLight.gd")
+const PedestrianScript: GDScript = preload("res://Gameplay/Pedestrians/Pedestrian.gd")
+const VehicleScript: GDScript = preload("res://Gameplay/Vehicles/VehicleController.gd")
+const DUBAI_CAR_MODELS: Array[String] = [
+	"res://Gameplay/Vehicles/realistic-modern-car.glb",
+	"res://Gameplay/Vehicles/black-car.glb",
+	"res://Gameplay/Vehicles/red-sports-car.glb",
+	"res://Gameplay/Vehicles/gold-sports-car.glb",
+	"res://Gameplay/Vehicles/black-sports-car.glb",
+]
 const TICKET_PRICE := 500
 const AIRPORT_POS := Vector3(26.0, 0.0, 150.0) # ҷануби хиёбон
 const DUBAI := Vector3(620.0, 0.0, 0.0) # давлати дигар, шарқ
@@ -38,6 +47,28 @@ class TicketBooth:
 		if hud and hud.has_method("show_radio_banner"):
 			hud.call("show_radio_banner", "✈ " + country, "Билет %d сомонӣ. Хуш омадӣ!" % price)
 		SaveManager.save_game(player as PlayerController, null, false)
+
+# Одамон ва мошинҳои Дубай: бозигар дур бошад (дар Бохтар) хомӯш мешаванд,
+# то дар телефон беҳуда кор накунанд; наздик шавӣ зинда мешаванд.
+var _dubai_life: Array[Node] = []
+var _life_timer: float = 0.0
+var _life_on: bool = true
+
+func _process(delta: float) -> void:
+	_life_timer -= delta
+	if _life_timer > 0.0:
+		return
+	_life_timer = 1.0
+	var player: Node3D = get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return
+	var near: bool = player.global_position.distance_to(DUBAI) < 280.0
+	if near == _life_on:
+		return
+	_life_on = near
+	for n in _dubai_life:
+		if is_instance_valid(n):
+			n.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
 
 func _ready() -> void:
 	name = "TravelCountry"
@@ -206,3 +237,74 @@ func _build_dubai() -> void:
 	_box(root, Vector3(-28, 45, -28), Vector3(10, 90, 10), _mat(Color(0.35, 0.65, 0.90), 0.2, 0.35), true)
 	_box(root, Vector3(-28, 105, -28), Vector3(4, 30, 4), _mat(Color(0.55, 0.80, 1.0), 0.2, 0.5), true)
 	_label(root, "DUBAI • UAE", Vector3(0, 16, 68), PI, 170, Color(1, 0.85, 0.2))
+	_build_dubai_collision()
+	_spawn_dubai_life()
+
+# Коллизияи замин/тротуар/роҳ: бе ин одам ва мошин меафтанд ва
+# WorldUtil.is_road роҳи Дубайро намешиносад (ном Road_Asphalt лозим).
+func _build_dubai_collision() -> void:
+	var ground := StaticBody3D.new()
+	ground.name = "Dubai_Ground"
+	add_child(ground)
+	_add_shape(ground, DUBAI + Vector3(0, 0.0, 0), Vector3(190, 0.16, 190))
+	for gx in [-56.0, 0.0, 56.0]:
+		_add_shape(ground, DUBAI + Vector3(gx - 8.5, 0.12, 0), Vector3(3, 0.14, 180))
+		_add_shape(ground, DUBAI + Vector3(gx + 8.5, 0.12, 0), Vector3(3, 0.14, 180))
+	var roads := StaticBody3D.new()
+	roads.name = "Road_Asphalt_Dubai"
+	add_child(roads)
+	for gx in [-56.0, 0.0, 56.0]:
+		_add_shape(roads, DUBAI + Vector3(gx, 0.10, 0), Vector3(14, 0.12, 180))
+	for gz in [-56.0, 0.0, 56.0]:
+		_add_shape(roads, DUBAI + Vector3(0, 0.11, gz), Vector3(180, 0.12, 14))
+
+func _add_shape(body: StaticBody3D, pos: Vector3, size: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var col := BoxShape3D.new()
+	col.size = size
+	shape.shape = col
+	shape.position = pos
+	body.add_child(shape)
+
+# Дубай зинда: одамон (занҳо ҳам, ҳар сеюм) дар тротуар мегарданд ва гап
+# мезананд, мошинҳо дар хати рости худ мераванд ва дар сурх меистанд.
+func _spawn_dubai_life() -> void:
+	var ped_spots: Array[Vector3] = []
+	for i in range(8):
+		var side: float = -8.5 if i % 2 == 0 else 8.5
+		ped_spots.append(DUBAI + Vector3(side, 0.3, -63.0 + float(i) * 17.0))
+	ped_spots.append(DUBAI + Vector3(-47.5, 0.3, -30.0))
+	ped_spots.append(DUBAI + Vector3(64.5, 0.3, 25.0))
+	ped_spots.append(DUBAI + Vector3(-8.5, 0.3, 40.0))
+	ped_spots.append(DUBAI + Vector3(8.5, 0.3, -45.0))
+	for i in range(ped_spots.size()):
+		var ped: Node3D = PedestrianScript.new()
+		ped.name = "DubaiPedestrian%d" % i
+		ped.position = ped_spots[i]
+		# Танҳо дар тротуари худ мегардад, ба асфалт намебарояд
+		ped.set("home_area", Rect2(ped_spots[i].x - 0.9, -78.0, 1.8, 156.0))
+		add_child(ped)
+		_dubai_life.append(ped)
+	# Мошинҳо паҳн дар роҳҳои гуногун, ҳар яке дар хати рости худ
+	var car_spots: Array = [
+		[Vector3(0, 0, -40), Vector3(0, 0, 1)],
+		[Vector3(0, 0, 35), Vector3(0, 0, -1)],
+		[Vector3(-56, 0, 10), Vector3(0, 0, 1)],
+		[Vector3(56, 0, -15), Vector3(0, 0, -1)],
+		[Vector3(-30, 0, 0), Vector3(1, 0, 0)],
+		[Vector3(30, 0, 56), Vector3(-1, 0, 0)],
+	]
+	for i in range(car_spots.size()):
+		var dir: Vector3 = car_spots[i][1]
+		var right: Vector3 = Vector3(-dir.z, 0.0, dir.x)
+		var car: Node3D = VehicleScript.new()
+		car.name = "DubaiTraffic%d" % i
+		car.set("model_resource_path", DUBAI_CAR_MODELS[i % DUBAI_CAR_MODELS.size()])
+		car.set("ai_traffic_enabled", true)
+		car.set("traffic_speed_target", 10.0 + float(i % 3))
+		add_child(car)
+		car.global_position = DUBAI + (car_spots[i][0] as Vector3) + right * 2.5 + Vector3.UP * 0.8
+		car.rotation.y = atan2(dir.x, dir.z)
+		car.call("set_npc_driver", true)
+		_dubai_life.append(car)
+	print("DUBAI_LIFE pedestrians=", ped_spots.size(), " cars=", car_spots.size())

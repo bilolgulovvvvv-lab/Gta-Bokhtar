@@ -74,5 +74,9 @@ func _init() -> void:
 	check(living.contains("_build_birds") and living.contains("_build_pigeons"), "birds and pigeons alive")
 	check(living.contains("TajikFlag") and living.contains("LIVING_CITY"), "tajik flags on avenue")
 	check(city.contains("LivingCityScript"), "living city connected")
+	# Дубай зинда: одам дар тротуар + мошин дар хати рост + роҳ шинохта мешавад
+	var travel := src("res://City/TravelCountry.gd")
+	check(travel.contains("DubaiPedestrian") and travel.contains("home_area"), "dubai pedestrians on sidewalks")
+	check(travel.contains("DubaiTraffic") and travel.contains("Road_Asphalt_Dubai"), "dubai traffic cars and road collision")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
