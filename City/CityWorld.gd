@@ -1212,6 +1212,19 @@ func _add_glb_side_windows(holder: Node3D, aabb: AABB) -> void:
 				_detail_add(transforms, colors, Transform3D.IDENTITY,
 					Vector3(face_x + side_sign * 0.014, wy, wz),
 					Vector3(0.012, 0.28, 0.18), Color(0.16, 0.34, 0.52))
+	# Пушти бино (-Z, фасад +Z ба кӯча аст) ҳам холӣ намонад
+	for f in range(floors):
+		var wy2: float = aabb.position.y + 0.62 + float(f) * 0.53
+		if wy2 > aabb.position.y + aabb.size.y - 0.28:
+			continue
+		for c in range(5):
+			var wx: float = aabb.get_center().x + (float(c) - 2.0) * aabb.size.x * 0.18
+			_detail_add(transforms, colors, Transform3D.IDENTITY,
+				Vector3(wx, wy2, aabb.position.z - 0.006),
+				Vector3(0.24, 0.34, 0.012), Color(0.94, 0.95, 0.96))
+			_detail_add(transforms, colors, Transform3D.IDENTITY,
+				Vector3(wx, wy2, aabb.position.z - 0.014),
+				Vector3(0.18, 0.28, 0.012), Color(0.16, 0.34, 0.52))
 	if transforms.is_empty():
 		return
 	var mmi := _make_detail_multimesh("SideWindows", transforms, colors, _side_window_mat)
