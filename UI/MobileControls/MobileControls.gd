@@ -619,6 +619,9 @@ func _build_hud() -> void:
 	cash_label.text = "2500 смн"
 	cash_label.add_theme_font_size_override("font_size", 22)
 	cash_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.35))
+	cash_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	cash_label.add_theme_constant_override("outline_size", 6)
+	cash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	stats_box.add_child(cash_label)
 
 	ammo_label = Label.new()
