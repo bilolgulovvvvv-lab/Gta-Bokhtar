@@ -21,6 +21,7 @@ var mobile_brake_pressed: bool = false
 
 var model_resource_path: String = ""
 var catalog_vehicle_id: String = ""
+var for_sale: bool = false # витринаи МОШИНБОЗОР: бе пул савор шудан намешавад
 var start_sound_player: AudioStreamPlayer3D
 var acceleration_sound_player: AudioStreamPlayer3D
 var engine_audio: Node
@@ -336,6 +337,11 @@ func _update_road_steering(speed: float) -> void:
 
 func interact(player: PlayerController) -> void:
 	if is_destroyed:
+		return
+	if for_sale and not is_controlled:
+		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+		if hud != null and hud.has_method("show_interaction_hint"):
+			hud.call("show_interaction_hint", "Ин мошин фурӯшӣ аст — дар МОШИНБОЗОР харед.")
 		return
 	if is_controlled:
 		if current_player == player:
