@@ -45,6 +45,71 @@ const VEHICLE_MODELS: Array[String] = [
 # Ячейкаҳои роҳи ҳақиқӣ (8 м) барои миникарта: дар сканкунии чароғҳо пур мешавад
 var minimap_roads: Array[Vector2] = []
 var glb_building_positions: Array[Vector3] = [] # GLB ҷойи қуттиҳоро мегирад
+var _ref_mat_cache: Dictionary = {}
+
+# МУСТАҚИМ КОПӢ аз ref_city.glb-и Geniye: материали худи mesh-и GLB
+# (Road=Asphalt, Sidewalks=Paving, Lane_lines=Road paint, Curbs=Details)
+# бо текстура ва ранги аслиаш — аз нав сохта намешавад, ранг иваз не.
+func _ref_material(node_name: String, tile_m: float) -> Material:
+	if _ref_mat_cache.has(node_name):
+		return _ref_mat_cache[node_name]
+	var result: Material = null
+	if ResourceLoader.exists("res://City/ref_city.glb"):
+		var packed: PackedScene = load("res://City/ref_city.glb")
+		if packed != null:
+			var template: Node = packed.instantiate()
+			var src: MeshInstance3D = template.find_child(node_name, true, false) as MeshInstance3D
+			if src != null and src.mesh != null and src.mesh.get_surface_count() > 0:
+				var mat: Material = src.mesh.surface_get_material(0)
+				if mat is BaseMaterial3D:
+					var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					copy.uv1_triplanar = true
+					copy.uv1_world_triplanar = true
+					copy.uv1_scale = Vector3.ONE / tile_m
+					copy.texture_repeat = 1
+					copy.metallic = 0.0
+					copy.metallic_specular = 0.25
+					result = copy
+			template.free()
+	if result == null:
+		result = _ground_material(_asphalt_texture(), 6.0, 0.92, 0.0, 0.25)
+	_ref_mat_cache[node_name] = result
+	print("REF_MATERIAL_COPY ", node_name)
+	return result
+
+func _ref_material_named(mat_name: String, tile_m: float) -> Material:
+	var key: String = "mat:" + mat_name
+	if _ref_mat_cache.has(key):
+		return _ref_mat_cache[key]
+	var result: Material = null
+	if ResourceLoader.exists("res://City/ref_city.glb"):
+		var packed: PackedScene = load("res://City/ref_city.glb")
+		if packed != null:
+			var template: Node = packed.instantiate()
+			for node in template.find_children("*", "MeshInstance3D", true, false):
+				var mi := node as MeshInstance3D
+				if mi.mesh == null:
+					continue
+				for si in range(mi.mesh.get_surface_count()):
+					var mat: Material = mi.mesh.surface_get_material(si)
+					if mat is BaseMaterial3D and mat.resource_name == mat_name:
+						var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+						copy.uv1_triplanar = true
+						copy.uv1_world_triplanar = true
+						copy.uv1_scale = Vector3.ONE / tile_m
+						copy.texture_repeat = 1
+						copy.metallic = 0.0
+						copy.metallic_specular = 0.3
+						result = copy
+						break
+				if result != null:
+					break
+			template.free()
+	if result == null:
+		result = _ref_material("Road", 8.0)
+	_ref_mat_cache[key] = result
+	print("REF_MATERIAL_COPY ", mat_name)
+	return result
 
 func _ready() -> void:
 	add_to_group("city_world")
@@ -59,7 +124,7 @@ func _ready() -> void:
 	_create_player(spawn_position)
 	_create_plaza(map_loaded)
 	_create_ref_road_grid(map_loaded)
-	_create_trees(map_loaded)
+	# Дарахт танҳо GLB-и ref_city (_create_ref_street_copy), процедуралӣ не
 	_create_traffic_lights(map_loaded)
 	_create_ref_street_copy(map_loaded) # дарахт/чароғ/светофори худи GLB
 	_create_street_lamps_and_markings(map_loaded)
@@ -257,11 +322,11 @@ func _beautify_map(map_root: Node) -> void:
 					copy.metallic_specular = 0.2
 				elif mi.name.contains("Road_Asphalt"):
 					# Асфалти ҳақиқӣ: текстура + дурахши тар мисли акси намуна
-					var am := _ground_material(_asphalt_texture(), 6.0, 0.58, 0.0, 0.45)
+					var am := _ref_material("Road", 8.0)
 					copy = am
 				elif mi.name.contains("Sidewalk") or mi.name.contains("Pedestrian"):
 					# Тротуари плиткадор, сафеди ҳамвор не
-					var sm := _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+					var sm := _ref_material("Sidewalks", 4.0)
 					copy = sm
 				elif mi.name.to_lower().begins_with("buildings_wall_plaster"):
 					# Ҳамон фасади BoxCity, вале triplanar: тиреза ҳар 3 м, ошёна
@@ -342,10 +407,10 @@ func _create_lighting() -> void:
 	var environment: Environment = Environment.new()
 	# Осмони градиентӣ мисли GTA: кабуд дар боло, гарм дар уфуқ
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.16, 0.42, 0.78)
-	sky_material.sky_horizon_color = Color(0.72, 0.82, 0.90)
+	sky_material.sky_top_color = Color(0.36, 0.63, 0.93) # мисли рендери GLB
+	sky_material.sky_horizon_color = Color(0.58, 0.78, 0.95)
 	sky_material.ground_bottom_color = Color(0.16, 0.30, 0.12)
-	sky_material.ground_horizon_color = Color(0.72, 0.80, 0.86)
+	sky_material.ground_horizon_color = Color(0.58, 0.78, 0.95)
 	sky_material.sun_angle_max = 22.0 # офтоби калонтар
 	sky_material.sun_curve = 0.06
 	sky_material.sky_curve = 0.12
@@ -355,22 +420,22 @@ func _create_lighting() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.55, 0.65, 0.75)
-	environment.ambient_light_energy = 0.32
+	environment.ambient_light_color = Color(0.78, 0.84, 0.90)
+	environment.ambient_light_energy = 0.48
 	# Акси осмон барои фасади шишагии оинагии манораҳо (мисли GTA V);
 	# reflection probe нест — барои телефон сабук мемонад
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_light_color = Color(0.70, 0.80, 0.88)
-	environment.fog_depth_begin = 180.0
-	environment.fog_depth_end = 650.0
-	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 0.80
+	environment.fog_light_color = Color(0.62, 0.78, 0.93)
+	environment.fog_depth_begin = 260.0
+	environment.fog_depth_end = 850.0
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR # ранги GLB бетағйир
+	environment.tonemap_exposure = 1.0
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.0
-	environment.adjustment_contrast = 1.08
-	environment.adjustment_saturation = 1.06
+	environment.adjustment_contrast = 1.0
+	environment.adjustment_saturation = 1.0
 	# Дар телефон эффектҳои вазнин хомӯшанд, то бозӣ лаг накунад
 	var is_mobile: bool = OS.has_feature("mobile")
 	environment.ssao_enabled = not is_mobile
@@ -388,8 +453,8 @@ func _create_lighting() -> void:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
-	sun.light_energy = 1.05
-	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 1.12
+	sun.light_color = Color(1.0, 0.99, 0.96)
 	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
 	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
@@ -822,8 +887,9 @@ func _create_towers(map_loaded: bool) -> void:
 		# BoxMesh UV ҳар рӯйро 1/3x1/2-и текстура медиҳад — пурра такрор мекунем
 		mat.texture_repeat = 1 # TEXTURE_REPEAT_ENABLED
 		mat.uv1_scale = Vector3(3.0, height / 76.8, 1.0) # ҳар ошёна ~3.2 м, мисли намуна
-		tower.material_override = mat
-		setback.material_override = mat
+		var facade_mat: Material = _ref_material_named(["Glass facade 1", "Glass facade 2", "Glass facade 3"][i % 3], 18.0)
+		tower.material_override = facade_mat
+		setback.material_override = facade_mat
 		tower.position = Vector3(pos.x, gy + height * 0.5, pos.z)
 		# Фасади пеш (-Z) ба маркази шаҳр нигоҳ кунад, то лавҳа дида шавад
 		tower.rotation.y = atan2(pos.x, pos.z)
@@ -899,7 +965,7 @@ func _create_towers(map_loaded: bool) -> void:
 		sign.shaded = false
 		sign.no_depth_test = false
 		sign.position = Vector3(0.0, height * 0.28, -8.3)
-		sign.rotation.y = PI
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED # ҳамеша рӯ ба камера, чаппа не
 		tower.add_child(sign)
 
 
@@ -956,8 +1022,8 @@ func _grid_street(centre: Vector3, size: Vector3, asphalt_mat: Material,
 func _create_ref_road_grid(map_loaded: bool) -> void:
 	if not map_loaded:
 		return
-	var asphalt_mat := _ground_material(_asphalt_texture(), 6.0, 0.58, 0.0, 0.45)
-	var walk_mat := _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+	var asphalt_mat := _ref_material("Road", 8.0)
+	var walk_mat := _ref_material("Sidewalks", 4.0)
 	var idx: int = 0
 	# Амудӣ (x=26 хиёбони марказӣ аллакай ҳаст)
 	for vx in GRID_VERTICAL_X:
@@ -1015,8 +1081,8 @@ func _create_ref_road_grid(map_loaded: bool) -> void:
 					var p: Vector3 = base + side * (float(k) * 1.25)
 					var sz := Vector3(0.7, 0.03, 2.6) if dir.x == 0.0 else Vector3(2.6, 0.03, 0.7)
 					white_xf.append(Transform3D(Basis.IDENTITY.scaled(sz), p))
-	_make_multimesh_boxes(white_xf, _standard_material(Color(0.95, 0.95, 0.93), 0.6, 0.0), "RefLaneLines")
-	_make_multimesh_boxes(yellow_xf, _standard_material(Color(0.95, 0.78, 0.08), 0.6, 0.0), "RefEdgeLines")
+	_make_multimesh_boxes(white_xf, _ref_material("Lane_lines", 1.0), "RefLaneLines")
+	_make_multimesh_boxes(yellow_xf, _ref_material("Lane_lines", 1.0), "RefEdgeLines")
 	print("REF_ROAD_GRID streets ", idx, " lines ", white_xf.size() + yellow_xf.size())
 
 func _make_multimesh_boxes(xforms: Array[Transform3D], mat: Material, node_name: String) -> void:
@@ -1042,7 +1108,7 @@ func _create_city_blocks_paving(map_loaded: bool) -> void:
 	# биноҳо холигии алаф нест. Танҳо блокҳои байни кӯчаҳо.
 	if not map_loaded:
 		return
-	var mat := _ground_material(_sidewalk_texture(), 3.0, 0.94, 0.0, 0.30)
+	var mat := _ref_material("Sidewalks", 4.0)
 	var x_blocks: Array = [[-56.0, -38.0], [-22.0, 18.0], [34.0, 74.0], [90.0, 112.0]]
 	var z_blocks: Array = [[-132.0, -60.0], [-44.0, -24.0], [-8.0, 4.0], [20.0, 40.0], [56.0, 112.0]]
 	var n: int = 0
@@ -1583,7 +1649,7 @@ func _create_ref_street_copy(map_loaded: bool) -> void:
 					var inst := src.duplicate() as MeshInstance3D
 					inst.name = "RefTree%d" % trees
 					inst.transform = Transform3D.IDENTITY
-					var sc: float = rng.randf_range(0.62, 0.82)
+					var sc: float = rng.randf_range(0.9, 1.15)
 					inst.scale = Vector3(sc, sc, sc)
 					inst.rotation.y = rng.randf_range(0.0, TAU)
 					inst.position = Vector3(vx + side * 6.9, 0.10, z + (4.0 if side > 0.0 else 0.0))
@@ -1605,7 +1671,7 @@ func _create_ref_street_copy(map_loaded: bool) -> void:
 					var inst2 := src2.duplicate() as MeshInstance3D
 					inst2.name = "RefTree%d" % trees
 					inst2.transform = Transform3D.IDENTITY
-					var sc2: float = rng.randf_range(0.62, 0.82)
+					var sc2: float = rng.randf_range(0.9, 1.15)
 					inst2.scale = Vector3(sc2, sc2, sc2)
 					inst2.rotation.y = rng.randf_range(0.0, TAU)
 					inst2.position = Vector3(x + (4.0 if side > 0.0 else 0.0), 0.10, hz + side * 6.9)
@@ -1693,8 +1759,8 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	head_mat.emission = Color(1.0, 0.78, 0.42)
 	head_mat.emission_energy_multiplier = 3.5
 	head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var dash_mat := _standard_material(Color(0.95, 0.95, 0.93), 0.6, 0.0)
-	var yellow_mat := _standard_material(Color(0.95, 0.78, 0.08), 0.6, 0.0)
+	var dash_mat: Material = _ref_material("Lane_lines", 1.0)
+	var yellow_mat: Material = _ref_material("Lane_lines", 1.0)
 	var lamps: int = 0
 	var dashes: int = 0
 	var zebras: int = 0
@@ -1837,8 +1903,8 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 			zebras += 1
 	# Хиёбони марказӣ мисли акси намуна: асфалти торик, тротуари равшан,
 	# хати дугонаи сафед, канори зард, зебра
-	var avenue_mat := _ground_material(_asphalt_texture(), 6.0, 0.58, 0.0, 0.45)
-	var walk_mat := _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+	var avenue_mat := _ref_material("Road", 8.0)
+	var walk_mat := _ref_material("Sidewalks", 4.0)
 	var av := MeshInstance3D.new()
 	av.name = "CentreAvenue"
 	var av_mesh := BoxMesh.new()
