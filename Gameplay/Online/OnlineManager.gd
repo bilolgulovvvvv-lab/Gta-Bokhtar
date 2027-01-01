@@ -20,6 +20,7 @@ static var peer: ENetMultiplayerPeer = null
 static var _guest_id: String = ""
 
 var _remotes: Dictionary = {} # peer_id -> Node3D
+var _remote_state: Dictionary = {} # peer_id -> {target, rot, driving, speed, anim}
 var _registry: Dictionary = {} # СЕРВЕР: peer_id -> {"id": BX-..., "room": BX-...}
 var _sync_timer: float = 0.0
 
@@ -160,6 +161,7 @@ func _set_status(text: String) -> void:
 		hud.call("show_interaction_hint", text)
 
 func _process(delta: float) -> void:
+	_interpolate_remotes(delta)
 	if not online_mode or multiplayer.multiplayer_peer == null:
 		return
 	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
@@ -174,11 +176,12 @@ func _process(delta: float) -> void:
 	if player == null:
 		player = get_parent().get_node_or_null("Player") as Node3D
 	if player != null:
+		var driving: bool = player.get("current_vehicle") != null
 		if via_server:
 			# Танҳо ба сервер; сервер ба ҳамҳуҷраҳо мефиристад
-			_sync_player.rpc_id(1, player.global_position, player.global_rotation.y, my_id, multiplayer.get_unique_id())
+			_sync_player.rpc_id(1, player.global_position, player.global_rotation.y, my_id, multiplayer.get_unique_id(), driving)
 		else:
-			_sync_player.rpc(player.global_position, player.global_rotation.y, my_id, multiplayer.get_unique_id())
+			_sync_player.rpc(player.global_position, player.global_rotation.y, my_id, multiplayer.get_unique_id(), driving)
 
 func _on_peer_connected(peer_id: int) -> void:
 	_set_status("Дӯст пайваст шуд!")
@@ -186,12 +189,13 @@ func _on_peer_connected(peer_id: int) -> void:
 		return # ҳамоҳангӣ тавассути сервер меравад
 	var player: Node3D = get_parent().get_node_or_null("Player") as Node3D
 	if player != null:
-		_sync_player.rpc_id(peer_id, player.global_position, player.global_rotation.y, my_id, multiplayer.get_unique_id())
+		_sync_player.rpc_id(peer_id, player.global_position, player.global_rotation.y, my_id, multiplayer.get_unique_id(), player.get("current_vehicle") != null)
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	if _remotes.has(peer_id):
 		(_remotes[peer_id] as Node).queue_free()
 		_remotes.erase(peer_id)
+	_remote_state.erase(peer_id)
 	_set_status("Дӯст баромад")
 
 # --- СЕРВЕР: сабти бозингар ва ҳуҷра (ID-и соҳиб) ---
@@ -220,6 +224,7 @@ func _room_peer_left(peer_id: int) -> void:
 	if _remotes.has(peer_id):
 		(_remotes[peer_id] as Node).queue_free()
 		_remotes.erase(peer_id)
+	_remote_state.erase(peer_id)
 	_set_status("Дӯст баромад")
 
 # СЕРВЕР: бозингар баромад — ба ҳамҳуҷраҳо хабар деҳ
@@ -234,7 +239,7 @@ func server_peer_left(peer_id: int) -> void:
 			_room_peer_left.rpc_id(int(other), peer_id)
 
 @rpc("any_peer", "unreliable")
-func _sync_player(pos: Vector3, rot_y: float, sender_id: String, origin_peer: int = 0) -> void:
+func _sync_player(pos: Vector3, rot_y: float, sender_id: String, origin_peer: int = 0, driving: bool = false) -> void:
 	if is_dedicated_server:
 		# Сервер ҷойро танҳо ба ҳамҳуҷраҳои фиристанда мефиристад
 		var from_peer: int = multiplayer.get_remote_sender_id()
@@ -243,7 +248,7 @@ func _sync_player(pos: Vector3, rot_y: float, sender_id: String, origin_peer: in
 		var room: String = String(_registry[from_peer]["room"])
 		for other in _registry.keys():
 			if int(other) != from_peer and String(_registry[other]["room"]) == room:
-				_sync_player.rpc_id(int(other), pos, rot_y, sender_id, from_peer)
+				_sync_player.rpc_id(int(other), pos, rot_y, sender_id, from_peer, driving)
 		return
 	var peer_id: int = origin_peer if origin_peer > 0 else multiplayer.get_remote_sender_id()
 	if peer_id == 0 or peer_id == multiplayer.get_unique_id():
@@ -255,7 +260,50 @@ func _sync_player(pos: Vector3, rot_y: float, sender_id: String, origin_peer: in
 		var model: Node3D = HumanoidModel.create_humanoid(false, Color(0.85, 0.35, 0.15), Color(0.12, 0.15, 0.22), Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false)
 		avatar.add_child(model)
 		get_parent().add_child(avatar)
+		avatar.global_position = pos
+		avatar.global_rotation.y = rot_y
 		_remotes[peer_id] = avatar
+		_remote_state[peer_id] = {"target": pos, "rot": rot_y, "driving": driving, "speed": 0.0, "anim": ""}
 		_set_status("Дӯст дар шаҳр аст!")
-	avatar.global_position = pos
-	avatar.global_rotation.y = rot_y
+		return
+	var st: Dictionary = _remote_state.get(peer_id, {})
+	# Суръат аз ҷойҳои шабака (ҳар 0.1с) — дар телефон ҳам, дар тест ҳам рост
+	var net_speed: float = (st.get("target", pos) as Vector3).distance_to(pos) / 0.1
+	st["speed"] = lerpf(float(st.get("speed", 0.0)), net_speed, 0.5)
+	st["target"] = pos
+	st["rot"] = rot_y
+	st["driving"] = driving
+	st["last_sync_ms"] = Time.get_ticks_msec()
+	_remote_state[peer_id] = st
+
+# Дӯст ҷаҳиш намекунад: ба ҷойи нав нарм меравад, пойҳояш ҳаракат мекунанд
+func _interpolate_remotes(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	for peer_id in _remotes.keys():
+		var avatar: Node3D = _remotes[peer_id]
+		var st: Dictionary = _remote_state.get(peer_id, {})
+		if avatar == null or st.is_empty():
+			continue
+		var target: Vector3 = st["target"]
+		var before: Vector3 = avatar.global_position
+		if before.distance_to(target) > 25.0:
+			avatar.global_position = target # дур шуд (телепорт/Дубай) — якбора
+		else:
+			avatar.global_position = before.lerp(target, clampf(delta * 10.0, 0.0, 1.0))
+		avatar.global_rotation.y = lerp_angle(avatar.global_rotation.y, float(st["rot"]), clampf(delta * 10.0, 0.0, 1.0))
+		if avatar.global_position.distance_to(target) < 0.05 and Time.get_ticks_msec() - int(st.get("last_sync_ms", 0)) > 350:
+			st["speed"] = lerpf(float(st.get("speed", 0.0)), 0.0, clampf(delta * 6.0, 0.0, 1.0))
+		var want: String = "idle"
+		if bool(st.get("driving", false)):
+			want = "crouch" # дар мошин нишаста
+		elif float(st["speed"]) > 4.5:
+			want = "run"
+		elif float(st["speed"]) > 0.4:
+			want = "walk"
+		if want != String(st.get("anim", "")):
+			st["anim"] = want
+			var ap := avatar.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if ap != null and ap.has_animation(want):
+				ap.play(want, 0.15)
+		_remote_state[peer_id] = st
