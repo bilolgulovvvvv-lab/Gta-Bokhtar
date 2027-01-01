@@ -23,6 +23,7 @@ const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLigh
 const OnlineManagerScript: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
 const DushanbeBuildingScript: GDScript = preload("res://City/Buildings/DushanbeBuilding.gd")
 const RoadDecoratorScript: GDScript = preload("res://City/Roads/RoadDecorator.gd")
+const DiscoClubScript: GDScript = preload("res://City/DiscoClub.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
@@ -63,8 +64,12 @@ func _ready() -> void:
 		decor.call("decorate")
 	_create_towers(map_loaded)
 	_create_glb_buildings(map_loaded)
-	_create_box_city(map_loaded)
-	_create_dushanbe_buildings(map_loaded)
+	# DISCO CLUB (фармони Geniye): дар қатори хиёбон, ҷойи як GLB
+	var disco: Node3D = DiscoClubScript.new()
+	add_child(disco)
+	# Биноҳои кӯҳна нобуд шуданд (фармони Geniye 2026-12-31):
+	# қуттиҳои процедуралӣ (BoxCity) ва DushanbeBuilding дигар сохта
+	# намешаванд — ҷойи онҳоро қаторҳои GLB-и Geniye мегиранд.
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
 	_create_enemies(map_loaded)
@@ -143,12 +148,35 @@ func _load_bokhtar_map() -> bool:
 		return false
 
 # Ранги роҳ/заминро ториктар мекунем, то сафед нашавад
+func _is_old_map_building(mi: MeshInstance3D) -> bool:
+	# Биноҳои кӯҳнаи харитаи OSM: девор, бом ва деталҳои онҳо.
+	# Роҳ/тротуар/замин/дарахт/лавҳа ба ин гурӯҳ намедарояд.
+	var n: Node = mi
+	while n != null:
+		if n.name in ["Buildings", "Roofs", "Buildings_LOD_Details"]:
+			return true
+		n = n.get_parent()
+	return mi.name.begins_with("Buildings_") or mi.name.begins_with("Roofs_")
+
 func _beautify_map(map_root: Node) -> void:
 	var facade_cache: Dictionary = {}
 	var grass_tex: Texture2D = null
+	var old_removed: int = 0
 	for node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null:
+			continue
+		# «Биноҳои кӯҳнаро нобуд кун!» (Geniye 2026-12-31): биноҳои
+		# пажмурдаи харита пинҳон + коллизияашон хомӯш, то ҷойи онҳоро
+		# қаторҳои GLB гиранд ва девори ноаён дар роҳ намонад.
+		if _is_old_map_building(mi):
+			mi.visible = false
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for body_node in mi.find_children("*", "StaticBody3D", true, false):
+				var body := body_node as StaticBody3D
+				body.collision_layer = 0
+				body.collision_mask = 0
+			old_removed += 1
 			continue
 		# Дарахтҳои чоркунҷаи харитаро пинҳон мекунем, ба ҷояшон дарахти реалистӣ мегузорем
 		if mi.name.contains("Tree_Conifer") or mi.name.contains("Tree_Chinar"):
@@ -248,6 +276,7 @@ func _beautify_map(map_root: Node) -> void:
 					copy.emission = tint
 					copy.emission_energy_multiplier = glow
 				mi.set_surface_override_material(s, copy)
+	print("OLD_MAP_BUILDINGS_REMOVED meshes=", old_removed)
 
 func _add_terrain_collision(map_root: Node) -> void:
 	var mesh_nodes: Array[Node] = map_root.find_children("*", "MeshInstance3D", true, false)
@@ -562,6 +591,9 @@ func _create_trees(map_loaded: bool) -> void:
 			for zz in [-16.0, 12.0, -52.0]:
 				if absf(tz - zz) < 5.0:
 					near_zebra = true
+			# Дарахт пеши дари DISCO CLUB (37.5,-33.6) набошад
+			if tx > 26.0 and absf(tz + 33.6) < 7.0:
+				near_zebra = true
 			if not near_zebra:
 				var planter := MeshInstance3D.new()
 				planter.name = "AvenuePlanter"
@@ -861,7 +893,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		for side in [-1.0, 1.0]:
 			var bx: float = street_x + side * 11.5
 			var bz: float = -126.0
-			while bz <= 70.0:
+			while bz <= 110.0:
 				var near_cross: bool = false
 				for cz in [-52.0, -16.0, 12.0, 48.0]:
 					if absf(bz - cz) < 10.0:
@@ -884,9 +916,16 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 				bx2 += 13.2
 	var placed: int = 0
 	for spec in rows:
-		if placed >= 84: # нисфи шаҳр ҳозир; баъд Geniye боз GLB мефиристад
+		if placed >= 130: # биноҳои кӯҳна нест — қаторҳои GLB ҷойи онҳоро мегиранд
 			break
 		var centre: Vector3 = spec[0]
+		# Ҷойи DISCO CLUB холӣ монад (37.5, -33.6)
+		if Vector2(centre.x - 37.5, centre.z + 33.6).length() < 8.0:
+			continue
+		# Майдони МОШИНБОЗОР (x 43..69, z 18..42) холӣ монад:
+		# бинои GLB дохили майдон наафтад
+		if centre.x > 38.0 and centre.x < 74.0 and centre.z > 13.0 and centre.z < 47.0:
+			continue
 		if not _clear_of_roads(world, centre, 4.0):
 			continue
 		# Ҷой холӣ бошад: болои бинои кӯҳна/манора GLB наафтад
