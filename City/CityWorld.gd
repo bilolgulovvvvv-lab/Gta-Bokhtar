@@ -63,6 +63,7 @@ func _ready() -> void:
 		add_child(decor)
 		decor.call("decorate")
 	_create_towers(map_loaded)
+	_create_city_blocks_paving(map_loaded)
 	_create_glb_buildings(map_loaded)
 	_create_ref_downtown(map_loaded)
 	# DISCO CLUB (фармони Geniye): дар қатори хиёбон, ҷойи як GLB
@@ -586,10 +587,10 @@ func _create_trees(map_loaded: bool) -> void:
 	var bollard_mat := _standard_material(Color(0.35, 0.36, 0.38), 0.6, 0.3)
 	var avenue_i: int = 0
 	for tx in [20.0, 32.0]:
-		var tz: float = -84.0
-		while tz <= 34.0:
+		var tz: float = -122.0
+		while tz <= 104.0:
 			var near_zebra: bool = false
-			for zz in [-16.0, 12.0, -52.0]:
+			for zz in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
 				if absf(tz - zz) < 5.0:
 					near_zebra = true
 			# Дарахт пеши дари DISCO CLUB (37.5,-33.6) набошад
@@ -624,10 +625,10 @@ func _create_trees(map_loaded: bool) -> void:
 				avenue_i += 1
 			tz += 13.0
 	for bx in [22.25, 29.75]:
-		var bz: float = -86.0
-		while bz <= 36.0:
+		var bz: float = -124.0
+		while bz <= 106.0:
 			var near_zebra2: bool = false
-			for zz2 in [-16.0, 12.0, -52.0]:
+			for zz2 in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
 				if absf(bz - zz2) < 3.4:
 					near_zebra2 = true
 			if not near_zebra2:
@@ -861,6 +862,30 @@ func _create_towers(map_loaded: bool) -> void:
 		tower.add_child(sign)
 
 
+func _create_city_blocks_paving(map_loaded: bool) -> void:
+	# Мисли шаҳри намуна: кварталҳои марказ пур аз сангфарш — байни
+	# биноҳо холигии алаф нест. Танҳо блокҳои байни кӯчаҳо.
+	if not map_loaded:
+		return
+	var mat := _ground_material(_sidewalk_texture(), 3.0, 0.94, 0.0, 0.30)
+	var x_blocks: Array = [[-56.0, -38.0], [-22.0, 18.0], [34.0, 74.0], [90.0, 112.0]]
+	var z_blocks: Array = [[-132.0, -60.0], [-44.0, -24.0], [-8.0, 4.0], [20.0, 40.0], [56.0, 112.0]]
+	var n: int = 0
+	for xb in x_blocks:
+		for zb in z_blocks:
+			var x0: float = float(xb[0]); var x1: float = float(xb[1])
+			var z0: float = float(zb[0]); var z1: float = float(zb[1])
+			var slab := MeshInstance3D.new()
+			slab.name = "CityBlockPaving%d" % n
+			var m := BoxMesh.new()
+			m.size = Vector3(x1 - x0, 0.07, z1 - z0)
+			slab.mesh = m
+			slab.material_override = mat
+			slab.position = Vector3((x0 + x1) * 0.5, 0.035, (z0 + z1) * 0.5)
+			add_child(slab)
+			n += 1
+	print("CITY_BLOCK_PAVING ", n)
+
 func _create_glb_buildings(map_loaded: bool) -> void:
 	# Бинои GLB-и Geniye (City/Buildings/building_H.glb) мисли шаҳри реали:
 	# ПОДРЯД дар қатор дар ҳар ду канори хиёбон ва кӯчаҳои кундаланг,
@@ -1012,10 +1037,10 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		var strip := MeshInstance3D.new()
 		strip.name = "AvenueFacadePaving"
 		var strip_mesh := BoxMesh.new()
-		strip_mesh.size = Vector3(6.4, 0.09, 118.0)
+		strip_mesh.size = Vector3(6.4, 0.09, 244.0)
 		strip.mesh = strip_mesh
 		strip.material_override = _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
-		strip.position = Vector3(strip_x, 0.045, -20.0)
+		strip.position = Vector3(strip_x, 0.045, -10.0)
 		add_child(strip)
 	print("GLB_BUILDINGS total ", placed)
 
@@ -1475,17 +1500,17 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 	var av := MeshInstance3D.new()
 	av.name = "CentreAvenue"
 	var av_mesh := BoxMesh.new()
-	av_mesh.size = Vector3(7.0, 0.08, 130.0)
+	av_mesh.size = Vector3(7.0, 0.08, 252.0)
 	av.mesh = av_mesh
 	av.material_override = avenue_mat
-	av.position = Vector3(26.0, 0.06, -25.0)
+	av.position = Vector3(26.0, 0.06, -10.0)
 	add_child(av)
 	# Хиёбон барои AI роҳи ҳақиқӣ аст: мошинҳо дар он пайдо мешаванд ва хатро нигоҳ медоранд
 	var av_body := StaticBody3D.new()
 	av_body.name = "Road_Asphalt_Avenue"
 	var av_col := CollisionShape3D.new()
 	var av_shape := BoxShape3D.new()
-	av_shape.size = Vector3(7.0, 0.08, 130.0)
+	av_shape.size = Vector3(7.0, 0.08, 252.0)
 	av_col.shape = av_shape
 	av_body.add_child(av_col)
 	av_body.position = av.position
@@ -1494,16 +1519,16 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 		var walk := MeshInstance3D.new()
 		walk.name = "CentreSidewalk"
 		var w_mesh := BoxMesh.new()
-		w_mesh.size = Vector3(3.0, 0.14, 130.0)
+		w_mesh.size = Vector3(3.0, 0.14, 252.0)
 		walk.mesh = w_mesh
 		walk.material_override = walk_mat
-		walk.position = Vector3(wx, 0.07, -25.0)
+		walk.position = Vector3(wx, 0.07, -10.0)
 		add_child(walk)
 		var walk_body := StaticBody3D.new()
 		walk_body.name = "Sidewalk_Avenue"
 		var walk_col := CollisionShape3D.new()
 		var walk_shape := BoxShape3D.new()
-		walk_shape.size = Vector3(3.0, 0.14, 130.0)
+		walk_shape.size = Vector3(3.0, 0.14, 252.0)
 		walk_col.shape = walk_shape
 		walk_body.add_child(walk_col)
 		walk_body.position = walk.position
@@ -1512,12 +1537,12 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 		var cl := MeshInstance3D.new()
 		cl.name = "AvenueLine"
 		var c_mesh := BoxMesh.new()
-		c_mesh.size = Vector3(0.18, 0.03, 128.0)
+		c_mesh.size = Vector3(0.18, 0.03, 250.0)
 		cl.mesh = c_mesh
 		cl.material_override = spec2[1]
-		cl.position = Vector3(spec2[0], 0.12, -25.0)
+		cl.position = Vector3(spec2[0], 0.12, -10.0)
 		add_child(cl)
-	for zz in [-16.0, 12.0, -52.0]:
+	for zz in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
 		var sx2: float = 23.0
 		while sx2 < 29.4:
 			var zst := MeshInstance3D.new()
