@@ -69,5 +69,10 @@ func _init() -> void:
 	var ped := src("res://Gameplay/Pedestrians/Pedestrian.gd")
 	check(ped.contains("State.CHAT") and ped.contains("_try_start_chat"), "pedestrians stop and chat")
 	check(ped.contains("CHAT_PHRASES") and ped.contains("chat_bubble"), "chat speech bubbles")
+	# Шаҳри зинда: парранда, кабӯтар, парчам
+	var living := src("res://City/LivingCity.gd")
+	check(living.contains("_build_birds") and living.contains("_build_pigeons"), "birds and pigeons alive")
+	check(living.contains("TajikFlag") and living.contains("LIVING_CITY"), "tajik flags on avenue")
+	check(city.contains("LivingCityScript"), "living city connected")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

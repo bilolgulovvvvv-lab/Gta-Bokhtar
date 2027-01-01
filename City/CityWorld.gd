@@ -26,6 +26,7 @@ const RoadDecoratorScript: GDScript = preload("res://City/Roads/RoadDecorator.gd
 const DiscoClubScript: GDScript = preload("res://City/DiscoClub.gd")
 const TravelCountryScript: GDScript = preload("res://City/TravelCountry.gd")
 const PassportSystemScript: GDScript = preload("res://City/PassportSystem.gd")
+const LivingCityScript: GDScript = preload("res://City/LivingCity.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
@@ -79,6 +80,9 @@ func _ready() -> void:
 	# Паспорт/ҳуҷҷат: идора, милитсия дар роҳ, ҳабсхона
 	var passport: Node3D = PassportSystemScript.new()
 	add_child(passport)
+	# Шаҳри зинда: паррандаҳо, кабӯтарҳо, парчамҳо
+	var living: Node3D = LivingCityScript.new()
+	add_child(living)
 	# Биноҳои кӯҳна нобуд шуданд (фармони Geniye 2026-12-31):
 	# қуттиҳои процедуралӣ (BoxCity) ва DushanbeBuilding дигар сохта
 	# намешаванд — ҷойи онҳоро қаторҳои GLB-и Geniye мегиранд.
