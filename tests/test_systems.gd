@@ -52,5 +52,15 @@ func _init() -> void:
 	check(veh.contains("is_drifting") and veh.contains("wheel_friction_slip = 0.55"), "handbrake drift")
 	check(veh.contains("DriftSmoke") and veh.contains("_leave_skid_marks"), "drift smoke + skid marks")
 	check(src("res://UI/MobileControls/MobileControls.gd").contains("РУЧНИК"), "handbrake button HUD")
+	# Паспорт/ҳуҷҷат: идора, милитсия, ҳабс, сарҳад, save
+	var passport := src("res://City/PassportSystem.gd")
+	check(passport.contains("ИДОРАИ ҲУҶҶАТ") and passport.contains("has_passport"), "passport office")
+	check(passport.contains("police_check") and passport.contains("ҲАБС"), "police check + detention")
+	check(src("res://City/TravelCountry.gd").contains("САРҲАД"), "border passport control")
+	check(src("res://Gameplay/SaveSystem/SaveManager.gd").contains("passport_number"), "passport saved")
+	# Милитсия дар роҳҳо: 2 патрул дар хати рост + афсар дар тротуар
+	check(city.contains("PolicePatrol") and city.contains("Vector3(24.25, 0.5, -38.0)"), "police patrol cars on avenue lanes")
+	check(city.contains("PoliceOfficerPost") and city.contains("duty_post"), "police officers at sidewalk posts")
+	check(src("res://Gameplay/Enemies/Enemy.gd").contains("PoliceCap"), "officer cap distinguishes police")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

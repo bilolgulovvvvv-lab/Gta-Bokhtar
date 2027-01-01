@@ -21,6 +21,11 @@ class TicketBooth:
 	var price := 500
 	func interact(player: Node3D) -> void:
 		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+		# Назорати сарҳад: бе паспорт ба дигар давлат намешавад
+		if not bool(player.get_meta("has_passport", false)):
+			if hud and hud.has_method("show_radio_banner"):
+				hud.call("show_radio_banner", "🛂 САРҲАД", "Паспорт надори! Аввал аз идораи ҳуҷҷат паспорт гир.")
+			return
 		if int(player.get("cash")) < price:
 			if hud and hud.has_method("show_interaction_hint"):
 				hud.call("show_interaction_hint", "Пул намерасад! Билет %d сомонӣ." % price)

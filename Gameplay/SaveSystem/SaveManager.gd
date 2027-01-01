@@ -77,6 +77,9 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 			"position_y": player.global_position.y,
 			"position_z": player.global_position.z,
 			"country": String(player.get_meta("country", "БОХТАР • ТОҶИКИСТОН")),
+			"has_passport": bool(player.get_meta("has_passport", false)),
+			"passport_number": String(player.get_meta("passport_number", "")),
+			"has_car_docs": bool(player.get_meta("has_car_docs", false)),
 			"owned_vehicles": player.owned_vehicle_ids.duplicate()
 		},
 		"missions": {
@@ -155,6 +158,11 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 
 	if p_data.has("country"):
 		player.set_meta("country", String(p_data["country"]))
+
+	if p_data.has("has_passport"):
+		player.set_meta("has_passport", bool(p_data["has_passport"]))
+		player.set_meta("passport_number", String(p_data.get("passport_number", "")))
+		player.set_meta("has_car_docs", bool(p_data.get("has_car_docs", false)))
 
 	player.owned_vehicle_ids.clear()
 	var owned_vehicles: Variant = p_data.get("owned_vehicles", [])

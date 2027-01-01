@@ -313,6 +313,7 @@ func buy_vehicle(vehicle_id: String) -> bool:
 
 	player.cash -= price
 	player.owned_vehicle_ids.append(vehicle_id)
+	player.set_meta("has_car_docs", true) # харид бо ҳуҷҷати мошин
 	_spawn_owned_vehicle(vehicle_id, player.global_position + Vector3(3.0, -0.5, 1.0))
 	_save_progress()
 	return true

@@ -25,6 +25,7 @@ const DushanbeBuildingScript: GDScript = preload("res://City/Buildings/DushanbeB
 const RoadDecoratorScript: GDScript = preload("res://City/Roads/RoadDecorator.gd")
 const DiscoClubScript: GDScript = preload("res://City/DiscoClub.gd")
 const TravelCountryScript: GDScript = preload("res://City/TravelCountry.gd")
+const PassportSystemScript: GDScript = preload("res://City/PassportSystem.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
@@ -74,6 +75,9 @@ func _ready() -> void:
 	# Сафар ба дигар давлат: аэропорт Бохтар <-> Дубай (билет 500)
 	var travel: Node3D = TravelCountryScript.new()
 	add_child(travel)
+	# Паспорт/ҳуҷҷат: идора, милитсия дар роҳ, ҳабсхона
+	var passport: Node3D = PassportSystemScript.new()
+	add_child(passport)
 	# Биноҳои кӯҳна нобуд шуданд (фармони Geniye 2026-12-31):
 	# қуттиҳои процедуралӣ (BoxCity) ва DushanbeBuilding дигар сохта
 	# намешаванд — ҷойи онҳоро қаторҳои GLB-и Geniye мегиранд.
@@ -481,14 +485,41 @@ func _create_vehicles(map_loaded: bool) -> void:
 		vehicle.rotation.y = PI if i % 2 == 0 else 0.0
 		add_child(vehicle)
 
-	# Мошини полиси шаҳри Бохтар (Милитсия бо сирена ва маяк)
-	var police: PoliceCar = PoliceCarScript.new()
-	police.name = "PoliceCruiser"
-	police.model_resource_path = "res://Gameplay/Vehicles/black-car.glb"
-	police.position = Vector3(-6.5, 0.5, 32.0)
-	if map_loaded:
-		police.position.y = _get_ground_height(police.position, police.position.y) + 0.6
-	add_child(police)
+	# Милитсия дар роҳҳо: 2 мошини патрул дар хиёбони марказӣ (x=26),
+	# ҳар кадом дар хати рости худ, самтҳо муқобил, паҳн (тӯда не).
+	# Ситора бошад таъқиб мекунанд, набошад мисли трафик дар сурх меистанд.
+	var patrol_specs: Array = [
+		[Vector3(24.25, 0.5, -38.0), 0.0], # ба ҷануб (+Z), хати рост x=26-1.75
+		[Vector3(27.75, 0.5, 70.0), PI], # ба шимол (-Z), хати рост x=26+1.75
+	]
+	for i in range(patrol_specs.size()):
+		var police: PoliceCar = PoliceCarScript.new()
+		police.name = "PolicePatrol%d" % i
+		police.model_resource_path = "res://Gameplay/Vehicles/black-car.glb"
+		police.position = patrol_specs[i][0]
+		police.rotation.y = patrol_specs[i][1]
+		police.traffic_speed_target = 11.0
+		police.patrol_lane_x = (patrol_specs[i][0] as Vector3).x
+		if map_loaded:
+			police.position.y = _get_ground_height(police.position, police.position.y) + 0.6
+		add_child(police)
+		police.set_npc_driver(true)
+	# 2 афсари милитсия дар тротуари хиёбон (x=21/31 — берун аз асфалт),
+	# дар пости худ патрул мекунанд, ба роҳ намебароянд.
+	var officer_posts: Array[Vector3] = [
+		Vector3(31.0, 0.5, -2.0),
+		Vector3(21.0, 0.5, 30.0),
+	]
+	for i in range(officer_posts.size()):
+		var officer: CharacterBody3D = EnemyScript.new()
+		officer.name = "PoliceOfficerPost%d" % i
+		officer.set("is_police", true)
+		officer.set("duty_post", officer_posts[i])
+		officer.position = officer_posts[i]
+		if map_loaded:
+			officer.position.y = _get_ground_height(officer.position, officer.position.y) + 0.9
+		add_child(officer)
+	print("POLICE_PATROL cars=", patrol_specs.size(), " officers=", officer_posts.size())
 
 func _clear_of_roads(world: World3D, centre: Vector3, half: float) -> bool:
 	# Ҳамаи майдонро месанҷем, на танҳо кунҷҳо: роҳ аз миёна гузарад ҳам
@@ -1086,6 +1117,9 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		var centre: Vector3 = spec[0]
 		# Ҷойи DISCO CLUB холӣ монад (37.5, -33.6)
 		if Vector2(centre.x - 37.5, centre.z + 33.6).length() < 8.0:
+			continue
+		# Ҷойи ИДОРАИ ҲУҶҶАТ холӣ монад (14.5, 34)
+		if Vector2(centre.x - 14.5, centre.z - 34.0).length() < 10.0:
 			continue
 		# Майдони МОШИНБОЗОР (x 43..69, z 18..42) холӣ монад:
 		# бинои GLB дохили майдон наафтад
