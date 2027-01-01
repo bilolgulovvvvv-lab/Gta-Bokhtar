@@ -76,6 +76,7 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 			"position_x": player.global_position.x,
 			"position_y": player.global_position.y,
 			"position_z": player.global_position.z,
+			"country": String(player.get_meta("country", "БОХТАР • ТОҶИКИСТОН")),
 			"owned_vehicles": player.owned_vehicle_ids.duplicate()
 		},
 		"missions": {
@@ -151,6 +152,9 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 			float(p_data["position_y"]),
 			float(p_data["position_z"])
 		)
+
+	if p_data.has("country"):
+		player.set_meta("country", String(p_data["country"]))
 
 	player.owned_vehicle_ids.clear()
 	var owned_vehicles: Variant = p_data.get("owned_vehicles", [])

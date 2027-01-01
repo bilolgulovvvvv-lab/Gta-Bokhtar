@@ -1,0 +1,205 @@
+extends Node3D
+# Сафар ба дигар давлат (фармони Geniye 2027-01-01):
+# Аэропорт дар Бохтар -> билет 500 сомонӣ (USE) -> Дубай (АМА) ->
+# билет бозгашт -> Бохтар. Ҷой дар save-и аккаунт мемонад (position),
+# Guest save намешавад.
+
+const TrafficLightScript: GDScript = preload("res://Gameplay/Traffic/TrafficLight.gd")
+const TICKET_PRICE := 500
+const AIRPORT_POS := Vector3(26.0, 0.0, 150.0) # ҷануби хиёбон
+const DUBAI := Vector3(620.0, 0.0, 0.0) # давлати дигар, шарқ
+const GLBS: Array[String] = [
+	"res://City/Buildings/building_C.glb", "res://City/Buildings/building_D.glb",
+	"res://City/Buildings/building_E.glb", "res://City/Buildings/building_F.glb",
+	"res://City/Buildings/building_G.glb", "res://City/Buildings/building_H.glb",
+]
+
+class TicketBooth:
+	extends StaticBody3D
+	var target := Vector3.ZERO
+	var country := ""
+	var price := 500
+	func interact(player: Node3D) -> void:
+		var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
+		if int(player.get("cash")) < price:
+			if hud and hud.has_method("show_interaction_hint"):
+				hud.call("show_interaction_hint", "Пул намерасад! Билет %d сомонӣ." % price)
+			return
+		player.set("cash", int(player.get("cash")) - price)
+		player.global_position = target
+		player.set_meta("country", country)
+		if "velocity" in player:
+			player.set("velocity", Vector3.ZERO)
+		if hud and hud.has_method("show_radio_banner"):
+			hud.call("show_radio_banner", "✈ " + country, "Билет %d сомонӣ. Хуш омадӣ!" % price)
+		SaveManager.save_game(player as PlayerController, null, false)
+
+func _ready() -> void:
+	name = "TravelCountry"
+	_build_airport(AIRPORT_POS, "АЭРОПОРТ БОХТАР", "✈ ДУБАЙ 500 смн", DUBAI + Vector3(0, 1.2, 62), "ДУБАЙ • АМА")
+	_build_airport(DUBAI + Vector3(0, 0, 78), "DUBAI AIRPORT", "✈ БОХТАР 500 смн", AIRPORT_POS + Vector3(0, 1.2, -14), "БОХТАР • ТОҶИКИСТОН")
+	_build_dubai()
+	print("TRAVEL_COUNTRY ready airport=", AIRPORT_POS, " dubai=", DUBAI)
+
+func _mat(c: Color, rough := 0.85, emis := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	if emis > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = emis
+	return m
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, collide := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	if collide:
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var col := BoxShape3D.new()
+		col.size = size
+		shape.shape = col
+		body.add_child(shape)
+		mi.add_child(body)
+	return mi
+
+func _label(parent: Node3D, text: String, pos: Vector3, rot_y: float, size: int, color: Color) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.pixel_size = 0.01
+	l.modulate = color
+	l.outline_size = 14
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.outline_modulate = Color(0.02, 0.02, 0.08)
+	l.position = pos
+	l.rotation.y = rot_y
+	parent.add_child(l)
+
+func _booth(pos: Vector3, target: Vector3, country: String) -> void:
+	var b := TicketBooth.new()
+	b.name = "TicketBooth_" + country.left(3)
+	b.position = pos
+	b.target = target
+	b.country = country
+	b.price = TICKET_PRICE
+	var shape := CollisionShape3D.new()
+	var col := BoxShape3D.new()
+	col.size = Vector3(3.2, 3.0, 1.2)
+	shape.shape = col
+	shape.position.y = 1.5
+	b.add_child(shape)
+	add_child(b)
+	_box(b, Vector3(0, 1.1, 0), Vector3(3.2, 2.2, 1.0), _mat(Color(0.08, 0.35, 0.55), 0.4), false)
+	_box(b, Vector3(0, 2.35, 0), Vector3(3.6, 0.3, 1.4), _mat(Color(0.95, 0.75, 0.15), 0.4, 0.8), false)
+
+func _build_airport(pos: Vector3, title: String, ticket: String, target: Vector3, country: String) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	# Сангфарш + терминал (поён ба замин), шиша, бом
+	_box(root, Vector3(0, 0.06, 6), Vector3(46, 0.12, 34), _mat(Color(0.42, 0.42, 0.44), 0.95))
+	_box(root, Vector3(0, 4.0, 12), Vector3(30, 8, 10), _mat(Color(0.75, 0.78, 0.82), 0.7), true)
+	_box(root, Vector3(0, 3.2, 6.9), Vector3(28, 4.6, 0.3), _mat(Color(0.15, 0.45, 0.75), 0.15, 0.5))
+	_box(root, Vector3(0, 8.3, 12), Vector3(32, 0.6, 12), _mat(Color(0.10, 0.25, 0.50), 0.5), true)
+	_label(root, title, Vector3(0, 9.6, 6.6), 0.0, 150, Color(1, 0.85, 0.2))
+	_label(root, ticket + "  [USE]", Vector3(0, 3.4, 3.4), 0.0, 90, Color(0.3, 1, 0.6))
+	_booth(pos + Vector3(0, 0, 4.6), target, country)
+	# Роҳи давиш + хатҳо + ҳавопаймо
+	_box(root, Vector3(0, 0.08, -16), Vector3(60, 0.16, 12), _mat(Color(0.10, 0.10, 0.12), 0.95))
+	for i in range(-4, 5):
+		_box(root, Vector3(float(i) * 6.0, 0.18, -16), Vector3(3, 0.04, 0.5), _mat(Color(1, 1, 1)))
+	var plane := Node3D.new()
+	plane.position = Vector3(19, 1.6, -16)
+	plane.scale = Vector3.ONE * 0.75
+	plane.rotation.y = PI / 2.0
+	root.add_child(plane)
+	var fus := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.1
+	cm.bottom_radius = 1.1
+	cm.height = 16.0
+	fus.mesh = cm
+	fus.material_override = _mat(Color(0.92, 0.94, 0.97), 0.3)
+	fus.rotation.x = PI / 2.0
+	plane.add_child(fus)
+	_box(plane, Vector3(0, 0.2, 0), Vector3(13, 0.18, 2.4), _mat(Color(0.10, 0.35, 0.75), 0.4))
+	_box(plane, Vector3(0, 1.8, -7.4), Vector3(0.18, 3.0, 2.0), _mat(Color(0.85, 0.15, 0.20), 0.4))
+
+func _glb_building(pos: Vector3, rot_y: float, idx: int, h_scale: float) -> void:
+	var path: String = GLBS[idx % GLBS.size()]
+	if not ResourceLoader.exists(path):
+		_box(self, pos + Vector3(0, 9, 0), Vector3(12, 18, 12), _mat(Color(0.8, 0.75, 0.65)), true)
+		return
+	var scene: PackedScene = load(path)
+	var inst: Node3D = scene.instantiate()
+	inst.position = pos
+	inst.rotation.y = rot_y
+	inst.scale = Vector3(3.4, 3.4 * h_scale, 3.4)
+	add_child(inst)
+	# Поён аниқ ба замин аз AABB
+	var aabb := AABB()
+	var first := true
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var local: AABB = mi.global_transform * mi.get_aabb()
+		aabb = local if first else aabb.merge(local)
+		first = false
+	if not first:
+		inst.global_position.y -= aabb.position.y - 0.05
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var col := BoxShape3D.new()
+		col.size = Vector3(maxf(aabb.size.x, 4.0), maxf(aabb.size.y, 4.0), maxf(aabb.size.z, 4.0))
+		shape.shape = col
+		shape.position = Vector3(pos.x, col.size.y * 0.5, pos.z)
+		body.add_child(shape)
+		add_child(body)
+
+func _build_dubai() -> void:
+	var root := Node3D.new()
+	root.position = DUBAI
+	add_child(root)
+	# Замин сангфарш — ҷойи холӣ/алаф нест
+	_box(root, Vector3(0, 0.04, 0), Vector3(190, 0.08, 190), _mat(Color(0.62, 0.58, 0.50), 0.95))
+	# Шабакаи роҳ мисли намуна: 3 x 3, асфалт/тротуар/хат/зебра
+	for gx in [-56.0, 0.0, 56.0]:
+		_box(root, Vector3(gx, 0.10, 0), Vector3(14, 0.12, 180), _mat(Color(0.09, 0.09, 0.11), 0.95))
+		_box(root, Vector3(gx - 8.5, 0.12, 0), Vector3(3, 0.14, 180), _mat(Color(0.70, 0.68, 0.64)))
+		_box(root, Vector3(gx + 8.5, 0.12, 0), Vector3(3, 0.14, 180), _mat(Color(0.70, 0.68, 0.64)))
+	for gz in [-56.0, 0.0, 56.0]:
+		_box(root, Vector3(0, 0.11, gz), Vector3(180, 0.12, 14), _mat(Color(0.09, 0.09, 0.11), 0.95))
+	for gx in [-56.0, 0.0, 56.0]:
+		for gz in [-56.0, 0.0, 56.0]:
+			for s in [-1.0, 1.0]:
+				var tl: Node3D = TrafficLightScript.new()
+				tl.position = DUBAI + Vector3(gx + 8.5 * s, 0, gz + 8.5)
+				tl.set("phase_offset", 0.0 if s > 0.0 else 8.0)
+				add_child(tl)
+			for i in range(5):
+				_box(root, Vector3(gx - 5.0 + float(i) * 2.5, 0.18, gz + 9.5), Vector3(1.4, 0.04, 3.2), _mat(Color(1, 1, 1)))
+	# Қаторҳои бино подряд дар кварталҳо, лавҳаҳои дигар давлат
+	var signs: Array[String] = ["DUBAI MALL", "HOTEL", "CAFE", "BANK", "MARKET", "TOWER"]
+	var idx := 0
+	# Қаторҳо подряд дар ду канори хиёбони марказӣ + кӯчаҳои паҳлӯ
+	for side in [-19.0, 19.0]:
+		for bz in range(-70, 57, 14):
+			_glb_building(DUBAI + Vector3(side, 0, float(bz)), PI / 2.0 if side < 0.0 else -PI / 2.0, idx, 1.0 + float(idx % 4) * 0.4)
+			if idx % 3 == 0:
+				_label(root, signs[idx % signs.size()], Vector3(side * 0.62, 8.0, float(bz)), PI / 2.0 if side < 0.0 else -PI / 2.0, 90, Color(1, 0.8, 0.25))
+			idx += 1
+	for bx in [-75.0, -38.0, 38.0, 75.0]:
+		for bz in [-75.0, -38.0, 38.0]:
+			_glb_building(DUBAI + Vector3(bx, 0, bz), 0.0, idx, 1.2 + float(idx % 3) * 0.5)
+			idx += 1
+	# Манораи баланд дар мобайн (мисли Бурҷ)
+	_box(root, Vector3(-28, 45, -28), Vector3(10, 90, 10), _mat(Color(0.35, 0.65, 0.90), 0.2, 0.35), true)
+	_box(root, Vector3(-28, 105, -28), Vector3(4, 30, 4), _mat(Color(0.55, 0.80, 1.0), 0.2, 0.5), true)
+	_label(root, "DUBAI • UAE", Vector3(0, 16, 68), PI, 170, Color(1, 0.85, 0.2))
+	_label(root, "Welcome to Dubai", Vector3(0, 12.5, 68), PI, 90, Color(0.4, 1, 0.8))
