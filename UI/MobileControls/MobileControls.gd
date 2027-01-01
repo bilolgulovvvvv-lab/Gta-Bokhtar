@@ -705,7 +705,7 @@ func _build_hud() -> void:
 
 	# Action Buttons
 	_add_action_button("run", "RUN", Color(0.05, 0.07, 0.10), _on_run_down, _on_run_up)
-	_add_action_button("brake", "BRAKE", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
+	_add_action_button("brake", "РУЧНИК", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
 	_add_action_button("jump", "JUMP", Color(0.05, 0.07, 0.10), _on_jump)
 	_add_action_button("crouch", "CROUCH", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
 	_add_action_button("fire", "FIRE", Color(0.73, 0.22, 0.18), _on_fire)

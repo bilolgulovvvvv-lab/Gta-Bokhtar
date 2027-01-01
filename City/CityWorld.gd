@@ -55,6 +55,7 @@ func _ready() -> void:
 		spawn_position.y = _get_ground_height(spawn_position, spawn_position.y) + 1.0
 	_create_player(spawn_position)
 	_create_plaza(map_loaded)
+	_create_ref_road_grid(map_loaded)
 	_create_trees(map_loaded)
 	_create_traffic_lights(map_loaded)
 	_create_street_lamps_and_markings(map_loaded)
@@ -711,9 +712,9 @@ func _create_towers(map_loaded: bool) -> void:
 	var sign_texts: Array[String] = ["БОХТАР", "МАҒОЗА", "КАФЕ", "МЕҲМОНХОНА", "БОЗОР", "КИНО"]
 	var sign_colors: Array[Color] = [Color(1.0, 0.35, 0.25), Color(0.25, 0.85, 0.45), Color(1.0, 0.75, 0.25), Color(0.35, 0.65, 1.0), Color(1.0, 0.5, 0.9), Color(0.4, 0.95, 0.95)]
 	var spots: Array = [
-		[Vector3(-70.0, 0.0, -60.0), 48.0], [Vector3(80.0, 0.0, -70.0), 60.0],
-		[Vector3(-90.0, 0.0, 40.0), 42.0], [Vector3(95.0, 0.0, 55.0), 54.0],
-		[Vector3(-40.0, 0.0, -110.0), 66.0], [Vector3(45.0, 0.0, 110.0), 45.0],
+		[Vector3(-58.0, 0.0, -34.0), 48.0], [Vector3(-58.0, 0.0, 30.0), 60.0],
+		[Vector3(54.0, 0.0, -106.0), 42.0], [Vector3(54.0, 0.0, 66.0), 54.0],
+		[Vector3(-2.0, 0.0, -106.0), 66.0], [Vector3(-2.0, 0.0, 66.0), 45.0],
 	]
 	var roof_mat := _standard_material(Color(0.30, 0.27, 0.25), 0.95, 0.0)
 	# Витринаи ошёнаи якум ҳам шишаи кабуд аст, на тахтаи зарди равшан:
@@ -752,11 +753,11 @@ func _create_towers(map_loaded: bool) -> void:
 		var tower := MeshInstance3D.new()
 		tower.name = "Tower%d" % i
 		var box := BoxMesh.new()
-		box.size = Vector3(22.0, height, 22.0)
+		box.size = Vector3(16.0, height, 16.0)
 		# Подиуми васеъи 2-ошёна + қисми болои танг (setback) — силуэт чоркунҷаи одӣ нест
 		var podium := MeshInstance3D.new()
 		var podium_mesh := BoxMesh.new()
-		podium_mesh.size = Vector3(29.0, 6.5, 29.0)
+		podium_mesh.size = Vector3(20.0, 6.5, 20.0)
 		podium.mesh = podium_mesh
 		podium.material_override = shop_mat
 		podium.position = Vector3(pos.x, gy + 3.25, pos.z)
@@ -764,7 +765,7 @@ func _create_towers(map_loaded: bool) -> void:
 		add_child(podium)
 		var setback := MeshInstance3D.new()
 		var setback_mesh := BoxMesh.new()
-		setback_mesh.size = Vector3(15.0, 9.0, 15.0)
+		setback_mesh.size = Vector3(12.0, 9.0, 12.0)
 		setback.mesh = setback_mesh
 		setback.position = Vector3(pos.x, gy + height + 4.5, pos.z)
 		setback.rotation.y = atan2(pos.x, pos.z)
@@ -780,7 +781,7 @@ func _create_towers(map_loaded: bool) -> void:
 		mat.roughness = 0.08
 		# BoxMesh UV ҳар рӯйро 1/3x1/2-и текстура медиҳад — пурра такрор мекунем
 		mat.texture_repeat = 1 # TEXTURE_REPEAT_ENABLED
-		mat.uv1_scale = Vector3(3.0, 2.0, 1.0)
+		mat.uv1_scale = Vector3(3.0, height / 76.8, 1.0) # ҳар ошёна ~3.2 м, мисли намуна
 		tower.material_override = mat
 		setback.material_override = mat
 		tower.position = Vector3(pos.x, gy + height * 0.5, pos.z)
@@ -793,8 +794,8 @@ func _create_towers(map_loaded: bool) -> void:
 		col.size = box.size
 		shape.shape = col
 		body.add_child(shape)
-		for extra in [[Vector3(29.0, 6.5, 29.0), -height * 0.5 + 3.25],
-				[Vector3(15.0, 9.0, 15.0), height * 0.5 + 4.5]]:
+		for extra in [[Vector3(20.0, 6.5, 20.0), -height * 0.5 + 3.25],
+				[Vector3(12.0, 9.0, 12.0), height * 0.5 + 4.5]]:
 			var es := CollisionShape3D.new()
 			var ec := BoxShape3D.new()
 			ec.size = extra[0]
@@ -805,7 +806,7 @@ func _create_towers(map_loaded: bool) -> void:
 		# Бом: плитаи торик + қуттии лифт (тиреза дар бом безеб буд)
 		var roof := MeshInstance3D.new()
 		var roof_mesh := BoxMesh.new()
-		roof_mesh.size = Vector3(16.0, 0.7, 16.0)
+		roof_mesh.size = Vector3(13.0, 0.7, 13.0)
 		roof.mesh = roof_mesh
 		roof.material_override = roof_mat
 		roof.position.y = height * 0.5 + 9.35
@@ -820,7 +821,7 @@ func _create_towers(map_loaded: bool) -> void:
 		# Ҳалқаи равшан дар тоҷи манора, мисли манораҳои GTA V
 		var crown := MeshInstance3D.new()
 		var crown_mesh := BoxMesh.new()
-		crown_mesh.size = Vector3(15.6, 0.45, 15.6)
+		crown_mesh.size = Vector3(12.6, 0.45, 12.6)
 		crown.mesh = crown_mesh
 		var crown_mat := StandardMaterial3D.new()
 		crown_mat.albedo_color = sign_colors[i % sign_colors.size()]
@@ -837,14 +838,14 @@ func _create_towers(map_loaded: bool) -> void:
 		shop_mesh.size = Vector3(16.0, 3.2, 0.3)
 		shop.mesh = shop_mesh
 		shop.material_override = shop_mat
-		shop.position = Vector3(0.0, -height * 0.5 + 1.7, -14.6)
+		shop.position = Vector3(0.0, -height * 0.5 + 1.7, -10.1)
 		tower.add_child(shop)
 		var awning := MeshInstance3D.new()
 		var awning_mesh := BoxMesh.new()
 		awning_mesh.size = Vector3(17.0, 0.25, 2.2)
 		awning.mesh = awning_mesh
 		awning.material_override = _standard_material(sign_colors[i % sign_colors.size()].darkened(0.25), 0.8, 0.0)
-		awning.position = Vector3(0.0, -height * 0.5 + 3.6, -15.4)
+		awning.position = Vector3(0.0, -height * 0.5 + 3.6, -10.9)
 		tower.add_child(awning)
 		# Лавҳаи равшан дар фасад
 		var sign := Label3D.new()
@@ -857,10 +858,144 @@ func _create_towers(map_loaded: bool) -> void:
 		sign.outline_modulate = Color(0.05, 0.05, 0.08)
 		sign.shaded = false
 		sign.no_depth_test = false
-		sign.position = Vector3(0.0, height * 0.28, -11.3)
+		sign.position = Vector3(0.0, height * 0.28, -8.3)
 		sign.rotation.y = PI
 		tower.add_child(sign)
 
+
+# Шабакаи роҳ мисли шаҳри намунаи Geniye (ref_city.glb: Streets /
+# Road / Lane_lines / Crossings / Sidewalks / Curbs — лицензия озод):
+# кӯчаҳои ростшабака, асфалт, тротуар+бордюр, хати дугона, канори
+# зард, зебра дар ҳар чорроҳа. Роҳҳо ба ҳам пайваст — ба алаф
+# тамом намешаванд. Коллизия Road_Asphalt_* — трафик/одам онро
+# роҳи ҳақиқӣ мебинанд.
+const GRID_VERTICAL_X: Array[float] = [-86.0, -30.0, 26.0, 82.0]
+const GRID_HORIZONTAL_Z: Array[float] = [-124.0, -88.0, -52.0, -16.0, 12.0, 48.0, 84.0, 108.0]
+
+func _grid_street(centre: Vector3, size: Vector3, asphalt_mat: Material,
+		walk_mat: Material, vertical: bool, idx: int) -> void:
+	var road := MeshInstance3D.new()
+	road.name = "RefGridRoad%d" % idx
+	var rm := BoxMesh.new()
+	rm.size = size
+	road.mesh = rm
+	road.material_override = asphalt_mat
+	road.position = centre
+	road.visibility_range_end = 520.0
+	add_child(road)
+	var body := StaticBody3D.new()
+	body.name = "Road_Asphalt_Grid%d" % idx
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	col.shape = shape
+	body.add_child(col)
+	body.position = centre
+	add_child(body)
+	# Тротуар + бордюр дар ҳар ду канор, мисли Sidewalks/Curbs-и намуна
+	for side in [-1.0, 1.0]:
+		var walk := MeshInstance3D.new()
+		walk.name = "RefGridSidewalk%d" % idx
+		var wm := BoxMesh.new()
+		wm.size = Vector3(3.0, 0.16, size.z) if vertical else Vector3(size.x, 0.16, 3.0)
+		walk.mesh = wm
+		walk.material_override = walk_mat
+		walk.position = centre + (Vector3(side * 5.0, 0.04, 0.0) if vertical else Vector3(0.0, 0.04, side * 5.0))
+		walk.visibility_range_end = 520.0
+		add_child(walk)
+		var wbody := StaticBody3D.new()
+		wbody.name = "Sidewalk_Grid%d" % idx
+		var wcol := CollisionShape3D.new()
+		var wshape := BoxShape3D.new()
+		wshape.size = wm.size
+		wcol.shape = wshape
+		wbody.add_child(wcol)
+		wbody.position = walk.position
+		add_child(wbody)
+
+func _create_ref_road_grid(map_loaded: bool) -> void:
+	if not map_loaded:
+		return
+	var asphalt_mat := _ground_material(_asphalt_texture(), 6.0, 0.58, 0.0, 0.45)
+	var walk_mat := _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+	var idx: int = 0
+	# Амудӣ (x=26 хиёбони марказӣ аллакай ҳаст)
+	for vx in GRID_VERTICAL_X:
+		if vx == 26.0:
+			continue
+		_grid_street(Vector3(vx, 0.06, -8.0), Vector3(7.0, 0.08, 239.0),
+			asphalt_mat, walk_mat, true, idx)
+		idx += 1
+	# Кундаланг: аз x=-86 то 82 — ҳалқаи пӯшида, бе роҳи ба алаф
+	for hz in GRID_HORIZONTAL_Z:
+		_grid_street(Vector3(-2.0, 0.055, hz), Vector3(175.0, 0.08, 7.0),
+			asphalt_mat, walk_mat, false, idx)
+		idx += 1
+	# Хатҳо + зебраҳо: MultiMesh (як draw call), мисли Lane_lines/
+	# Crossings-и намуна. Хат дар чорроҳа қатъ мешавад.
+	var white_xf: Array[Transform3D] = []
+	var yellow_xf: Array[Transform3D] = []
+	# Сегментҳои байни чорроҳаҳо барои ҳар кӯча
+	for vx in GRID_VERTICAL_X:
+		for si in range(GRID_HORIZONTAL_Z.size() - 1):
+			var z0: float = GRID_HORIZONTAL_Z[si] + 5.5
+			var z1: float = GRID_HORIZONTAL_Z[si + 1] - 5.5
+			if z1 - z0 < 4.0:
+				continue
+			var mid: float = (z0 + z1) * 0.5
+			var seg_len: float = z1 - z0
+			for off in [-0.24, 0.24]:
+				white_xf.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.18, 0.03, seg_len)),
+					Vector3(vx + off, 0.12, mid)))
+			for off in [-3.0, 3.0]:
+				yellow_xf.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.18, 0.03, seg_len)),
+					Vector3(vx + off, 0.12, mid)))
+	for hz in GRID_HORIZONTAL_Z:
+		for si in range(GRID_VERTICAL_X.size() - 1):
+			var x0: float = GRID_VERTICAL_X[si] + 5.5
+			var x1: float = GRID_VERTICAL_X[si + 1] - 5.5
+			if x1 - x0 < 4.0:
+				continue
+			var mid: float = (x0 + x1) * 0.5
+			var seg_len: float = x1 - x0
+			for off in [-0.24, 0.24]:
+				white_xf.append(Transform3D(Basis.IDENTITY.scaled(Vector3(seg_len, 0.03, 0.18)),
+					Vector3(mid, 0.115, hz + off)))
+			for off in [-3.0, 3.0]:
+				yellow_xf.append(Transform3D(Basis.IDENTITY.scaled(Vector3(seg_len, 0.03, 0.18)),
+					Vector3(mid, 0.115, hz + off)))
+	# Зебра дар ҳар чорроҳа, ҳар чор тараф
+	for vx in GRID_VERTICAL_X:
+		for hz in GRID_HORIZONTAL_Z:
+			for dir_i in range(4):
+				var dir := Vector3(0, 0, -1) if dir_i == 0 else (Vector3(0, 0, 1) if dir_i == 1 else (Vector3(-1, 0, 0) if dir_i == 2 else Vector3(1, 0, 0)))
+				var side := Vector3(-dir.z, 0, dir.x)
+				var base := Vector3(vx, 0.13, hz) + dir * 5.2
+				for k in range(-2, 3):
+					var p: Vector3 = base + side * (float(k) * 1.25)
+					var sz := Vector3(0.7, 0.03, 2.6) if dir.x == 0.0 else Vector3(2.6, 0.03, 0.7)
+					white_xf.append(Transform3D(Basis.IDENTITY.scaled(sz), p))
+	_make_multimesh_boxes(white_xf, _standard_material(Color(0.95, 0.95, 0.93), 0.6, 0.0), "RefLaneLines")
+	_make_multimesh_boxes(yellow_xf, _standard_material(Color(0.95, 0.78, 0.08), 0.6, 0.0), "RefEdgeLines")
+	print("REF_ROAD_GRID streets ", idx, " lines ", white_xf.size() + yellow_xf.size())
+
+func _make_multimesh_boxes(xforms: Array[Transform3D], mat: Material, node_name: String) -> void:
+	if xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	box.material = mat
+	mm.mesh = box
+	mm.instance_count = xforms.size()
+	for i in range(xforms.size()):
+		mm.set_instance_transform(i, xforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.visibility_range_end = 520.0
+	add_child(mmi)
 
 func _create_city_blocks_paving(map_loaded: bool) -> void:
 	# Мисли шаҳри намуна: кварталҳои марказ пур аз сангфарш — байни
@@ -915,26 +1050,26 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 	# Марказ 11.5 м аз меҳвари роҳ: фасад ~1 м паси тротуар, як хат.
 	var rows: Array = []
 	# Хиёбонҳои амудӣ: марказӣ + параллелҳо (кварталҳои шаҳр)
-	for street_x in [26.0, -30.0, 82.0]:
+	for street_x in GRID_VERTICAL_X:
 		for side in [-1.0, 1.0]:
 			var bx: float = street_x + side * 11.5
 			var bz: float = -126.0
 			while bz <= 110.0:
 				var near_cross: bool = false
-				for cz in [-52.0, -16.0, 12.0, 48.0]:
+				for cz in GRID_HORIZONTAL_Z:
 					if absf(bz - cz) < 10.0:
 						near_cross = true
 				if not near_cross:
 					rows.append([Vector3(bx, 0.0, bz), -side * PI * 0.5, street_x == 26.0 and bz > -72.0 and bz < 32.0])
 				bz += 13.2
 	# Кӯчаҳои кундаланг
-	for cz2 in [-52.0, -16.0, 12.0, 48.0]:
+	for cz2 in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
 		for side2 in [-1.0, 1.0]:
 			var bz2: float = cz2 + side2 * 11.5
 			var bx2: float = -126.0
 			while bx2 <= 140.0:
 				var near_vert: bool = false
-				for vx in [26.0, -30.0, 82.0]:
+				for vx in GRID_VERTICAL_X:
 					if absf(bx2 - vx) < 15.0:
 						near_vert = true
 				if not near_vert:
@@ -993,8 +1128,12 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 					have_aabb = true
 			var sc: float = 6.0 # 12 м бар, 7.8 м чуқурӣ — қатор як хат монад
 			# Мисли шаҳри намуна: баландӣ гуногун, назди марказ баландтар
+			# Ошёнаҳо мисли намуна: баландӣ қадамҳои пурраи ошёна аст,
+			# на кашидани тасодуфӣ — ҳар ошёна ~3.2 м мемонад
 			var centre_boost: float = clampf(1.35 - centre.length() / 220.0, 0.0, 0.45)
-			var sc_y: float = sc * rng.randf_range(0.88, 1.22 + centre_boost)
+			var storey_steps: Array[float] = [0.90, 1.00, 1.10, 1.20, 1.32, 1.45]
+			var step_i: int = clampi(int(rng.randf_range(0.0, 3.0) + centre_boost * 4.0), 0, storey_steps.size() - 1)
+			var sc_y: float = sc * storey_steps[step_i]
 			holder.scale = Vector3(sc, sc_y, sc)
 			# Поёни AABB аниқ ба болои сангфарш (gy+0.10): на ҳаво, на зери замин
 			holder.position = Vector3(centre.x, gy + 0.10 - local_aabb.position.y * sc_y, centre.z)
@@ -1017,6 +1156,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 			shape.position = local_aabb.get_center()
 			body.add_child(shape)
 			holder.add_child(body)
+			_add_glb_side_windows(holder, local_aabb)
 			# Сангфарш дар атрофи бино ва пеши фасад: алаф байни қаторҳо
 			# намонад, мисли кӯчаи реали тротуар то фасад мерасад.
 			# Канораш аз меҳвари роҳ 5.2 м дур — дар асфалт нест.
@@ -1043,6 +1183,39 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		strip.position = Vector3(strip_x, 0.045, -10.0)
 		add_child(strip)
 	print("GLB_BUILDINGS total ", placed)
+
+var _side_window_mat: StandardMaterial3D = null
+
+func _add_glb_side_windows(holder: Node3D, aabb: AABB) -> void:
+	# Паҳлӯҳои холии GLB (сурх/сабзи бе тиреза) мисли бинои реали
+	# тиреза мегиранд: чорчӯбаи сафед + шишаи кабуд, ҳар ошёна.
+	# Танҳо паҳлӯҳо (±X), фасад ва мағоза даст нахӯрад.
+	if _side_window_mat == null:
+		_side_window_mat = StandardMaterial3D.new()
+		_side_window_mat.vertex_color_use_as_albedo = true
+		_side_window_mat.roughness = 0.35
+		_side_window_mat.metallic = 0.15
+	var transforms: Array = []
+	var colors: Array = []
+	var floors: int = maxi(1, int((aabb.size.y - 0.55) / 0.53))
+	for side_sign in [-1.0, 1.0]:
+		var face_x: float = aabb.position.x if side_sign < 0.0 else aabb.position.x + aabb.size.x
+		for f in range(floors):
+			var wy: float = aabb.position.y + 0.62 + float(f) * 0.53
+			if wy > aabb.position.y + aabb.size.y - 0.28:
+				continue
+			for c in range(3):
+				var wz: float = aabb.get_center().z + (float(c) - 1.0) * aabb.size.z * 0.30
+				_detail_add(transforms, colors, Transform3D.IDENTITY,
+					Vector3(face_x + side_sign * 0.006, wy, wz),
+					Vector3(0.012, 0.34, 0.24), Color(0.94, 0.95, 0.96))
+				_detail_add(transforms, colors, Transform3D.IDENTITY,
+					Vector3(face_x + side_sign * 0.014, wy, wz),
+					Vector3(0.012, 0.28, 0.18), Color(0.16, 0.34, 0.52))
+	if transforms.is_empty():
+		return
+	var mmi := _make_detail_multimesh("SideWindows", transforms, colors, _side_window_mat)
+	holder.add_child(mmi)
 
 func _create_ref_downtown(map_loaded: bool) -> void:
 	# Шаҳри намунаи Geniye (City/ref_city.glb, Mint 3D City Generator,
@@ -1108,7 +1281,7 @@ func _create_ref_downtown(map_loaded: bool) -> void:
 	var bi: int = 0
 	for spec in spots:
 		var base_centre: Vector3 = spec[0]
-		var target_h: float = float(spec[1])
+		var target_h: float = maxf(17.0, roundf(float(spec[1]) / 3.4) * 3.4) # ошёнаҳои пурра, мисли намуна
 		var is_tower: bool = bool(spec[3])
 		var centre: Vector3 = base_centre
 		var gy: float = 99.0
@@ -1123,7 +1296,7 @@ func _create_ref_downtown(map_loaded: bool) -> void:
 			centre = base_centre + attempt
 			var too_close: bool = false
 			for pc in placed_centres:
-				if Vector2(centre.x - pc.x, centre.z - pc.z).length() < 21.0:
+				if Vector2(centre.x - pc.x, centre.z - pc.z).length() < 17.0:
 					too_close = true
 					break
 			if too_close:
@@ -1135,7 +1308,7 @@ func _create_ref_downtown(map_loaded: bool) -> void:
 			# Хиёбони марказӣ (x 12..40, қаторҳои GLB ҳам) — бино дар роҳ не
 			if centre.x > 8.0 and centre.x < 44.0:
 				continue
-			if not _clear_of_roads(world, centre, 7.5 if is_tower else 6.5):
+			if not _clear_of_roads(world, centre, 5.5 if is_tower else 5.0):
 				continue
 			var occupied: bool = false
 			for off in [Vector3.ZERO, Vector3(4, 0, 0), Vector3(-4, 0, 0), Vector3(0, 0, 4), Vector3(0, 0, -4)]:
@@ -1286,15 +1459,20 @@ func _create_traffic_lights(map_loaded: bool) -> void:
 						centre = Vector3(probe.x, 0.0, probe.z)
 	# Светофорҳо дар чорроҳаи хиёбони марказӣ (x=26, зебра z=-16):
 	# ҷуфти хиёбон якҷоя, ҷуфти кӯчаи кундаланг баръакс — сурх/зард/сабз
+	# Ҳар чорроҳаи шабакаи нав светофор дорад (Geniye: «светофорҳоро
+	# ҳам»): ҷуфти амудӣ якҷоя, ҷуфти кундаланг баръакс, мошин дар
+	# сурх меистад (VehicleController._red_light_ahead).
 	var spots: Array = []
-	var crossing_z: Array[float] = [-52.0, -16.0, 12.0]
-	for ci in range(crossing_z.size()):
-		var cz: float = crossing_z[ci]
-		var base_phase: float = float(ci) * 4.0
-		spots.append([Vector3(21.8, 0.0, cz + 5.0), PI, base_phase])
-		spots.append([Vector3(30.2, 0.0, cz - 5.0), 0.0, base_phase])
-		spots.append([Vector3(21.8, 0.0, cz - 5.0), -PI * 0.5, base_phase + 8.0])
-		spots.append([Vector3(30.2, 0.0, cz + 5.0), PI * 0.5, base_phase + 8.0])
+	for vi in range(GRID_VERTICAL_X.size()):
+		for ci in range(GRID_HORIZONTAL_Z.size()):
+			var vx: float = GRID_VERTICAL_X[vi]
+			var cz: float = GRID_HORIZONTAL_Z[ci]
+			var base_phase: float = float((vi + ci) % 4) * 4.0
+			spots.append([Vector3(vx - 4.2, 0.0, cz + 5.0), PI, base_phase])
+			spots.append([Vector3(vx + 4.2, 0.0, cz - 5.0), 0.0, base_phase])
+			spots.append([Vector3(vx - 5.0, 0.0, cz - 4.2), -PI * 0.5, base_phase + 8.0])
+			spots.append([Vector3(vx + 5.0, 0.0, cz + 4.2), PI * 0.5, base_phase + 8.0])
+	print("TRAFFIC_LIGHTS total ", spots.size())
 	for i in range(spots.size()):
 		var light: Node3D = TrafficLightScript.new()
 		light.name = "TrafficLight%d" % i

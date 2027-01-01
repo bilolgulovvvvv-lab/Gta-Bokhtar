@@ -63,6 +63,7 @@ func _build() -> void:
 	pole.mesh = pole_mesh
 	pole.position.y = 2.1
 	pole.material_override = _lamp_material(Color(0.25, 0.25, 0.28), false)
+	pole.visibility_range_end = 300.0
 	add_child(pole)
 
 	var head: MeshInstance3D = MeshInstance3D.new()
@@ -72,6 +73,7 @@ func _build() -> void:
 	head.mesh = head_mesh
 	head.position.y = 4.35
 	head.material_override = _lamp_material(Color(0.16, 0.20, 0.19), false) # корпуси хокистарӣ-сабз, на сиёҳи калон
+	head.visibility_range_end = 300.0
 	add_child(head)
 
 	red_mesh = _make_lamp("Red", 4.68)
@@ -86,6 +88,7 @@ func _make_lamp(lamp_name: String, y: float) -> MeshInstance3D:
 	sphere.height = 0.27
 	lamp.mesh = sphere
 	lamp.position = Vector3(0.0, y, 0.15)
+	lamp.visibility_range_end = 300.0
 	add_child(lamp)
 	# Козирёки ҳақиқии светофор болои чароғ
 	var visor: MeshInstance3D = MeshInstance3D.new()
@@ -94,6 +97,7 @@ func _make_lamp(lamp_name: String, y: float) -> MeshInstance3D:
 	visor.mesh = visor_mesh
 	visor.position = Vector3(0.0, y + 0.16, 0.24)
 	visor.rotation.x = -0.35
+	visor.visibility_range_end = 300.0
 	visor.material_override = _lamp_material(Color(0.16, 0.20, 0.19), false)
 	add_child(visor)
 	return lamp

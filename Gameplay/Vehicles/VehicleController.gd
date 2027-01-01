@@ -18,6 +18,12 @@ var current_player: PlayerController
 var mobile_move_input: Vector2 = Vector2.ZERO
 var mobile_run_pressed: bool = false
 var mobile_brake_pressed: bool = false
+# Дрифт бо ручник (фармони Geniye): ручник + рул + суръат =
+# қафо лағжад, дуд ва изи чарх мемонад, идора мешавад
+var is_drifting: bool = false
+var drift_smoke: Array[GPUParticles3D] = []
+var skid_marks: Array[MeshInstance3D] = []
+var skid_timer: float = 0.0
 
 var model_resource_path: String = ""
 var catalog_vehicle_id: String = ""
@@ -86,6 +92,7 @@ func _ready() -> void:
 	_create_audio()
 	_create_traffic_sensors()
 	_create_damage_effects()
+	_create_drift_effects()
 	_create_plates()
 	_create_headlights()
 	vehicle_health = max_vehicle_health
@@ -163,11 +170,32 @@ func _physics_process(delta: float) -> void:
 		_stop_acceleration_sound()
 
 	# Дар VehicleBody3D steering-и мусбат = ба чап; барои ҳамин D (рост) манфӣ аст
+	var handbrake: bool = Input.is_key_pressed(KEY_SPACE) or mobile_brake_pressed
 	var steering_input: float = -input.x
-	var target_steering: float = clampf(steering_input * steering_limit * speed_scale, -steering_limit, steering_limit)
-	steering = move_toward(steering, target_steering, 2.2 * delta)
+	var limit_now: float = steering_limit * (1.35 if handbrake else 1.0)
+	var scale_now: float = maxf(speed_scale, 0.55) if handbrake else speed_scale
+	var target_steering: float = clampf(steering_input * limit_now * scale_now, -limit_now, limit_now)
+	steering = move_toward(steering, target_steering, 3.0 * delta)
 
-	if Input.is_key_pressed(KEY_SPACE) or mobile_brake_pressed:
+	# ДРИФТ бо ручник: чархҳои қафо часпишро гум мекунанд, мошин
+	# бо паҳлӯ лағжад; рулро сар диҳӣ ё ручникро монӣ — рост мешавад
+	is_drifting = handbrake and speed > 7.0 and absf(input.x) > 0.15
+	for i in range(get_child_count()):
+		var w := get_child(i) as VehicleWheel3D
+		if w != null:
+			w.wheel_friction_slip = 0.55 if (is_drifting and w.position.z < 0.0) else 2.2
+	for smoke in drift_smoke:
+		smoke.emitting = is_drifting
+	if is_drifting:
+		apply_torque(Vector3.UP * -input.x * mass * 2.6)
+		brake = 14.0
+		if forward > 0.05:
+			engine_force = engine_power * forward * 0.55
+		skid_timer -= delta
+		if skid_timer <= 0.0:
+			skid_timer = 0.06
+			_leave_skid_marks()
+	elif handbrake:
 		engine_force = 0.0
 		brake = handbrake_power
 	else:
@@ -455,6 +483,7 @@ func _create_wheels() -> void:
 		wheel.suspension_travel = 0.22
 		wheel.damping_compression = 0.45
 		wheel.damping_relaxation = 0.56
+		wheel.wheel_friction_slip = 2.2
 		wheel.use_as_traction = i >= 2
 		wheel.use_as_steering = i < 2
 		add_child(wheel)
@@ -489,6 +518,68 @@ func _create_wheels() -> void:
 			spoke.rotation.x = TAU * float(k) / 5.0
 			spoke.material_override = _standard_material(Color(0.15, 0.15, 0.17), 0.4, 0.6)
 			wheel.add_child(spoke)
+
+func _create_drift_effects() -> void:
+	# Дуди чархҳои қафо ҳангоми дрифт бо ручник
+	for sx in [-0.80, 0.80]:
+		var smoke := GPUParticles3D.new()
+		smoke.name = "DriftSmoke"
+		smoke.amount = 28
+		smoke.lifetime = 0.75
+		smoke.local_coords = false
+		smoke.emitting = false
+		smoke.position = Vector3(sx, 0.25, -1.32)
+		smoke.visibility_range_end = 220.0
+		var pm := ParticleProcessMaterial.new()
+		pm.direction = Vector3(0.0, 1.0, -1.0)
+		pm.spread = 28.0
+		pm.initial_velocity_min = 1.5
+		pm.initial_velocity_max = 3.5
+		pm.gravity = Vector3(0.0, 1.2, 0.0)
+		pm.scale_min = 0.6
+		pm.scale_max = 1.4
+		smoke.process_material = pm
+		var puff := SphereMesh.new()
+		puff.radius = 0.22
+		puff.height = 0.44
+		puff.radial_segments = 8
+		puff.rings = 4
+		var puff_mat := StandardMaterial3D.new()
+		puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		puff_mat.albedo_color = Color(0.85, 0.85, 0.88, 0.35)
+		puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		puff.material = puff_mat
+		smoke.draw_pass_1 = puff
+		add_child(smoke)
+		drift_smoke.append(smoke)
+
+func _leave_skid_marks() -> void:
+	# Изи сиёҳи чарх дар асфалт (то 160-то, кӯҳна нест мешавад)
+	var parent_node: Node = get_parent()
+	if parent_node == null:
+		return
+	var vel: Vector3 = linear_velocity
+	vel.y = 0.0
+	if vel.length() < 1.0:
+		return
+	var rot_y: float = atan2(vel.x, vel.z)
+	for sx in [-0.80, 0.80]:
+		var mark := MeshInstance3D.new()
+		mark.name = "SkidMark"
+		var mm := BoxMesh.new()
+		mm.size = Vector3(0.28, 0.02, 1.3)
+		mark.mesh = mm
+		mark.material_override = _standard_material(Color(0.05, 0.05, 0.06), 0.95, 0.0)
+		mark.global_transform = Transform3D(Basis(Vector3.UP, rot_y),
+			to_global(Vector3(sx, 0.0, -1.32)) + Vector3(0.0, 0.15, 0.0))
+		mark.visibility_range_end = 220.0
+		parent_node.add_child(mark)
+		skid_marks.append(mark)
+	while skid_marks.size() > 160:
+		var old_mark: MeshInstance3D = skid_marks.pop_front()
+		if is_instance_valid(old_mark):
+			old_mark.queue_free()
+
 
 func _create_model() -> void:
 	var model: Node3D = Node3D.new()

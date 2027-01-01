@@ -42,5 +42,15 @@ func _init() -> void:
 	check(disco.contains("DISCO CLUB") and disco.contains("_build_interior"), "disco club built")
 	check(disco.contains("create_humanoid") and disco.contains("station3-hiphop"), "disco dancers + music")
 	check(src("res://City/DiscoDoor.gd").contains("func interact"), "disco door USE")
+	# Шабакаи роҳ мисли намуна + светофор ҳар чорроҳа + ошёнаҳо
+	var city := src("res://City/CityWorld.gd")
+	check(city.contains("_create_ref_road_grid") and city.contains("GRID_VERTICAL_X"), "ref road grid")
+	check(city.contains("TRAFFIC_LIGHTS total") and city.contains("GRID_HORIZONTAL_Z"), "traffic lights every intersection")
+	check(city.contains("storey_steps"), "building floors in storey steps")
+	# Дрифт бо ручник
+	var veh := src("res://Gameplay/Vehicles/VehicleController.gd")
+	check(veh.contains("is_drifting") and veh.contains("wheel_friction_slip = 0.55"), "handbrake drift")
+	check(veh.contains("DriftSmoke") and veh.contains("_leave_skid_marks"), "drift smoke + skid marks")
+	check(src("res://UI/MobileControls/MobileControls.gd").contains("РУЧНИК"), "handbrake button HUD")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
