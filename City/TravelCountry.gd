@@ -169,10 +169,10 @@ func _build_airport(pos: Vector3, title: String, ticket: String, target: Vector3
 
 func _glb_building(pos: Vector3, rot_y: float, idx: int, h_scale: float) -> void:
 	var path: String = GLBS[idx % GLBS.size()]
-	if not ResourceLoader.exists(path):
+	var scene: PackedScene = load(path) if ResourceLoader.exists(path) else null
+	if scene == null: # файли .glb дар репо нест (танҳо .import) — қуттии эҳтиётӣ
 		_box(self, pos + Vector3(0, 9, 0), Vector3(12, 18, 12), _mat(Color(0.8, 0.75, 0.65)), true)
 		return
-	var scene: PackedScene = load(path)
 	var inst: Node3D = scene.instantiate()
 	inst.position = pos
 	inst.rotation.y = rot_y

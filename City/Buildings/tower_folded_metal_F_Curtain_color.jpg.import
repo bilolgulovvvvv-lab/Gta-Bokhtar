@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://c2qmbyapo5f8d"
+path="res://.godot/imported/tower_folded_metal_F_Curtain_color.jpg-737f9e3079d72fba8ec69f5e7dd4e783.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "8ffc5027f2b4f714d21a7d1ea1f15961"
+}
+
+[deps]
+
+source_file="res://City/Buildings/tower_folded_metal_F_Curtain_color.jpg"
+dest_files=["res://.godot/imported/tower_folded_metal_F_Curtain_color.jpg-737f9e3079d72fba8ec69f5e7dd4e783.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1
