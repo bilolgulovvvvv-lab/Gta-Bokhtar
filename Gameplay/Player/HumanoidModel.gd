@@ -23,7 +23,8 @@ static func create_humanoid(
 	pants_color: Color = Color(0.15, 0.18, 0.22),
 	skin_color: Color = Color(0.82, 0.62, 0.48),
 	hair_color: Color = Color(0.10, 0.08, 0.07),
-	has_pistol: bool = true
+	has_pistol: bool = true,
+	force_woman: bool = false
 ) -> Node3D:
 	_character_counter += 1
 	var type_idx: int = 0 if is_player else (_character_counter % CHARACTER_GLBS.size())
@@ -57,7 +58,7 @@ static func create_humanoid(
 			attach.add_child(_create_pistol_mesh())
 		# Занҳо: ҳар сеюм одами ғайри бозигар — мӯйи дароз + юбкаи ранга.
 		# GLB-и зан нест, аз ҳамин rig вариант месозем (ғайриошкор).
-		if not is_player and not has_pistol and _character_counter % 3 == 0:
+		if not is_player and not has_pistol and (force_woman or _character_counter % 3 == 0):
 			_make_woman(root, skeleton)
 	print("GLB_CHARACTER type=", path.get_file(), " total=", _character_counter)
 	return root
@@ -82,43 +83,48 @@ static func _attach_aligned(skeleton: Skeleton3D, names: Array[String], node_nam
 			return true
 	return false
 
-static func _make_woman(root: Node3D, skeleton: Skeleton3D) -> void:
+static func _make_woman(root: Node3D, _skeleton: Skeleton3D) -> void:
 	root.set_meta("is_woman", true)
-	var dress: Color = WOMAN_DRESS[(_character_counter / 3) % WOMAN_DRESS.size()]
+	var dress: Color = WOMAN_DRESS[_character_counter % WOMAN_DRESS.size()]
 	var hair_colors: Array[Color] = [Color(0.08, 0.05, 0.04), Color(0.25, 0.13, 0.06), Color(0.45, 0.28, 0.12)]
-	var hair_col: Color = hair_colors[(_character_counter / 3) % hair_colors.size()]
-	# Муйи дароз: капсулаи паси сар то китф (модел ру ба +Z, пас -Z)
+	var hair_col: Color = hair_colors[_character_counter % hair_colors.size()]
+	# Мӯй/юбка ба худи бадан (root) мечаспанд, на ба устухон: rig-ҳои
+	# гуногун меҳвари устухонро гуногун доранд ва юбка кундаланг мешуд.
+	# Root рӯ ба -Z, пас пушт +Z аст.
 	var hair := MeshInstance3D.new()
 	hair.name = "WomanHair"
 	var cap := CapsuleMesh.new()
-	cap.radius = 0.105
-	cap.height = 0.52
+	cap.radius = 0.09
+	cap.height = 0.45
 	hair.mesh = cap
 	hair.material_override = _mat(hair_col, 0.85, 0.0)
-	hair.scale = Vector3(1.0, 1.0, 0.72)
-	_attach_aligned(skeleton, ["Bip01 Head", "Head", "head"], "WomanHairAttach", hair, Vector3(0.0, 1.52, -0.07))
+	hair.scale = Vector3(1.0, 1.0, 0.7)
+	hair.position = Vector3(0.0, 1.44, 0.09)
+	root.add_child(hair)
 	# Юбка: конуси кушод аз камар то зону, ранги либос
 	var skirt := MeshInstance3D.new()
 	skirt.name = "WomanSkirt"
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.155
-	cyl.bottom_radius = 0.30
-	cyl.height = 0.52
+	cyl.top_radius = 0.16
+	cyl.bottom_radius = 0.26
+	cyl.height = 0.5
 	cyl.radial_segments = 20
 	skirt.mesh = cyl
 	skirt.material_override = _mat(dress, 0.7, 0.0)
-	_attach_aligned(skeleton, ["Bip01 Pelvis", "Pelvis", "Hips", "Bip01 Spine"], "WomanSkirtAttach", skirt, Vector3(0.0, 0.72, 0.0))
+	skirt.position = Vector3(0.0, 0.72, 0.0)
+	root.add_child(skirt)
 	# Камарбанд
 	var belt := MeshInstance3D.new()
 	belt.name = "WomanBelt"
 	var bc := CylinderMesh.new()
-	bc.top_radius = 0.165
-	bc.bottom_radius = 0.165
+	bc.top_radius = 0.17
+	bc.bottom_radius = 0.17
 	bc.height = 0.07
 	bc.radial_segments = 20
 	belt.mesh = bc
 	belt.material_override = _mat(dress.darkened(0.35), 0.6, 0.0)
-	_attach_aligned(skeleton, ["Bip01 Pelvis", "Pelvis", "Hips", "Bip01 Spine"], "WomanBeltAttach", belt, Vector3(0.0, 0.98, 0.0))
+	belt.position = Vector3(0.0, 0.98, 0.0)
+	root.add_child(belt)
 
 # GLB-ҳо аниматсия надоранд (rig 80-81 устухон): idle/walk/run/jump/crouch/shoot
 # бо трекҳои устухон сохта мешаванд, то ҳама ҷойҳои кӯҳна кор кунанд.

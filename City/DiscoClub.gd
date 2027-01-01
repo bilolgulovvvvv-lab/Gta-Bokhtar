@@ -4,6 +4,7 @@ extends Node3D
 # мусиқӣ, рақсандаҳо (персонажҳои GLB-и Geniye), бар, мизҳо, баромад.
 
 const DoorScript: GDScript = preload("res://City/DiscoDoor.gd")
+const RomanceScript: GDScript = preload("res://City/DiscoRomance.gd")
 
 const CLUB_POS := Vector3(37.5, 0.0, -33.6) # қатори рост, фасад ба хиёбон (-X)
 const INSIDE_POS := Vector3(37.5, -40.0, -33.6) # толори дохилӣ (зери замин)
@@ -19,6 +20,7 @@ var _music: AudioStreamPlayer3D
 var _time: float = 0.0
 var _flash_step: int = -1
 var _hint_cooldown: float = 0.0
+var _romance: Node3D
 
 const PALETTE: Array[Color] = [
 	Color(1.0, 0.2, 0.6), Color(0.2, 0.6, 1.0), Color(0.6, 0.2, 1.0),
@@ -217,9 +219,10 @@ func _build_interior() -> void:
 		Vector3(-3.4, 0, 0.4), Vector3(3.3, 0, -0.4),
 	]
 	for i in range(spots.size()):
+		# Нисфи рақсандаҳо зан (мӯйи дароз + юбкаи ранга)
 		var dancer: Node3D = HumanoidModel.create_humanoid(false,
 			Color(0.8, 0.3, 0.6), Color(0.15, 0.15, 0.2),
-			Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false)
+			Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false, i % 2 == 0)
 		dancer.position = spots[i]
 		dancer.rotation.y = float(i) * 0.8
 		root.add_child(dancer)
@@ -236,6 +239,29 @@ func _build_interior() -> void:
 	dj.rotation.y = PI * 0.5
 	root.add_child(dj)
 	_dancers.append({"node": dj, "base": dj.position, "phase": 0.5})
+	# Романтика: Мадина назди бар мерақсад, USE — гап/рақс/нӯшокӣ/date
+	var madina: Node3D = HumanoidModel.create_humanoid(false,
+		Color(0.85, 0.35, 0.55), Color(0.15, 0.15, 0.2),
+		Color(0.85, 0.65, 0.50), Color(0.08, 0.05, 0.04), false, true)
+	madina.name = "Madina"
+	madina.position = Vector3(4.7, 0.0, 3.3)
+	madina.rotation.y = -PI * 0.5 # рӯ ба майдони рақс
+	root.add_child(madina)
+	var madina_anim: AnimationPlayer = madina.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if madina_anim != null and madina_anim.has_animation("walk"):
+		madina_anim.speed_scale = 1.7
+		madina_anim.play("walk")
+	var romance_body: StaticBody3D = RomanceScript.new()
+	romance_body.position = Vector3(4.7, 0.9, 3.3)
+	romance_body.set("girl", madina)
+	var romance_shape := CollisionShape3D.new()
+	var romance_col := CylinderShape3D.new()
+	romance_col.radius = 0.45
+	romance_col.height = 1.8
+	romance_shape.shape = romance_col
+	romance_body.add_child(romance_shape)
+	root.add_child(romance_body)
+	_romance = romance_body
 	# Мусиқӣ: танҳо вақте бозигар дохил аст
 	_music = AudioStreamPlayer3D.new()
 	_music.position = Vector3(0, 3.5, 0)
@@ -289,9 +315,13 @@ func _process(delta: float) -> void:
 	if _hint_cooldown <= 0.0:
 		var near_out: bool = player.global_position.distance_to(DOOR_OUT) < 3.2
 		var near_in: bool = player.global_position.distance_to(DOOR_IN) < 3.2
-		if near_out or near_in:
+		var near_madina: bool = _romance != null and is_instance_valid(_romance) \
+			and player.global_position.distance_to(_romance.global_position) < 3.0
+		if near_out or near_in or near_madina:
 			_hint_cooldown = 6.0
 			var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 			if hud != null and hud.has_method("show_interaction_hint"):
-				hud.call("show_interaction_hint",
-					"USE — DISCO CLUB даро 🪩" if near_out else "USE — ба кӯча баро")
+				var hint: String = "USE — DISCO CLUB даро 🪩" if near_out else "USE — ба кӯча баро"
+				if near_madina:
+					hint = "USE — бо Мадина гап зан 💃"
+				hud.call("show_interaction_hint", hint)

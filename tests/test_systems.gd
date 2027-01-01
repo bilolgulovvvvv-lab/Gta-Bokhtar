@@ -42,6 +42,12 @@ func _init() -> void:
 	check(disco.contains("DISCO CLUB") and disco.contains("_build_interior"), "disco club built")
 	check(disco.contains("create_humanoid") and disco.contains("station3-hiphop"), "disco dancers + music")
 	check(src("res://City/DiscoDoor.gd").contains("func interact"), "disco door USE")
+	# Диско-романтика: Мадина, рақс, нӯшокӣ, date fade, respect
+	var romance := src("res://City/DiscoRomance.gd")
+	check(romance.contains("Мадина") and romance.contains("DRINK_PRICE"), "disco romance girl + drink")
+	check(romance.contains("add_respect") and romance.contains("_start_fade"), "disco romance respect + fade")
+	check(disco.contains("Madina") and disco.contains("force_woman") or disco.contains("i % 2 == 0"), "disco women dancers")
+	check(src("res://Gameplay/Player/HumanoidModel.gd").contains("force_woman"), "humanoid force woman")
 	# Шабакаи роҳ мисли намуна + светофор ҳар чорроҳа + ошёнаҳо
 	var city := src("res://City/CityWorld.gd")
 	check(city.contains("_create_ref_road_grid") and city.contains("GRID_VERTICAL_X"), "ref road grid")
@@ -78,5 +84,10 @@ func _init() -> void:
 	var travel := src("res://City/TravelCountry.gd")
 	check(travel.contains("DubaiPedestrian") and travel.contains("home_area"), "dubai pedestrians on sidewalks")
 	check(travel.contains("DubaiTraffic") and travel.contains("Road_Asphalt_Dubai"), "dubai traffic cars and road collision")
+	# Ҳама дарахт палма + бинои сталинӣ дар ҷойҳои зебо
+	var real_glb := src("res://City/RealGlb.gd")
+	check(real_glb.contains("ALL_PALMS") and real_glb.contains("MultiMesh"), "all trees replaced with palm multimesh")
+	check(real_glb.contains("RefTree") and real_glb.contains("AvenueTree"), "old cartoon trees hidden everywhere")
+	check(real_glb.count("StalinApartment") >= 1 and real_glb.contains("601.0"), "stalin building corners avenue ends dubai")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
