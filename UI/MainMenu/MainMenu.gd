@@ -17,6 +17,7 @@ var master_slider: HSlider
 var sfx_slider: HSlider
 var sens_slider: HSlider
 var shadows_check: CheckBox
+var ultra_check: CheckBox
 var cam_dist_slider: HSlider
 var cam_fov_slider: HSlider
 var fps_check: CheckBox
@@ -55,6 +56,7 @@ func _save_settings() -> void:
 	config.set_value("settings", "sfx_volume", sfx_slider.value)
 	config.set_value("settings", "sensitivity", sens_slider.value)
 	config.set_value("settings", "shadows", shadows_check.button_pressed)
+	config.set_value("settings", "graphics_ultra", ultra_check.button_pressed)
 	config.set_value("settings", "camera_distance", cam_dist_slider.value)
 	config.set_value("settings", "camera_fov", cam_fov_slider.value)
 	config.set_value("settings", "show_fps", fps_check.button_pressed)
@@ -569,6 +571,10 @@ func _build_settings_panel() -> void:
 	shadows_check.text = "Сояҳои воқеии 3D (Shadows On/Off)"
 	shadows_check.button_pressed = bool(get_setting("shadows", true))
 	vbox.add_child(shadows_check)
+	ultra_check = CheckBox.new()
+	ultra_check.text = "Графикаи ултра реали (ACES, bloom, PBR)"
+	ultra_check.button_pressed = bool(get_setting("graphics_ultra", true))
+	vbox.add_child(ultra_check)
 
 	# Камера (Gameplay/Camera/CameraRig.gd)
 	var lbl_cd: Label = Label.new()

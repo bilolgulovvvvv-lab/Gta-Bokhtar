@@ -432,8 +432,7 @@ func _create_lighting() -> void:
 	sky.sky_material = sky_material
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_sky_contribution = 0.75
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.84, 0.90)
 	environment.ambient_light_energy = 0.48
 	# Акси осмон барои фасади шишагии оинагии манораҳо (мисли GTA V);
@@ -447,12 +446,12 @@ func _create_lighting() -> void:
 	# Қадами 1-и рӯйхати Geniye (2027-01-01): рӯшноӣ/атмосфера мисли акси реали
 	var ultra: bool = bool(MainMenu.get_setting("graphics_ultra", true))
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_LINEAR
-	environment.tonemap_exposure = 1.12 if ultra else 1.0
+	environment.tonemap_exposure = 0.72 if ultra else 1.0
 	environment.tonemap_white = 1.0
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.01 if ultra else 1.0
-	environment.adjustment_contrast = 1.08 if ultra else 1.0
-	environment.adjustment_saturation = 1.14 if ultra else 1.0
+	environment.adjustment_contrast = 1.05 if ultra else 1.0
+	environment.adjustment_saturation = 1.08 if ultra else 1.0
 	environment.fog_sun_scatter = 0.25
 	environment.fog_density = 0.0012
 	# SSAO/SSR дар Mobile renderer дастгирӣ намешавад (танҳо Forward+);
@@ -520,11 +519,11 @@ func _apply_pbr_materials() -> void:
 			elif n.contains("asphalt") or n.contains("road"):
 				sm.metallic = 0.0
 				sm.roughness = 0.92
-				sm.metallic_specular = 0.38
+				sm.metallic_specular = 0.15
 			elif n.contains("paving") or n.contains("sidewalk") or n.contains("concrete") or n.contains("curb"):
 				sm.metallic = 0.0
 				sm.roughness = 0.88
-				sm.metallic_specular = 0.30
+				sm.metallic_specular = 0.18
 			elif n.contains("metal") or n.contains("chrome") or n.contains("steel"):
 				sm.metallic = 0.9
 				sm.roughness = 0.28
