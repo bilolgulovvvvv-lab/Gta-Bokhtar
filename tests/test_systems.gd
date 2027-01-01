@@ -93,5 +93,9 @@ func _init() -> void:
 	var brickell := src("res://City/BrickellCity.gd")
 	check(brickell.contains("brickell.glb") and brickell.contains("BRICKELL total"), "brickell glb towers centre and dubai")
 	check(city.contains("BrickellCityScript"), "brickell connected")
+	# 5 манораи GLB: як кӯчаи пурра подряд + Дубай
+	var towers := src("res://City/TowersStreet.gd")
+	check(towers.contains("tower_slim_bright") and towers.contains("tower_round_harbour"), "five tower glb street")
+	check(city.contains("TowersStreetScript"), "towers street connected")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

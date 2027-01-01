@@ -29,6 +29,7 @@ const PassportSystemScript: GDScript = preload("res://City/PassportSystem.gd")
 const LivingCityScript: GDScript = preload("res://City/LivingCity.gd")
 const RealGlbScript: GDScript = preload("res://City/RealGlb.gd")
 const BrickellCityScript: GDScript = preload("res://City/BrickellCity.gd")
+const TowersStreetScript: GDScript = preload("res://City/TowersStreet.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
@@ -156,6 +157,9 @@ func _ready() -> void:
 	# Brickell Miami-и Geniye: манораҳои GLB дар марказ ва Дубай
 	var brickell: Node3D = BrickellCityScript.new()
 	add_child(brickell)
+	# 5 манораи GLB-и Geniye: як кӯчаи пурра подряд + Дубай
+	var towers: Node3D = TowersStreetScript.new()
+	add_child(towers)
 	# Биноҳои кӯҳна нобуд шуданд (фармони Geniye 2026-12-31):
 	# қуттиҳои процедуралӣ (BoxCity) ва DushanbeBuilding дигар сохта
 	# намешаванд — ҷойи онҳоро қаторҳои GLB-и Geniye мегиранд.
@@ -186,6 +190,7 @@ func _ready() -> void:
 	if test_floor_enabled and not map_loaded:
 		_create_test_floor()
 	_scan_minimap_roads(map_loaded)
+	call_deferred("_apply_pbr_materials")
 
 # Миникарта: роҳҳоро баъди сохта шудани ҳама чиз (хиёбони марказӣ ҳам)
 # скан мекунем, вагарна хиёбон дар харита дида намешавад.
@@ -427,7 +432,8 @@ func _create_lighting() -> void:
 	sky.sky_material = sky_material
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_sky_contribution = 0.75
 	environment.ambient_light_color = Color(0.78, 0.84, 0.90)
 	environment.ambient_light_energy = 0.48
 	# Акси осмон барои фасади шишагии оинагии манораҳо (мисли GTA V);
@@ -438,23 +444,32 @@ func _create_lighting() -> void:
 	environment.fog_light_color = Color(0.62, 0.78, 0.93)
 	environment.fog_depth_begin = 260.0
 	environment.fog_depth_end = 850.0
-	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR # ранги GLB бетағйир
-	environment.tonemap_exposure = 1.0
+	# Қадами 1-и рӯйхати Geniye (2027-01-01): рӯшноӣ/атмосфера мисли акси реали
+	var ultra: bool = bool(MainMenu.get_setting("graphics_ultra", true))
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_LINEAR
+	environment.tonemap_exposure = 1.12 if ultra else 1.0
+	environment.tonemap_white = 1.0
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.0
-	environment.adjustment_contrast = 1.0
-	environment.adjustment_saturation = 1.0
-	# Дар телефон эффектҳои вазнин хомӯшанд, то бозӣ лаг накунад
-	var is_mobile: bool = OS.has_feature("mobile")
-	environment.ssao_enabled = not is_mobile
-	environment.ssao_radius = 1.2
-	environment.ssao_intensity = 1.1
-	environment.ssr_enabled = not is_mobile
+	environment.adjustment_brightness = 1.01 if ultra else 1.0
+	environment.adjustment_contrast = 1.08 if ultra else 1.0
+	environment.adjustment_saturation = 1.14 if ultra else 1.0
+	environment.fog_sun_scatter = 0.25
+	environment.fog_density = 0.0012
+	# SSAO/SSR дар Mobile renderer дастгирӣ намешавад (танҳо Forward+);
+	# дар ултра фаъол мемонад, дар телефон худкор гузашта мешавад — лаг нест
+	environment.ssao_enabled = ultra
+	environment.ssao_radius = 1.4
+	environment.ssao_intensity = 1.3
+	environment.ssao_power = 1.4
+	environment.ssr_enabled = ultra
 	environment.ssr_max_steps = 48
 	environment.ssr_fade_in = 0.15
 	environment.ssr_fade_out = 2.0
-	environment.glow_enabled = true # графикаи ултра (амри Geniye)
-	environment.glow_intensity = 0.25
+	environment.glow_enabled = ultra # bloom (амри Geniye)
+	environment.glow_intensity = 0.35
+	environment.glow_strength = 0.9
+	environment.glow_bloom = 0.08
+	environment.glow_hdr_threshold = 0.9
 	world_environment.environment = environment
 	add_child(world_environment)
 
@@ -464,12 +479,61 @@ func _create_lighting() -> void:
 	sun.light_energy = 1.12
 	sun.light_color = Color(1.0, 0.99, 0.96)
 	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
-	sun.directional_shadow_max_distance = 120.0
+	sun.directional_shadow_max_distance = 170.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur = 1.3
+	sun.light_angular_distance = 0.6
+	sun.light_specular = 0.65
 	add_child(sun)
 
 	var day_night: DayNightCycle = DayNightCycleScript.new()
 	day_night.name = "DayNightCycle"
 	add_child(day_night)
+
+
+# PBR: roughness/metalness/specular барои роҳ, бино, шиша, металл.
+# Ранги GLB бетағйир мемонад — танҳо акси рӯшноӣ реали мешавад.
+func _apply_pbr_materials() -> void:
+	var seen: Dictionary = {}
+	var count: int = 0
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for i in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.get_surface_override_material(i)
+			if mat == null:
+				mat = mi.mesh.surface_get_material(i)
+			var sm := mat as StandardMaterial3D
+			if sm == null or seen.has(sm.get_instance_id()):
+				continue
+			seen[sm.get_instance_id()] = true
+			if sm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				continue
+			if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			var n: String = sm.resource_name.to_lower()
+			if n.contains("glass") or n.contains("window") or n.contains("facade"):
+				sm.metallic = 0.85
+				sm.roughness = 0.12
+				sm.metallic_specular = 1.0
+			elif n.contains("asphalt") or n.contains("road"):
+				sm.metallic = 0.0
+				sm.roughness = 0.92
+				sm.metallic_specular = 0.38
+			elif n.contains("paving") or n.contains("sidewalk") or n.contains("concrete") or n.contains("curb"):
+				sm.metallic = 0.0
+				sm.roughness = 0.88
+				sm.metallic_specular = 0.30
+			elif n.contains("metal") or n.contains("chrome") or n.contains("steel"):
+				sm.metallic = 0.9
+				sm.roughness = 0.28
+				sm.metallic_specular = 0.9
+			elif sm.metallic < 0.1 and sm.roughness > 0.85:
+				sm.roughness = 0.78
+				sm.metallic_specular = 0.35
+			count += 1
+	print("PBR_MATERIALS ", count)
 
 func _create_test_floor() -> void:
 	var floor_body: StaticBody3D = StaticBody3D.new()
