@@ -30,7 +30,7 @@ const LivingCityScript: GDScript = preload("res://City/LivingCity.gd")
 const RealGlbScript: GDScript = preload("res://City/RealGlb.gd")
 const BrickellCityScript: GDScript = preload("res://City/BrickellCity.gd")
 const TowersStreetScript: GDScript = preload("res://City/TowersStreet.gd")
-const StreetWiresScript: GDScript = preload("res://City/StreetWires.gd")
+const STREET_WIRES_PATH: String = "res://City/StreetWires.gd" # файл ҳанӯз дар репо нест — бе он бозӣ кор мекунад
 const ApartmentDistrictScript: GDScript = preload("res://City/ApartmentDistrict.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
@@ -173,8 +173,9 @@ func _ready() -> void:
 	var towers: Node3D = TowersStreetScript.new()
 	add_child(towers)
 	# Симҳои болои кӯча + сутунҳо (муҳити шаҳр, банди 4)
-	var wires: Node3D = StreetWiresScript.new()
-	add_child(wires)
+	if ResourceLoader.exists(STREET_WIRES_PATH):
+		var wires: Node3D = (load(STREET_WIRES_PATH) as GDScript).new()
+		add_child(wires)
 	# 5 бинои истиқоматии GLB бо андозаи ҳақиқӣ, берун аз марказ дар канори роҳҳо
 	if map_loaded:
 		var apartments: Node3D = ApartmentDistrictScript.new()
