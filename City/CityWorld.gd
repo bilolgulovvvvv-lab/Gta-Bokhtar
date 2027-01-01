@@ -64,6 +64,7 @@ func _ready() -> void:
 		decor.call("decorate")
 	_create_towers(map_loaded)
 	_create_glb_buildings(map_loaded)
+	_create_ref_downtown(map_loaded)
 	# DISCO CLUB (фармони Geniye): дар қатори хиёбон, ҷойи як GLB
 	var disco: Node3D = DiscoClubScript.new()
 	add_child(disco)
@@ -966,7 +967,9 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 					local_aabb = box if not have_aabb else local_aabb.merge(box)
 					have_aabb = true
 			var sc: float = 6.0 # 12 м бар, 7.8 м чуқурӣ — қатор як хат монад
-			var sc_y: float = sc * rng.randf_range(0.92, 1.05)
+			# Мисли шаҳри намуна: баландӣ гуногун, назди марказ баландтар
+			var centre_boost: float = clampf(1.35 - centre.length() / 220.0, 0.0, 0.45)
+			var sc_y: float = sc * rng.randf_range(0.88, 1.22 + centre_boost)
 			holder.scale = Vector3(sc, sc_y, sc)
 			# Поёни AABB аниқ ба болои сангфарш (gy+0.10): на ҳаво, на зери замин
 			holder.position = Vector3(centre.x, gy + 0.10 - local_aabb.position.y * sc_y, centre.z)
@@ -1015,6 +1018,165 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		strip.position = Vector3(strip_x, 0.045, -20.0)
 		add_child(strip)
 	print("GLB_BUILDINGS total ", placed)
+
+func _create_ref_downtown(map_loaded: bool) -> void:
+	# Шаҳри намунаи Geniye (City/ref_city.glb, Mint 3D City Generator,
+	# лицензия дар худи файл: free to use/change/sell, no credit):
+	# downtown-и зич — манораҳои гуногунбаланд, кварталҳои пур, бе
+	# холигии алаф. Манора/блокҳои онро паси қаторҳои GLB мемонем,
+	# то шаҳри мо ҳам мисли он зич ва баланд шавад.
+	if not map_loaded:
+		return
+	var path: String = "res://City/ref_city.glb"
+	if not ResourceLoader.exists(path):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var packed: PackedScene = load(path)
+	if packed == null:
+		return
+	var template: Node = packed.instantiate()
+	var towers: Array = []
+	var blocks: Array = []
+	for node in template.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		if mi.name.begins_with("Tower_"):
+			towers.append(mi)
+		elif mi.name.begins_with("Block_") or mi.name.begins_with("Town_house_"):
+			blocks.append(mi)
+	if towers.is_empty() and blocks.is_empty():
+		template.free()
+		return
+	var world: World3D = get_world_3d()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2027
+	# [ҷой, баландӣ, гардиш, манора?] — қатори дуюм паси хиёбон ва
+	# атрофи марказ, мисли downtown-и намуна. Аз роҳҳо дур.
+	var spots: Array = []
+	for z in [-98.0, -64.0, -30.0, 68.0, 100.0]:
+		spots.append([Vector3(60.0, 0, z), rng.randf_range(52.0, 88.0), -PI * 0.5, true])
+	for z in [-84.0, -36.0, 30.0, 82.0]:
+		spots.append([Vector3(-58.0, 0, z), rng.randf_range(48.0, 80.0), PI * 0.5, true])
+	for x in [-58.0, -6.0, 60.0]:
+		spots.append([Vector3(x, 0, -104.0), rng.randf_range(55.0, 90.0), 0.0, true])
+	for x in [-40.0, 8.0]:
+		spots.append([Vector3(x, 0, 112.0), rng.randf_range(46.0, 72.0), PI, true])
+	# Блокҳои миёна: квартал пур шавад, алаф байни қаторҳо намонад
+	for z in [-88.0, -70.0, -38.0, -2.0, 62.0, 84.0]:
+		spots.append([Vector3(52.0, 0, z), rng.randf_range(20.0, 28.0), -PI * 0.5, false])
+	for z in [-92.0, -72.0, -40.0, 36.0, 64.0, 90.0]:
+		spots.append([Vector3(-2.0, 0, z), rng.randf_range(18.0, 26.0), PI * 0.5, false])
+	for z in [-66.0, -28.0, 26.0, 70.0]:
+		spots.append([Vector3(-52.0, 0, z), rng.randf_range(18.0, 25.0), PI * 0.5, false])
+	# Ҳалқаи дур: уфуқ холӣ намонад, мисли downtown-и намуна
+	for z in [-120.0, -80.0, -40.0, 0.0, 40.0, 80.0, 120.0]:
+		spots.append([Vector3(92.0, 0, z), rng.randf_range(40.0, 75.0), -PI * 0.5, true])
+		spots.append([Vector3(-88.0, 0, z + 18.0), rng.randf_range(38.0, 70.0), PI * 0.5, true])
+	for x in [-70.0, -30.0, 20.0, 70.0]:
+		spots.append([Vector3(x, 0, -138.0), rng.randf_range(42.0, 78.0), 0.0, true])
+		spots.append([Vector3(x + 14.0, 0, 140.0), rng.randf_range(40.0, 72.0), PI, true])
+	var placed: int = 0
+	var placed_centres: Array[Vector3] = []
+	var ti: int = 0
+	var bi: int = 0
+	for spec in spots:
+		var base_centre: Vector3 = spec[0]
+		var target_h: float = float(spec[1])
+		var is_tower: bool = bool(spec[3])
+		var centre: Vector3 = base_centre
+		var gy: float = 99.0
+		var found: bool = false
+		# Ҷой банд бошад, дар шабакаи 6 м ҷеғ мезанем — квартал пур шавад
+		var attempts: Array[Vector3] = [Vector3.ZERO]
+		for r in [6.0, 12.0, 18.0, 24.0]:
+			for d in [Vector2(r, 0), Vector2(-r, 0), Vector2(0, r), Vector2(0, -r),
+					Vector2(r, r), Vector2(-r, r), Vector2(r, -r), Vector2(-r, -r)]:
+				attempts.append(Vector3(d.x, 0, d.y))
+		for attempt in attempts:
+			centre = base_centre + attempt
+			var too_close: bool = false
+			for pc in placed_centres:
+				if Vector2(centre.x - pc.x, centre.z - pc.z).length() < 21.0:
+					too_close = true
+					break
+			if too_close:
+				continue
+			if Vector2(centre.x - 37.5, centre.z + 33.6).length() < 24.0:
+				continue
+			if centre.x > 34.0 and centre.x < 78.0 and centre.z > 8.0 and centre.z < 52.0:
+				continue
+			# Хиёбони марказӣ (x 12..40, қаторҳои GLB ҳам) — бино дар роҳ не
+			if centre.x > 8.0 and centre.x < 44.0:
+				continue
+			if not _clear_of_roads(world, centre, 7.5 if is_tower else 6.5):
+				continue
+			var occupied: bool = false
+			for off in [Vector3.ZERO, Vector3(4, 0, 0), Vector3(-4, 0, 0), Vector3(0, 0, 4), Vector3(0, 0, -4)]:
+				var q := PhysicsRayQueryParameters3D.create(
+					centre + off + Vector3(0, 90, 0), centre + off + Vector3(0, -5, 0))
+				var hit: Dictionary = world.direct_space_state.intersect_ray(q)
+				if not hit.is_empty() and float((hit.position as Vector3).y) > 4.0:
+					occupied = true
+			if occupied:
+				continue
+			gy = _get_ground_height(centre, 99.0)
+			if gy > 1.6 or gy < -1.0:
+				continue
+			found = true
+			break
+		if not found:
+			continue
+		var src: MeshInstance3D
+		if is_tower and not towers.is_empty():
+			src = towers[ti % towers.size()]
+			ti += 3 # ҳар дафъа манораи дигар, мисли намуна гуногун
+		elif not blocks.is_empty():
+			src = blocks[bi % blocks.size()]
+			bi += 2
+		else:
+			continue
+		var aabb: AABB = src.get_aabb()
+		if aabb.size.y < 1.0 or aabb.size.x < 1.0:
+			continue
+		var foot: float = 19.0 if is_tower else 16.0
+		var sxz: float = foot / maxf(aabb.size.x, aabb.size.z)
+		var sy: float = target_h / aabb.size.y
+		var holder := Node3D.new()
+		holder.name = "RefDowntown%d" % placed
+		holder.position = Vector3(centre.x, gy + 0.10, centre.z)
+		holder.rotation.y = float(spec[2]) # рост ба кӯча, каҷ не
+		add_child(holder)
+		var inst := src.duplicate() as MeshInstance3D
+		inst.name = "RefBuilding"
+		inst.transform = Transform3D.IDENTITY
+		inst.scale = Vector3(sxz, sy, sxz)
+		var c: Vector3 = aabb.get_center()
+		inst.position = Vector3(-c.x * sxz, -aabb.position.y * sy, -c.z * sxz)
+		inst.visibility_range_end = 520.0
+		holder.add_child(inst)
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var col := BoxShape3D.new()
+		col.size = Vector3(aabb.size.x * sxz, target_h, aabb.size.z * sxz)
+		shape.shape = col
+		shape.position = Vector3(0, target_h * 0.5, 0)
+		body.add_child(shape)
+		holder.add_child(body)
+		# Сангфарш атрофи бино: квартал пур, алаф нест
+		var apron := MeshInstance3D.new()
+		apron.name = "RefApron%d" % placed
+		var apron_mesh := BoxMesh.new()
+		apron_mesh.size = Vector3(foot + 15.0, 0.10, foot + 15.0)
+		apron.mesh = apron_mesh
+		apron.material_override = _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
+		apron.position = Vector3(centre.x, gy + 0.05, centre.z)
+		add_child(apron)
+		placed_centres.append(centre)
+		placed += 1
+	template.free()
+	print("REF_DOWNTOWN total ", placed)
 
 func _create_dushanbe_buildings(map_loaded: bool) -> void:
 	# Модели мустақили бинои Душанбе (City/Buildings/DushanbeBuilding.gd):
