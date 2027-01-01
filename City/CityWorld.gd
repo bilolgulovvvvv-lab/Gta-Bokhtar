@@ -1704,11 +1704,25 @@ func _create_ref_street_copy(map_loaded: bool) -> void:
 			var gi := traffic_src.duplicate() as MeshInstance3D
 			gi.name = "RefTrafficLight"
 			gi.transform = Transform3D.IDENTITY
-			gi.scale = Vector3(0.8, 0.8, 0.8)
-			gi.rotation.y = -PI * 0.5 # бозу болои роҳ
+			# Сар GLB: x 3.2..3.6, y 4.75..5.85, панелҳо дар рӯи -Z
+			# (марказ x=3.40, y=5.68/5.36/5.04). Гардиш PI: сар ба
+			# тарафи роҳ (-X маҳаллӣ) ва рӯяш ба ронанда (+Z).
+			# Кӯчаи кундаланг: роҳ +X маҳаллӣ аст — оина (scale.x<0).
+			var vertical: bool = absf(sin(light.rotation.y)) < 0.5
+			gi.scale = Vector3(0.8 if vertical else -0.8, 0.8, 0.8)
+			gi.rotation.y = PI
 			gi.position = Vector3(0, 0, 0)
 			gi.visibility_range_end = 300.0
 			light.add_child(gi)
+			# Чароғҳои коркунанда аниқ болои панелҳои сари GLB,
+			# на болои сутун (нуқтаи сурхи болои сутун ҳамин буд)
+			var head_x: float = -2.72 if vertical else 2.72
+			var lamp_y := {"Red": 4.54, "Yellow": 4.29, "Green": 4.03}
+			for lamp_name in lamp_y:
+				var lamp := light.get_node_or_null(lamp_name) as MeshInstance3D
+				if lamp != null:
+					lamp.position = Vector3(head_x, lamp_y[lamp_name], 0.16)
+					lamp.scale = Vector3(0.8, 0.8, 0.8)
 			lights_done += 1
 	template.free()
 	print("REF_STREET_COPY trees ", trees, " lamps ", lamps, " traffic ", lights_done)
