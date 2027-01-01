@@ -264,7 +264,7 @@ func _beautify_map(map_root: Node) -> void:
 			old_removed += 1
 			continue
 		# Дарахтҳои чоркунҷаи харитаро пинҳон мекунем, ба ҷояшон дарахти реалистӣ мегузорем
-		if mi.name.contains("Tree_Conifer") or mi.name.contains("Tree_Chinar"):
+		if mi.name.begins_with("Trees_") or mi.name.contains("Tree_Conifer") or mi.name.contains("Tree_Chinar"): # ҳама дарахти харита нест, танҳо палма
 			mi.visible = false
 			continue
 		# Балкон ва соябони якҷояшудаи харита вайрон аст: плитаҳои дароз
