@@ -76,11 +76,109 @@ func _setup_shops() -> void:
 
 	var dealership = ShopLocation.new(
 		ShopType.CAR_DEALERSHIP,
-		"🚘 ФУРӮШГОҲИ МОШИНҲО",
-		Vector3(31.5, 0.2, 14.0)
+		"🚘 МОШИНБОЗОР",
+		Vector3(56.0, 0.2, 20.0) # даромадгоҳи шимолии майдон аз кӯчаи кундаланг
 	)
 	_build_shop_marker(dealership, Color(0.95, 0.72, 0.18))
 	shops.append(dealership)
+	_build_car_market()
+
+# МОШИНБОЗОР (фармони Geniye 2026-12-31): майдони асфалтӣ дар замини
+# холӣ шарқи хиёбон (x 43..69, z 18..42 — дар роҳ не, қатори биноҳо
+# x≈37.5-ро намепӯшонад), қатори мошинҳои фурӯшӣ бо лавҳаи нарх,
+# лавҳаи калон, панҷара бо даромадгоҳ ва одамони тамошобин.
+# Харид — ҳамон менюи CAR_DEALERSHIP (buy_vehicle), витрина қулф аст.
+const MARKET_CENTRE := Vector3(56.0, 0.0, 30.0)
+
+func _market_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rough: float = 0.9) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mi.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = rough
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+func _market_label(parent: Node3D, text: String, pos: Vector3, font: int, color: Color) -> Label3D:
+	var lab := Label3D.new()
+	lab.text = text
+	lab.font_size = font
+	lab.pixel_size = 0.01
+	lab.modulate = color
+	lab.outline_size = 12
+	lab.outline_modulate = Color(0.05, 0.05, 0.08)
+	lab.position = pos
+	lab.rotation.y = PI # рӯ ба шимол, ба кӯчаи кундаланг ва даромадгоҳ
+	parent.add_child(lab)
+	return lab
+
+func _build_car_market() -> void:
+	var root := Node3D.new()
+	root.name = "CarMarket"
+	add_child(root)
+	var gy: float = WorldUtil.ground_height(get_world_3d(), MARKET_CENTRE + Vector3(0, 2, 0), 0.0)
+	if gy > 1.6 or gy < -1.0:
+		gy = 0.0
+	# Майдон, роҳи даромад аз кӯчаи кундаланг (z=12) ва хатҳои ҷой
+	_market_box(root, MARKET_CENTRE + Vector3(0, gy + 0.06, 0), Vector3(26.0, 0.12, 24.0), Color(0.16, 0.16, 0.18))
+	_market_box(root, Vector3(56.0, gy + 0.05, 15.2), Vector3(8.0, 0.1, 5.6), Color(0.16, 0.16, 0.18))
+	# Кӯчаи кундаланг аз хиёбон (тротуари шарқӣ x=32.5) то даромадгоҳ:
+	# пеш даромадгоҳ ба алаф мерасид, роҳ набуд. Асфалт z 8.5..15.5,
+	# тротуарҳо дар ҳар ду канор, ҷанубӣ то даромадгоҳ (x=52) қатъ мешавад.
+	_market_box(root, Vector3(46.25, gy + 0.05, 12.0), Vector3(27.5, 0.1, 7.0), Color(0.16, 0.16, 0.18))
+	_market_box(root, Vector3(46.25, gy + 0.07, 7.0), Vector3(27.5, 0.14, 3.0), Color(0.72, 0.70, 0.66))
+	_market_box(root, Vector3(42.25, gy + 0.07, 17.0), Vector3(19.5, 0.14, 3.0), Color(0.72, 0.70, 0.66))
+	for dash_x in range(35, 59, 4):
+		_market_box(root, Vector3(float(dash_x), gy + 0.11, 12.0),
+			Vector3(2.0, 0.02, 0.18), Color(0.92, 0.92, 0.9))
+	for lx in [-4.0, 4.0]:
+		_market_box(root, MARKET_CENTRE + Vector3(lx, gy + 0.13, 0),
+			Vector3(0.18, 0.02, 20.0), Color(0.92, 0.92, 0.9))
+	# Панҷараи паст гирди майдон, шимол — даромадгоҳи кушод дар мобайн
+	var fence := Color(0.55, 0.58, 0.62)
+	_market_box(root, MARKET_CENTRE + Vector3(13.0, gy + 0.55, 0), Vector3(0.15, 1.1, 24.0), fence, 0.5)
+	_market_box(root, MARKET_CENTRE + Vector3(-13.0, gy + 0.55, 0), Vector3(0.15, 1.1, 24.0), fence, 0.5)
+	_market_box(root, MARKET_CENTRE + Vector3(0, gy + 0.55, 12.0), Vector3(26.0, 1.1, 0.15), fence, 0.5)
+	_market_box(root, MARKET_CENTRE + Vector3(-8.5, gy + 0.55, -12.0), Vector3(9.0, 1.1, 0.15), fence, 0.5)
+	_market_box(root, MARKET_CENTRE + Vector3(8.5, gy + 0.55, -12.0), Vector3(9.0, 1.1, 0.15), fence, 0.5)
+	# Лавҳаи калон болои даромадгоҳи шимолӣ, аз кӯча дида мешавад
+	_market_box(root, MARKET_CENTRE + Vector3(-4.2, gy + 2.6, -12.0), Vector3(0.35, 5.2, 0.35), Color(0.2, 0.2, 0.24), 0.5)
+	_market_box(root, MARKET_CENTRE + Vector3(4.2, gy + 2.6, -12.0), Vector3(0.35, 5.2, 0.35), Color(0.2, 0.2, 0.24), 0.5)
+	_market_box(root, MARKET_CENTRE + Vector3(0, gy + 5.6, -12.0), Vector3(10.5, 1.7, 0.4), Color(0.08, 0.28, 0.55), 0.6)
+	_market_label(root, "МОШИНБОЗОР", MARKET_CENTRE + Vector3(0, gy + 5.6, -12.45), 110, Color(1.0, 0.85, 0.25))
+	# 6 мошини фурӯшӣ дар ду қатор, рӯ ба шимол, нарх пеши ҳар кадом
+	var shown: int = 0
+	for row in range(2):
+		for col in range(3):
+			var entry: Dictionary = VEHICLE_CATALOG[shown]
+			var car_pos := MARKET_CENTRE + Vector3(-8.0 + float(col) * 8.0, gy + 0.75, -5.0 + float(row) * 11.0)
+			var car := VehicleController.new()
+			car.name = "MarketCar_" + String(entry["id"])
+			car.catalog_vehicle_id = String(entry["id"])
+			car.model_resource_path = String(entry["model"])
+			car.ai_traffic_enabled = false
+			car.for_sale = true
+			car.freeze = true
+			get_parent().add_child(car)
+			car.global_position = car_pos
+			car.rotation.y = 0.0
+			_market_box(root, car_pos + Vector3(0, -0.1, -3.4), Vector3(0.14, 1.3, 0.14), Color(0.2, 0.2, 0.24), 0.5)
+			_market_box(root, car_pos + Vector3(0, 0.65, -3.4), Vector3(3.8, 1.3, 0.1), Color(0.95, 0.94, 0.9), 0.7)
+			_market_label(root, "%s\n%d смн" % [entry["name"], int(entry["price"])],
+				car_pos + Vector3(0, 0.65, -3.5), 56, Color(0.1, 0.12, 0.2))
+			shown += 1
+	# Одамони тамошобин танҳо дар майдон мегарданд
+	for i in range(4):
+		var ped := Pedestrian.new()
+		ped.name = "MarketVisitor%d" % i
+		ped.home_area = Rect2(MARKET_CENTRE.x - 10.0, MARKET_CENTRE.z - 9.0, 20.0, 18.0)
+		get_parent().add_child(ped)
+		ped.global_position = MARKET_CENTRE + Vector3(-9.0 + float(i) * 5.0, gy + 1.0, -7.0 + float(i % 2) * 13.0)
+	print("CAR_MARKET cars=", shown, " ground_y=", gy)
 
 func _build_shop_marker(shop: ShopLocation, color: Color) -> void:
 	var root: Node3D = Node3D.new()
