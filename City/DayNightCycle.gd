@@ -11,7 +11,7 @@ class_name DayNightCycle
 var current_hour: float = 12.0
 var sun: DirectionalLight3D
 var world_environment: WorldEnvironment
-var sky_material: ProceduralSkyMaterial
+var sky_material: ShaderMaterial
 var street_lights: Array[OmniLight3D] = []
 
 # Обу ҳаво (Weather)
@@ -39,7 +39,7 @@ func _find_environment_nodes() -> void:
 	sun = get_parent().get_node_or_null("Sun") as DirectionalLight3D
 	world_environment = get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if world_environment != null and world_environment.environment != null and world_environment.environment.sky != null:
-		sky_material = world_environment.environment.sky.sky_material as ProceduralSkyMaterial
+		sky_material = world_environment.environment.sky.sky_material as ShaderMaterial
 
 	thunder_light = DirectionalLight3D.new()
 	thunder_light.name = "ThunderFlashLight"
@@ -213,18 +213,26 @@ func _update_sky_palette() -> void:
 	var elev: float = sin(deg_to_rad(((current_hour - 6.0) / 24.0) * 360.0))
 	var day_t: float = clampf(elev * 1.5 + 0.30, 0.0, 1.0) if elev > -0.18 else 0.0
 	var dusk_t: float = clampf(1.0 - absf(elev) * 3.0, 0.0, 1.0) * (1.0 if elev > -0.25 else 0.0)
-	var top: Color = Color(0.015, 0.03, 0.08).lerp(Color(0.16, 0.42, 0.78), day_t)
+	# рӯз: кабуди мулоими GTA V, уфуқи равшану туманнок; шом норанҷӣ; шаб торик
+	var top: Color = Color(0.015, 0.03, 0.08).lerp(Color(0.24, 0.50, 0.84), day_t)
 	top = top.lerp(Color(0.25, 0.32, 0.55), dusk_t * 0.6)
-	var horizon: Color = Color(0.05, 0.07, 0.13).lerp(Color(0.72, 0.82, 0.90), day_t)
-	horizon = horizon.lerp(Color(1.0, 0.55, 0.25), dusk_t * 0.85)
+	var horizon: Color = Color(0.05, 0.07, 0.13).lerp(Color(0.80, 0.87, 0.93), day_t)
+	horizon = horizon.lerp(Color(1.0, 0.58, 0.30), dusk_t * 0.85)
+	var cloud_shade: Color = Color(0.08, 0.09, 0.13).lerp(Color(0.68, 0.72, 0.80), day_t)
+	cloud_shade = cloud_shade.lerp(Color(0.85, 0.45, 0.35), dusk_t * 0.7)
+	var coverage: float = 0.5
 	if is_raining:
 		top = top.lerp(Color(0.30, 0.34, 0.40), 0.7)
 		horizon = horizon.lerp(Color(0.45, 0.50, 0.55), 0.7)
-	sky_material.sky_top_color = top
-	sky_material.sky_horizon_color = horizon
-	sky_material.ground_horizon_color = horizon.darkened(0.15)
-	sky_material.ground_bottom_color = Color(0.10, 0.14, 0.08).lerp(Color(0.20, 0.30, 0.16), day_t)
-	sky_material.energy_multiplier = lerpf(0.25, 1.15, day_t) + dusk_t * 0.9
+		cloud_shade = cloud_shade.lerp(Color(0.32, 0.34, 0.38), 0.7)
+		coverage = 0.85
+	sky_material.set_shader_parameter("sky_top_color", top)
+	sky_material.set_shader_parameter("sky_horizon_color", horizon)
+	sky_material.set_shader_parameter("ground_color", horizon.darkened(0.45))
+	sky_material.set_shader_parameter("cloud_shade", cloud_shade)
+	sky_material.set_shader_parameter("cloud_coverage", coverage)
+	sky_material.set_shader_parameter("cloud_brightness", lerpf(0.06, 1.0, day_t) + dusk_t * 0.25)
+	sky_material.set_shader_parameter("energy", lerpf(0.25, 1.0, day_t) + dusk_t * 0.5)
 
 
 func toggle_weather() -> void:

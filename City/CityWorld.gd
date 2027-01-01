@@ -441,17 +441,23 @@ func _create_lighting() -> void:
 	world_environment.name = "WorldEnvironment"
 	var environment: Environment = Environment.new()
 	# Осмони градиентӣ мисли GTA: кабуд дар боло, гарм дар уфуқ
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.36, 0.63, 0.93) # мисли рендери GLB
-	sky_material.sky_horizon_color = Color(0.58, 0.78, 0.95)
-	sky_material.ground_bottom_color = Color(0.16, 0.30, 0.12)
-	sky_material.ground_horizon_color = Color(0.58, 0.78, 0.95)
-	sky_material.sun_angle_max = 22.0 # офтоби калонтар
-	sky_material.sun_curve = 0.06
-	sky_material.sky_curve = 0.12
-	sky_material.ground_curve = 0.08
+	# Осмони реалистӣ бо абрҳо (City/Sky/RealisticSky.gdshader)
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = load("res://City/Sky/RealisticSky.gdshader")
+	var cloud_noise := NoiseTexture2D.new()
+	cloud_noise.width = 512
+	cloud_noise.height = 512
+	cloud_noise.seamless = true
+	cloud_noise.generate_mipmaps = true
+	var fnl := FastNoiseLite.new()
+	fnl.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fnl.frequency = 0.008
+	fnl.fractal_octaves = 5
+	cloud_noise.noise = fnl
+	sky_material.set_shader_parameter("cloud_noise", cloud_noise)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
