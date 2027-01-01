@@ -31,5 +31,16 @@ func _init() -> void:
 	check(src("res://UI/MobileControls/MobileControls.gd").contains("_save_pause_settings"), "pause settings applied")
 	# Онлайн/ID танҳо настройка, Guest бе save
 	check(src("res://Gameplay/SaveSystem/SaveManager.gd").contains("guest"), "guest save rule present")
+	# МОШИНБОЗОР: майдон, нархҳо, витрина қулф, тамошобин дар майдон
+	var shop := src("res://Gameplay/Economy/ShopManager.gd")
+	check(shop.contains("МОШИНБОЗОР") and shop.contains("_build_car_market"), "car market built")
+	check(shop.contains("for_sale = true") and shop.contains("home_area"), "market cars locked, visitors inside")
+	check(shop.contains("Vector3(46.25, gy + 0.05, 12.0)"), "cross street asphalt reaches market entrance")
+	check(src("res://Gameplay/Vehicles/VehicleController.gd").contains("for_sale and not is_controlled"), "for-sale car cannot be taken free")
+	# DISCO CLUB: бино, дар USE, дохил, рақсанда, мусиқӣ
+	var disco := src("res://City/DiscoClub.gd")
+	check(disco.contains("DISCO CLUB") and disco.contains("_build_interior"), "disco club built")
+	check(disco.contains("create_humanoid") and disco.contains("station3-hiphop"), "disco dancers + music")
+	check(src("res://City/DiscoDoor.gd").contains("func interact"), "disco door USE")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
