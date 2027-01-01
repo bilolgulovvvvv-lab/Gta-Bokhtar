@@ -16,12 +16,22 @@ const VEHICLE_CATALOG: Array[Dictionary] = [
 	{"id": "bokhtar_sedan", "name": "Bokhtar Sedan", "price": 1500, "model": "res://Gameplay/Vehicles/realistic-modern-car.glb"},
 	{"id": "red_sport", "name": "Red Sport", "price": 2600, "model": "res://Gameplay/Vehicles/red-sports-car.glb"},
 	{"id": "black_sport", "name": "Black Sport", "price": 2800, "model": "res://Gameplay/Vehicles/black-sports-car.glb"},
-	{"id": "gullwing", "name": "Gullwing Supercar", "price": 4200, "model": "res://Gameplay/Vehicles/gullwing-door-supercar.glb", "respect": 100},
+	# Gullwing дар фурӯш нест: дараш дар GLB кушода сохта шудааст, GLB-и дари пӯшида лозим
 	{"id": "gt_racer", "name": "GT Racer", "price": 5000, "model": "res://Gameplay/Vehicles/gt-race-car.glb", "respect": 100},
 	{"id": "supra", "name": "Toyota Supra", "price": 6500, "model": "res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb", "respect": 300},
 	{"id": "porsche_911", "name": "Porsche 911", "price": 8000, "model": "res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb", "respect": 300},
 	{"id": "mclaren_f1", "name": "McLaren F1", "price": 12000, "model": "res://Gameplay/Vehicles/mclaren_f1_1993_by_alex.ka..glb", "respect": 800},
 	{"id": "spy_hypersport", "name": "Spy Hypersport", "price": 15000, "model": "res://Gameplay/Vehicles/spy-hypersport.glb", "respect": 1800},
+	{"id": "luxury_suv", "name": "Luxury SUV", "price": 9000, "model": "res://Gameplay/Vehicles/Cars10/luxury_suv.glb"},
+	{"id": "sports_coupe", "name": "Sports Coupe", "price": 11000, "model": "res://Gameplay/Vehicles/Cars10/sports_coupe.glb"},
+	{"id": "sport_sedan", "name": "Sport Sedan", "price": 7000, "model": "res://Gameplay/Vehicles/Cars10/sport_sedan.glb"},
+	{"id": "limousine", "name": "Limousine", "price": 16000, "model": "res://Gameplay/Vehicles/Cars10/limousine.glb"},
+	{"id": "off_roader", "name": "Off-Roader", "price": 8500, "model": "res://Gameplay/Vehicles/Cars10/off_roader.glb"},
+	{"id": "grand_tourer", "name": "Grand Tourer", "price": 13000, "model": "res://Gameplay/Vehicles/Cars10/grand_tourer.glb"},
+	{"id": "executive_sedan", "name": "Executive Sedan", "price": 9500, "model": "res://Gameplay/Vehicles/Cars10/executive_sedan.glb"},
+	{"id": "electric_fastback", "name": "Electric Fastback", "price": 10000, "model": "res://Gameplay/Vehicles/Cars10/electric_fastback.glb"},
+	{"id": "hot_hatchback", "name": "Hot Hatchback", "price": 6000, "model": "res://Gameplay/Vehicles/Cars10/hot_hatchback.glb"},
+	{"id": "muscle_coupe", "name": "Muscle Coupe", "price": 10500, "model": "res://Gameplay/Vehicles/Cars10/muscle_coupe.glb"},
 ]
 
 class ShopLocation:
@@ -150,12 +160,13 @@ func _build_car_market() -> void:
 	_market_box(root, MARKET_CENTRE + Vector3(4.2, gy + 2.6, -12.0), Vector3(0.35, 5.2, 0.35), Color(0.2, 0.2, 0.24), 0.5)
 	_market_box(root, MARKET_CENTRE + Vector3(0, gy + 5.6, -12.0), Vector3(10.5, 1.7, 0.4), Color(0.08, 0.28, 0.55), 0.6)
 	_market_label(root, "МОШИНБОЗОР", MARKET_CENTRE + Vector3(0, gy + 5.6, -12.45), 110, Color(1.0, 0.85, 0.25))
-	# 6 мошини фурӯшӣ дар ду қатор, рӯ ба шимол, нарх пеши ҳар кадом
+	# 10 мошини фурӯшӣ дар ду қатор (кӯҳна + нав, бе иваз), нарх пеши ҳар кадом
 	var shown: int = 0
+	var market_idx: Array[int] = [0, 1, 8, 9, 10, 11, 12, 13, 14, 15]
 	for row in range(2):
-		for col in range(3):
-			var entry: Dictionary = VEHICLE_CATALOG[shown]
-			var car_pos := MARKET_CENTRE + Vector3(-8.0 + float(col) * 8.0, gy + 0.75, -5.0 + float(row) * 11.0)
+		for col in range(5):
+			var entry: Dictionary = VEHICLE_CATALOG[market_idx[shown]]
+			var car_pos := MARKET_CENTRE + Vector3(-10.4 + float(col) * 5.2, gy + 0.75, -5.0 + float(row) * 11.0)
 			var car := VehicleController.new()
 			car.name = "MarketCar_" + String(entry["id"])
 			car.catalog_vehicle_id = String(entry["id"])
@@ -167,7 +178,7 @@ func _build_car_market() -> void:
 			car.global_position = car_pos
 			car.rotation.y = 0.0
 			_market_box(root, car_pos + Vector3(0, -0.1, -3.4), Vector3(0.14, 1.3, 0.14), Color(0.2, 0.2, 0.24), 0.5)
-			_market_box(root, car_pos + Vector3(0, 0.65, -3.4), Vector3(3.8, 1.3, 0.1), Color(0.95, 0.94, 0.9), 0.7)
+			_market_box(root, car_pos + Vector3(0, 0.65, -3.4), Vector3(4.6, 1.3, 0.1), Color(0.95, 0.94, 0.9), 0.7)
 			_market_label(root, "%s\n%d смн" % [entry["name"], int(entry["price"])],
 				car_pos + Vector3(0, 0.65, -3.5), 56, Color(0.1, 0.12, 0.2))
 			shown += 1

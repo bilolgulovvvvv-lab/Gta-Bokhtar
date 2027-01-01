@@ -240,18 +240,55 @@ func _label(parent: Node3D, text: String, pos: Vector3, size: int, color: Color)
 	l.position = pos
 	parent.add_child(l)
 
+
+func _glb_shell(parent: Node3D, path: String, centre: Vector3, target: Vector3, rot_y: float) -> bool:
+	# Қуттии процедуралӣ нест: бинои GLB-и Geniye айнан, ба андозаи ҷой
+	if not ResourceLoader.exists(path):
+		return false
+	var holder := Node3D.new()
+	holder.name = "GlbShellNoBox"
+	var inst: Node = (load(path) as PackedScene).instantiate()
+	holder.add_child(inst)
+	parent.add_child(holder)
+	var aabb := AABB()
+	var have := false
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var rel: Transform3D = holder.global_transform.affine_inverse() * mi.global_transform
+			var bx: AABB = rel * mi.get_aabb()
+			aabb = bx if not have else aabb.merge(bx)
+			have = true
+	if not have:
+		holder.queue_free()
+		return false
+	var sc := Vector3(target.x / aabb.size.x, target.y / aabb.size.y, target.z / aabb.size.z)
+	if absf(sin(rot_y)) > 0.5:
+		sc = Vector3(target.z / aabb.size.x, target.y / aabb.size.y, target.x / aabb.size.z)
+	holder.scale = sc
+	holder.rotation.y = rot_y
+	var c: Vector3 = aabb.get_center()
+	var off := Vector3(c.x * sc.x, aabb.position.y * sc.y, c.z * sc.z).rotated(Vector3.UP, rot_y)
+	holder.position = Vector3(centre.x - off.x, centre.y - target.y * 0.5 - off.y, centre.z - off.z)
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var col := BoxShape3D.new()
+	col.size = target
+	shape.shape = col
+	shape.position = centre
+	body.add_child(shape)
+	parent.add_child(body)
+	return true
+
 func _build_office(pos: Vector3, title: String, hint: String) -> void:
 	var root := Node3D.new()
 	root.position = pos
 	add_child(root)
 	# Бино поён ба замин, фасад ба кӯча (+x), тиреза ҳар ошёна
 	_box(root, Vector3(-3.0, 0.06, 0), Vector3(14, 0.12, 16), _mat(Color(0.62, 0.60, 0.56), 0.95))
-	_box(root, Vector3(-4.0, 6.0, 0), Vector3(9, 12, 14), _mat(Color(0.82, 0.78, 0.68), 0.8), true)
-	_box(root, Vector3(-4.0, 12.3, 0), Vector3(9.6, 0.6, 14.6), _mat(Color(0.12, 0.30, 0.55), 0.5), true)
-	for floor_i in range(3):
-		for wz in [-4.5, -1.5, 1.5, 4.5]:
-			_box(root, Vector3(0.53, 2.6 + float(floor_i) * 3.4, wz), Vector3(0.12, 1.7, 1.5), _mat(Color(0.95, 0.95, 0.92), 0.6))
-			_box(root, Vector3(0.60, 2.6 + float(floor_i) * 3.4, wz), Vector3(0.12, 1.45, 1.25), _mat(Color(0.20, 0.50, 0.85), 0.15, 0.4))
+	# ҚУТТӢ НОБУД: идора бинои GLB-и Geniye аст
+	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(-4.0, 6.0, 0), Vector3(9, 12, 14), PI * 0.5):
+		_box(root, Vector3(-4.0, 6.0, 0), Vector3(9, 12, 14), _mat(Color(0.82, 0.78, 0.68), 0.8), true)
 	_box(root, Vector3(0.56, 1.5, 0), Vector3(0.2, 3.0, 2.2), _mat(Color(0.10, 0.22, 0.45), 0.4))
 	_label(root, title, Vector3(1.2, 10.6, 0), 120, Color(1, 0.85, 0.2))
 	var booth := OfficeBooth.new()

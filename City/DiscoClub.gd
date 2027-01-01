@@ -91,11 +91,15 @@ func _label(parent: Node3D, text: String, pos: Vector3, rot_y: float, size: int,
 	parent.add_child(l)
 	return l
 
-func _door(pos: Vector3, size: Vector3, target: Vector3, hint: String) -> void:
+func _door(pos: Vector3, size: Vector3, target: Vector3, hint: String,
+		pivot: Node3D = null, angle: float = -1.7) -> void:
 	var body: StaticBody3D = DoorScript.new()
+	body.name = "ClubDoor"
 	body.position = pos
 	body.set("target_position", target)
 	body.set("hint_text", hint)
+	body.set("panel_pivot", pivot)
+	body.set("open_angle", angle)
 	var shape := CollisionShape3D.new()
 	var col := BoxShape3D.new()
 	col.size = size
@@ -103,15 +107,68 @@ func _door(pos: Vector3, size: Vector3, target: Vector3, hint: String) -> void:
 	body.add_child(shape)
 	add_child(body)
 
+# Лавҳаи дар дар петля (hinge): пӯшида мемонад, танҳо бо USE кушода мешавад
+func _door_panel(parent: Node3D, hinge: Vector3, offset: Vector3,
+		size: Vector3, mat: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "DoorPanelPivot"
+	pivot.position = hinge
+	parent.add_child(pivot)
+	_box(pivot, offset, size, mat)
+	# Дастак
+	_box(pivot, offset * 1.72 + Vector3(0, 0, 0), Vector3(0.16, 0.08, 0.16),
+		_mat(Color(0.85, 0.85, 0.9), 0.3))
+	return pivot
+
+
+func _glb_shell(parent: Node3D, path: String, centre: Vector3, target: Vector3, rot_y: float) -> bool:
+	# Қуттии процедуралӣ нест: бинои GLB-и Geniye айнан, ба андозаи ҷой
+	if not ResourceLoader.exists(path):
+		return false
+	var holder := Node3D.new()
+	holder.name = "GlbShellNoBox"
+	var inst: Node = (load(path) as PackedScene).instantiate()
+	holder.add_child(inst)
+	parent.add_child(holder)
+	var aabb := AABB()
+	var have := false
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var rel: Transform3D = holder.global_transform.affine_inverse() * mi.global_transform
+			var bx: AABB = rel * mi.get_aabb()
+			aabb = bx if not have else aabb.merge(bx)
+			have = true
+	if not have:
+		holder.queue_free()
+		return false
+	var sc := Vector3(target.x / aabb.size.x, target.y / aabb.size.y, target.z / aabb.size.z)
+	if absf(sin(rot_y)) > 0.5:
+		sc = Vector3(target.z / aabb.size.x, target.y / aabb.size.y, target.x / aabb.size.z)
+	holder.scale = sc
+	holder.rotation.y = rot_y
+	var c: Vector3 = aabb.get_center()
+	var off := Vector3(c.x * sc.x, aabb.position.y * sc.y, c.z * sc.z).rotated(Vector3.UP, rot_y)
+	holder.position = Vector3(centre.x - off.x, centre.y - target.y * 0.5 - off.y, centre.z - off.z)
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var col := BoxShape3D.new()
+	col.size = target
+	shape.shape = col
+	shape.position = centre
+	body.add_child(shape)
+	parent.add_child(body)
+	return true
+
 func _build_exterior() -> void:
 	var root := Node3D.new()
 	root.position = CLUB_POS
 	add_child(root)
 	var wall := _mat(Color(0.16, 0.10, 0.28), 0.85)
 	var trim := _mat(Color(0.85, 0.15, 0.55), 0.4, 1.6)
-	# Бино: поён аниқ ба замин (y=0), фасад x=-4 ба хиёбон
-	_box(root, Vector3(0, 3.5, 0), Vector3(8.0, 7.0, 12.6), wall, true)
-	_box(root, Vector3(0, 7.15, 0), Vector3(8.4, 0.3, 13.0), _mat(Color(0.10, 0.08, 0.16)), true)
+	# ҚУТТӢ НОБУД: бинои GLB-и Geniye, поён ба замин, фасад ба хиёбон
+	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(0, 3.5, 0), Vector3(8.0, 7.0, 12.6), -PI * 0.5):
+		_box(root, Vector3(0, 3.5, 0), Vector3(8.0, 7.0, 12.6), wall, true)
 	_box(root, Vector3(-4.05, 5.9, 0), Vector3(0.15, 0.35, 12.6), trim)
 	_box(root, Vector3(-4.05, 0.25, 0), Vector3(0.15, 0.5, 12.6), _mat(Color(0.25, 0.22, 0.30)))
 	# Сангфарш пеши фасад (дар роҳ не)
@@ -123,8 +180,9 @@ func _build_exterior() -> void:
 			continue
 		_box(root, Vector3(-4.06, 3.4, z), Vector3(0.1, 2.2, 1.8),
 			_mat(PALETTE[i % PALETTE.size()], 0.25, 1.1))
-	# Дар: шишаи торик + чорчӯбаи неон
-	_box(root, Vector3(-4.06, 1.35, 0), Vector3(0.12, 2.7, 1.9), _mat(Color(0.08, 0.12, 0.22), 0.2, 0.35))
+	# Дар: шишаи торик дар петля, пӯшида + чорчӯбаи неон
+	var ext_pivot := _door_panel(root, Vector3(-4.06, 1.35, -0.95),
+		Vector3(0, 0, 0.95), Vector3(0.12, 2.7, 1.9), _mat(Color(0.08, 0.12, 0.22), 0.2, 0.35))
 	_box(root, Vector3(-4.10, 2.85, 0), Vector3(0.12, 0.18, 2.2), trim)
 	_box(root, Vector3(-4.10, 1.35, -1.05), Vector3(0.12, 2.9, 0.18), trim)
 	_box(root, Vector3(-4.10, 1.35, 1.05), Vector3(0.12, 2.9, 0.18), trim)
@@ -143,7 +201,7 @@ func _build_exterior() -> void:
 		omni.omni_range = 9.0
 		root.add_child(omni)
 	_door(CLUB_POS + Vector3(-4.1, 1.35, 0), Vector3(0.6, 2.7, 2.0),
-		DOOR_IN, "DISCO CLUB 🪩 USE — баромадан")
+		DOOR_IN, "DISCO CLUB 🪩 USE — баромадан", ext_pivot, -1.7)
 
 func _build_interior() -> void:
 	var root := Node3D.new()
@@ -208,10 +266,11 @@ func _build_interior() -> void:
 		_cyl(root, Vector3(tx, 0.37, tz), 0.08, 0.74, _mat(Color(0.3, 0.3, 0.35), 0.5))
 	# Лавҳаи дохилӣ + дари баромад
 	_label(root, "DISCO CLUB", Vector3(0, 4.0, -5.95), 0.0, 130, Color(1.0, 0.35, 0.85))
-	_box(root, Vector3(0, 1.35, 5.95), Vector3(1.9, 2.7, 0.15), _mat(Color(0.08, 0.12, 0.22), 0.2, 0.35))
+	var in_pivot := _door_panel(root, Vector3(-0.95, 1.35, 5.95),
+		Vector3(0.95, 0, 0), Vector3(1.9, 2.7, 0.15), _mat(Color(0.08, 0.12, 0.22), 0.2, 0.35))
 	_label(root, "EXIT / БАРОМАД", Vector3(0, 3.1, 5.9), PI, 70, Color(0.3, 1.0, 0.6))
 	_door(INSIDE_POS + Vector3(0, 1.35, 5.9), Vector3(2.0, 2.7, 0.6),
-		DOOR_OUT, "Ба кӯча баромадӣ")
+		DOOR_OUT, "Ба кӯча баромадӣ", in_pivot, 1.7)
 	# Рақсандаҳо: персонажҳои GLB-и Geniye (5 намуд омехта)
 	var spots: Array[Vector3] = [
 		Vector3(-2.6, 0, -1.6), Vector3(-0.9, 0, 0.8), Vector3(0.8, 0, -1.2),

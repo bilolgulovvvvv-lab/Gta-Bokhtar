@@ -97,5 +97,32 @@ func _init() -> void:
 	var towers := src("res://City/TowersStreet.gd")
 	check(towers.contains("tower_slim_bright") and towers.contains("tower_round_harbour"), "five tower glb street")
 	check(city.contains("TowersStreetScript"), "towers street connected")
+	# Қуттиҳо нобуд: манора/DISCO/идора/терминал/Дубай ҳама GLB
+	check(city.contains("NO_BOX_TOWERS") and not city.contains('tower.name = "Tower%d"'), "box towers destroyed glb")
+	check(src("res://City/DiscoClub.gd").contains("stalin_apartment.glb"), "disco glb shell no box")
+	check(src("res://City/PassportSystem.gd").contains("stalin_apartment.glb"), "passport office glb no box")
+	check(src("res://City/TravelCountry.gd").contains("tower_slim_bright.glb"), "dubai tower glb no box")
+	# 10 мошини нави GLB бе иваз: трафик, бозор, чарх/рул, камера дарунӣ
+	check(traffic.count("Cars10/") >= 10, "10 new cars in traffic, old stay")
+	check(shop.count("Cars10/") >= 10 and shop.contains("market_idx"), "10 new cars in shop and market")
+	check(veh.contains("model_wheels") and veh.contains("steering_wheel_node"), "model wheels and steering animate")
+	check(veh.contains("toggle_interior_cam") and veh.contains("KEY_C"), "interior camera toggle")
+	check(src("res://UI/MobileControls/MobileControls.gd").contains('"CAM"'), "CAM button HUD")
+	check(src("res://Gameplay/Camera/CameraRig.gd").contains("interior_cam"), "camera rig interior eye")
+	# Симҳои болои кӯча: сутун паси тротуар, овез, MultiMesh
+	var wires := src("res://City/StreetWires.gd")
+	check(wires.contains("STREET_WIRES") and wires.contains("SAG") and wires.contains("MultiMesh"), "street wires with sag multimesh")
+	check(city.contains("StreetWiresScript"), "street wires connected")
+	# Дарҳо: то одам бо USE накушояд пӯшида, баъд худ пӯшида мешаванд
+	check(veh.contains("open_doors_by_person") and veh.contains("doors_open: bool = false"), "car doors closed until person opens")
+	check(veh.contains("door_close_timer") and veh.contains("close_doors()"), "car doors close after opening")
+	check(not city.contains('"res://Gameplay/Vehicles/gullwing-door-supercar.glb"'), "no baked-open gullwing in city spawn")
+	check(not shop.contains('"model": "res://Gameplay/Vehicles/gullwing-door-supercar.glb"'), "no baked-open gullwing in shop")
+	check(src("res://City/DiscoDoor.gd").contains("panel_pivot") and src("res://City/DiscoDoor.gd").contains("is_open"), "disco door opens only on USE then closes")
+	check(disco.contains("DoorPanelPivot") or disco.contains("_door_panel"), "disco door panel on hinge")
+	# Безеб/норанҷӣ/қуттӣ нобуд: citybits дар ҳеҷ ҷо нест, GLB-и Geniye
+	check(not city.contains("building_%s.glb") and city.contains("UGLY_ORANGE_BOX_REMOVED"), "ugly orange citybits rows destroyed")
+	check(not travel.contains("building_C.glb") and travel.contains("stalin_apartment.glb"), "dubai ugly buildings destroyed")
+	check(not disco.contains("building_H.glb") and not src("res://City/PassportSystem.gd").contains("building_F.glb"), "disco passport orange box destroyed")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

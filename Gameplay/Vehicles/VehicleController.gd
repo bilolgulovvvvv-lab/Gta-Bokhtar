@@ -26,8 +26,23 @@ var skid_marks: Array[MeshInstance3D] = []
 var skid_timer: float = 0.0
 
 var model_resource_path: String = ""
+# 10 мошини нави GLB-и Geniye: чарх/рули худи модел ҳаракат мекунад,
+# камера аз дарун (салон) бо тугмаи CAM / клавишаи C
+var interior_cam: bool = false
+var model_wheels: Array[Node3D] = []
+var steering_wheel_node: Node3D
+var steering_base_basis: Basis = Basis.IDENTITY
+var wheel_spin: float = 0.0
 var catalog_vehicle_id: String = ""
 var for_sale: bool = false # витринаи МОШИНБОЗОР: бе пул савор шудан намешавад
+# Дарҳо (фармони Geniye 2027-01-02): то одам бо USE накушояд,
+# дар пӯшида мемонад; кушода шуд — баъди чанд сония худ пӯшида мешавад
+var doors_open: bool = false
+var door_open_amount: float = 0.0
+var door_close_timer: float = 0.0
+var door_nodes: Array[Node3D] = []
+var door_closed_basis: Array[Basis] = []
+var door_side: Array[float] = []
 var start_sound_player: AudioStreamPlayer3D
 var acceleration_sound_player: AudioStreamPlayer3D
 var engine_audio: Node
@@ -111,6 +126,21 @@ func _create_traffic_sensors() -> void:
 	obstacle_raycast.target_position = Vector3(0.0, 0.0, 8.5)
 	obstacle_raycast.enabled = true
 	add_child(obstacle_raycast)
+
+func _process(delta: float) -> void:
+	_update_doors(delta)
+	if model_wheels.is_empty() and steering_wheel_node == null:
+		return
+	var fwd_speed: float = linear_velocity.dot(global_transform.basis.z)
+	wheel_spin += fwd_speed / 0.38 * delta
+	for w in model_wheels:
+		if not is_instance_valid(w):
+			continue
+		var front: bool = w.name.begins_with("Wheel_F")
+		var base_y: float = PI if w.name.ends_with("R") else 0.0
+		w.rotation = Vector3(wheel_spin, base_y + (steering if front else 0.0), 0.0)
+	if steering_wheel_node != null and is_instance_valid(steering_wheel_node):
+		steering_wheel_node.transform.basis = steering_base_basis * Basis(Vector3(0, 0, 1), steering * 2.2)
 
 func _physics_process(delta: float) -> void:
 	night_check_timer -= delta
@@ -371,6 +401,30 @@ func _update_road_steering(speed: float) -> void:
 		var wide_left: bool = WorldUtil.is_road(world, origin + forward.rotated(Vector3.UP, 1.2) * 8.0)
 		road_steer_target = steering_limit if wide_left else -steering_limit
 
+# Дарро танҳо одам мекушояд (USE: савор шудан / фуромадан / ронандаро
+# берун кашидан). Худ аз худ, дар трафик ва дар витрина кушода намешавад.
+func open_doors_by_person() -> void:
+	doors_open = true
+	door_close_timer = 1.4
+
+func close_doors() -> void:
+	doors_open = false
+	door_close_timer = 0.0
+
+func _update_doors(delta: float) -> void:
+	if doors_open:
+		door_close_timer -= delta
+		if door_close_timer <= 0.0 or linear_velocity.length() > 2.5:
+			close_doors()
+	var target: float = 1.0 if doors_open else 0.0
+	if absf(door_open_amount - target) < 0.001:
+		return
+	door_open_amount = move_toward(door_open_amount, target, delta * 2.6)
+	for i in range(door_nodes.size()):
+		var d := door_nodes[i]
+		if is_instance_valid(d):
+			d.transform.basis = door_closed_basis[i] * Basis(Vector3.UP, door_side[i] * door_open_amount * 1.15)
+
 func interact(player: PlayerController) -> void:
 	if is_destroyed:
 		return
@@ -395,6 +449,7 @@ func enter_vehicle(player: PlayerController) -> void:
 		if hud != null and hud.has_method("show_interaction_hint"):
 			hud.call("show_interaction_hint", "Ронандаро берун кашидед ва мошинро гирифтед!")
 	race_targets.clear()
+	open_doors_by_person() # одам бо USE дарро кушод, баъд пӯшида мешавад
 	set_meta("player_used", true)
 	current_player = player
 	is_controlled = true
@@ -417,9 +472,15 @@ func enter_vehicle(player: PlayerController) -> void:
 		camera_pivot.global_transform = pivot_transform
 		camera_pivot.position = Vector3(0.0, 1.9, 0.0)
 
+func toggle_interior_cam() -> void:
+	if is_controlled:
+		interior_cam = not interior_cam
+
 func exit_vehicle() -> void:
 	if not is_controlled or not is_instance_valid(current_player):
 		return
+	interior_cam = false
+	open_doors_by_person() # одам фуромад — дар кушода, баъд пӯшида мешавад
 
 	_stop_acceleration_sound()
 	if radio_system != null:
@@ -459,6 +520,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			cycle_radio()
 		elif event.keycode == KEY_H:
 			honk()
+		elif event.keycode == KEY_C:
+			toggle_interior_cam()
 
 func _create_chassis_collision() -> void:
 	for child in get_children():
@@ -595,6 +658,11 @@ func _create_model() -> void:
 	model.scale = Vector3.ONE * model_scale
 	add_child(model)
 
+	# Gullwing: дарҳояш дар худи GLB кушода сохта шудаанд ва ҷудо
+	# ҳаракат намекунанд — то GLB-и дари пӯшида наояд, дар шаҳр
+	# бо дари кушода пайдо намешавад (save-и кӯҳна ҳам).
+	if model_resource_path.contains("gullwing"):
+		model_resource_path = "res://Gameplay/Vehicles/gt-race-car.glb"
 	if not model_resource_path.is_empty() and ResourceLoader.exists(model_resource_path):
 		var resource: Resource = load(model_resource_path)
 		if resource is PackedScene:
@@ -604,6 +672,7 @@ func _create_model() -> void:
 			model.add_child(loaded)
 			if loaded is Node3D:
 				_normalize_model(model, loaded as Node3D)
+				_collect_door_nodes(loaded as Node3D)
 		return
 
 	var body: MeshInstance3D = MeshInstance3D.new()
@@ -643,12 +712,56 @@ func _normalize_model(model: Node3D, loaded: Node3D) -> void:
 	var length: float = maxf(bounds.size.x, bounds.size.z)
 	if length <= 0.001:
 		return
-	var factor: float = clampf(4.2 / length, 0.01, 200.0)
+	var target_len: float = 4.2
+	if model_resource_path.contains("Cars10/"):
+		# Дарозии реалии ҳар намуд (лимузин дароз, хэтчбек кӯтоҳ)
+		if model_resource_path.contains("limousine"):
+			target_len = 5.6
+		elif model_resource_path.contains("luxury_suv") or model_resource_path.contains("off_roader") or model_resource_path.contains("executive"):
+			target_len = 4.9
+		elif model_resource_path.contains("hot_hatchback"):
+			target_len = 4.1
+		else:
+			target_len = 4.6
+	var factor: float = clampf(target_len / length, 0.01, 200.0)
 	var center: Vector3 = bounds.get_center()
 	var target_center: Vector3 = Vector3(0.0, 0.05 + bounds.size.y * factor * 0.5, 0.0)
 	var origin: Vector3 = loaded.position
 	loaded.scale = loaded.scale * factor
 	loaded.position = target_center - (center - origin) * factor
+	if model_resource_path.contains("Cars10/"):
+		# Чарх/рули худи GLB мемонад ва ҳаракат мекунад; чархи
+		# процедуралӣ пинҳон — дубора намешавад, чарх сиёҳ аст
+		for node in loaded.find_children("*", "Node3D", true, false):
+			var n3 := node as Node3D
+			if n3.name.begins_with("Wheel_"):
+				model_wheels.append(n3)
+			elif n3.name.begins_with("Steering") and n3 is MeshInstance3D:
+				steering_wheel_node = n3
+				steering_base_basis = n3.transform.basis
+			if n3 is MeshInstance3D:
+				(n3 as MeshInstance3D).visibility_range_end = 320.0
+		for child in get_children():
+			if child is VehicleWheel3D:
+				for sub_node in child.get_children():
+					if sub_node is MeshInstance3D:
+						(sub_node as MeshInstance3D).visible = false
+		print("CARS10 model=", model_resource_path, " wheels=", model_wheels.size(), " steering=", steering_wheel_node != null)
+
+# Дарҳои ҷудои модел (агар GLB дошта бошад): ҳолати пӯшида сабт
+# мешавад ва дар аввал пӯшида мемонад.
+func _collect_door_nodes(loaded: Node3D) -> void:
+	door_nodes.clear()
+	door_closed_basis.clear()
+	door_side.clear()
+	for node in loaded.find_children("*", "Node3D", true, false):
+		var n3 := node as Node3D
+		if n3.name.to_lower().contains("door"):
+			door_nodes.append(n3)
+			door_closed_basis.append(n3.transform.basis)
+			door_side.append(1.0 if to_local(n3.global_position).x >= 0.0 else -1.0)
+	doors_open = false
+	door_open_amount = 0.0
 
 func _standard_material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
@@ -667,6 +780,8 @@ func _sanitize_loaded_meshes(node: Node) -> void:
 		var mesh_instance: MeshInstance3D = child as MeshInstance3D
 		# Чархи худи моделро пинҳон мекунем: чархи сиёҳи мо мемонад, дубора намешавад
 		var lower_name: String = mesh_instance.name.to_lower() if mesh_instance != null else ""
+		if model_resource_path.contains("Cars10/"):
+			continue # ранги аслӣ, чарх ва рул мемонанд
 		if lower_name.contains("wheel") or lower_name.contains("tyre") or lower_name.contains("tire"):
 			mesh_instance.visible = false
 			continue
@@ -1027,6 +1142,7 @@ func set_npc_driver(enabled: bool) -> void:
 func eject_driver(flee: bool) -> void:
 	if not has_npc_driver:
 		return
+	open_doors_by_person()
 	set_npc_driver(false)
 	driver_bailed = true
 	var ped: Pedestrian = Pedestrian.new()

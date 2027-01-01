@@ -30,15 +30,26 @@ const LivingCityScript: GDScript = preload("res://City/LivingCity.gd")
 const RealGlbScript: GDScript = preload("res://City/RealGlb.gd")
 const BrickellCityScript: GDScript = preload("res://City/BrickellCity.gd")
 const TowersStreetScript: GDScript = preload("res://City/TowersStreet.gd")
+const StreetWiresScript: GDScript = preload("res://City/StreetWires.gd")
 const ApartmentDistrictScript: GDScript = preload("res://City/ApartmentDistrict.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
 	"res://Gameplay/Vehicles/red-sports-car.glb",
 	"res://Gameplay/Vehicles/black-sports-car.glb",
-	"res://Gameplay/Vehicles/gullwing-door-supercar.glb",
+	# gullwing нест: дараш дар GLB кушода сохта шудааст (Geniye: дар то одам накушояд пӯшида)
 	"res://Gameplay/Vehicles/gt-race-car.glb",
 	"res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb",
+	"res://Gameplay/Vehicles/Cars10/luxury_suv.glb",
+	"res://Gameplay/Vehicles/Cars10/sports_coupe.glb",
+	"res://Gameplay/Vehicles/Cars10/sport_sedan.glb",
+	"res://Gameplay/Vehicles/Cars10/limousine.glb",
+	"res://Gameplay/Vehicles/Cars10/off_roader.glb",
+	"res://Gameplay/Vehicles/Cars10/grand_tourer.glb",
+	"res://Gameplay/Vehicles/Cars10/executive_sedan.glb",
+	"res://Gameplay/Vehicles/Cars10/electric_fastback.glb",
+	"res://Gameplay/Vehicles/Cars10/hot_hatchback.glb",
+	"res://Gameplay/Vehicles/Cars10/muscle_coupe.glb",
 ]
 
 @export var player_spawn: Vector3 = Vector3(0.0, 1.0, 8.0)
@@ -161,6 +172,9 @@ func _ready() -> void:
 	# 5 манораи GLB-и Geniye: як кӯчаи пурра подряд + Дубай
 	var towers: Node3D = TowersStreetScript.new()
 	add_child(towers)
+	# Симҳои болои кӯча + сутунҳо (муҳити шаҳр, банди 4)
+	var wires: Node3D = StreetWiresScript.new()
+	add_child(wires)
 	# 5 бинои истиқоматии GLB бо андозаи ҳақиқӣ, берун аз марказ дар канори роҳҳо
 	if map_loaded:
 		var apartments: Node3D = ApartmentDistrictScript.new()
@@ -410,8 +424,10 @@ func _add_terrain_collision(map_root: Node) -> void:
 		collision_body.add_child(collision)
 
 func _get_ground_height(position: Vector3, fallback_height: float) -> float:
+	# Аз 2 м: ray аз боло ба бом/соябони мағоза мехӯрд ва мошин
+	# дар ҳаво (3.7 м) пайдо мешуд. Замини кӯча ~0.1 м аст.
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		Vector3(position.x, 6.0, position.z),
+		Vector3(position.x, 2.0, position.z),
 		Vector3(position.x, -10.0, position.z)
 	)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
@@ -887,164 +903,79 @@ func _create_plaza(map_loaded: bool) -> void:
 	add_child(plaza)
 
 func _create_towers(map_loaded: bool) -> void:
-	# «Towers turns into mirrors»: манораҳои шишагии оинагӣ мисли GTA V —
-	# фасади шишаи кабуд бо металлики баланд ва roughness паст, осмонро
-	# акс мекунад; баъзе панелҳо ҳуҷраи равшан (emission), бом, мағоза, лавҳа
-	var glass_tints: Array[Color] = [Color(0.34, 0.52, 0.72), Color(0.30, 0.58, 0.66), Color(0.42, 0.54, 0.76)]
-	var sign_texts: Array[String] = ["БОХТАР", "МАҒОЗА", "КАФЕ", "МЕҲМОНХОНА", "БОЗОР", "КИНО"]
-	var sign_colors: Array[Color] = [Color(1.0, 0.35, 0.25), Color(0.25, 0.85, 0.45), Color(1.0, 0.75, 0.25), Color(0.35, 0.65, 1.0), Color(1.0, 0.5, 0.9), Color(0.4, 0.95, 0.95)]
-	var spots: Array = [
-		[Vector3(-58.0, 0.0, -34.0), 48.0], [Vector3(-58.0, 0.0, 30.0), 60.0],
-		[Vector3(54.0, 0.0, -106.0), 42.0], [Vector3(54.0, 0.0, 66.0), 54.0],
-		[Vector3(-2.0, 0.0, -106.0), 66.0], [Vector3(-2.0, 0.0, 66.0), 45.0],
+	# ҚУТТИҲО НОБУД (Geniye 2027-01-01): 6 манораи оинагии қуттӣ нест —
+	# ба ҷояшон манораҳои GLB-и худи Geniye, лавҳаи тоҷикӣ мемонад.
+	if not map_loaded:
+		return
+	var paths: Array[String] = [
+		"res://City/Buildings/tower_slim_bright.glb",
+		"res://City/Buildings/tower_folded_metal.glb",
+		"res://City/Buildings/tower_white_grid.glb",
+		"res://City/Buildings/tower_stepped_crown.glb",
+		"res://City/Buildings/tower_round_harbour.glb",
+		"res://City/Buildings/stalin_apartment.glb",
 	]
-	var roof_mat := _standard_material(Color(0.30, 0.27, 0.25), 0.95, 0.0)
-	# Витринаи ошёнаи якум ҳам шишаи кабуд аст, на тахтаи зарди равшан:
-	# рӯзона мағоза аз шиша дида мешавад, мисли биноҳои Душанбе
-	var shop_mat := StandardMaterial3D.new()
-	shop_mat.albedo_color = Color(0.30, 0.48, 0.64)
-	shop_mat.metallic = 0.65
-	shop_mat.metallic_specular = 1.0
-	shop_mat.roughness = 0.14
+	var sign_texts: Array[String] = ["БОХТАР", "МАҒОЗА", "КАФЕ", "МЕҲМОНХОНА", "БОЗОР", "КИНО"]
+	var sign_colors: Array[Color] = [Color(1.0,0.35,0.25), Color(0.25,0.85,0.45), Color(1.0,0.75,0.25), Color(0.35,0.65,1.0), Color(1.0,0.5,0.9), Color(0.4,0.95,0.95)]
+	var spots: Array = [
+		[Vector3(-58.0,0.0,-34.0),48.0],[Vector3(-58.0,0.0,30.0),60.0],
+		[Vector3(54.0,0.0,-106.0),42.0],[Vector3(54.0,0.0,66.0),54.0],
+		[Vector3(-2.0,0.0,-106.0),66.0],[Vector3(-2.0,0.0,66.0),45.0],
+	]
+	var placed := 0
 	for i in range(spots.size()):
+		if not ResourceLoader.exists(paths[i]):
+			continue
 		var pos: Vector3 = spots[i][0]
 		var height: float = spots[i][1]
-		# Фасади шишагӣ: панелҳои шиша бо чорчӯбаи металлӣ; ҳар панел
-		# каме дигарранг аст, то акс зинда шавад. Emission — ҳуҷраҳои равшан
-		var img := Image.create(128, 256, false, Image.FORMAT_RGBA8)
-		var tint: Color = glass_tints[i % glass_tints.size()]
-		img.fill(Color(0.20, 0.26, 0.33)) # чорчӯбаи торики металлӣ байни панелҳо
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 42 + i * 17
-		for floor_i in range(24):
-			for col in range(8):
-				# Рӯзона тирезаи зард нест: баъзе панелҳо танҳо каме
-				# равшантар — парда/ҳуҷраи паси шиша, бе emission-и зард
-				var curtained: bool = rng.randf() < 0.10
-				var rect := Rect2i(1 + col * 16, 1 + floor_i * 10, 14, 8)
-				var pane: Color = tint.lightened(rng.randf_range(-0.10, 0.14))
-				# Панелҳои боло равшантар — акси осмони кабуд, поён ториктар
-				pane = pane.lerp(Color(0.75, 0.85, 0.95), 0.35 * (1.0 - float(floor_i) / 24.0))
-				if curtained:
-					pane = pane.lerp(Color(0.78, 0.84, 0.88), 0.45)
-				img.fill_rect(rect, pane)
-				# Дурахши диагоналӣ дар ҳар панел — акси офтоб дар шиша
-				var sheen := Rect2i(rect.position.x + 2, rect.position.y + 1, 5, 2)
-				img.fill_rect(sheen, pane.lerp(Color.WHITE, 0.35))
-		var gy: float = _get_ground_height(pos, 0.0) if map_loaded else 0.0
-		var tower := MeshInstance3D.new()
-		tower.name = "Tower%d" % i
-		var box := BoxMesh.new()
-		box.size = Vector3(16.0, height, 16.0)
-		# Подиуми васеъи 2-ошёна + қисми болои танг (setback) — силуэт чоркунҷаи одӣ нест
-		var podium := MeshInstance3D.new()
-		var podium_mesh := BoxMesh.new()
-		podium_mesh.size = Vector3(20.0, 6.5, 20.0)
-		podium.mesh = podium_mesh
-		podium.material_override = shop_mat
-		podium.position = Vector3(pos.x, gy + 3.25, pos.z)
-		podium.rotation.y = atan2(pos.x, pos.z)
-		add_child(podium)
-		var setback := MeshInstance3D.new()
-		var setback_mesh := BoxMesh.new()
-		setback_mesh.size = Vector3(12.0, 9.0, 12.0)
-		setback.mesh = setback_mesh
-		setback.position = Vector3(pos.x, gy + height + 4.5, pos.z)
-		setback.rotation.y = atan2(pos.x, pos.z)
-		add_child(setback)
-		tower.mesh = box
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = ImageTexture.create_from_image(img)
-		# Emission нест: рӯзона фасад танҳо шишаи кабуди оинагӣ аст
-		mat.emission_enabled = false
-		# Оина: металлики баланд + roughness паст = акси осмон ва офтоб
-		mat.metallic = 0.90
-		mat.metallic_specular = 1.0
-		mat.roughness = 0.08
-		# BoxMesh UV ҳар рӯйро 1/3x1/2-и текстура медиҳад — пурра такрор мекунем
-		mat.texture_repeat = 1 # TEXTURE_REPEAT_ENABLED
-		mat.uv1_scale = Vector3(3.0, height / 76.8, 1.0) # ҳар ошёна ~3.2 м, мисли намуна
-		var facade_mat: Material = _ref_material_named(["Glass facade 1", "Glass facade 2", "Glass facade 3"][i % 3], 18.0)
-		tower.material_override = facade_mat
-		setback.material_override = facade_mat
-		tower.position = Vector3(pos.x, gy + height * 0.5, pos.z)
-		# Фасади пеш (-Z) ба маркази шаҳр нигоҳ кунад, то лавҳа дида шавад
-		tower.rotation.y = atan2(pos.x, pos.z)
-		add_child(tower)
+		var holder := Node3D.new()
+		holder.name = "GlbTowerNoBox%d" % i
+		var inst: Node = (load(paths[i]) as PackedScene).instantiate()
+		holder.add_child(inst)
+		add_child(holder)
+		var aabb := AABB()
+		var have := false
+		for node in inst.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi != null and mi.mesh != null:
+				var rel: Transform3D = holder.global_transform.affine_inverse() * mi.global_transform
+				var bx: AABB = rel * mi.get_aabb()
+				aabb = bx if not have else aabb.merge(bx)
+				have = true
+				mi.visibility_range_end = 650.0
+		if not have or aabb.size.y <= 0.01:
+			holder.queue_free()
+			continue
+		var sc: float = minf(height / aabb.size.y, 26.0 / maxf(aabb.size.x, aabb.size.z))
+		holder.scale = Vector3.ONE * sc
+		holder.rotation.y = atan2(pos.x, pos.z)
+		var c: Vector3 = aabb.get_center()
+		var offset := Vector3(c.x, aabb.position.y, c.z).rotated(Vector3.UP, holder.rotation.y) * sc
+		holder.position = Vector3(pos.x - offset.x, 0.10 - offset.y, pos.z - offset.z)
+		var fp := aabb.size * sc
+		if absf(sin(holder.rotation.y)) > 0.5:
+			fp = Vector3(fp.z, fp.y, fp.x)
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
 		var col := BoxShape3D.new()
-		col.size = box.size
+		col.size = fp
 		shape.shape = col
+		shape.position = Vector3(pos.x, 0.10 + fp.y * 0.5, pos.z)
 		body.add_child(shape)
-		for extra in [[Vector3(20.0, 6.5, 20.0), -height * 0.5 + 3.25],
-				[Vector3(12.0, 9.0, 12.0), height * 0.5 + 4.5]]:
-			var es := CollisionShape3D.new()
-			var ec := BoxShape3D.new()
-			ec.size = extra[0]
-			es.shape = ec
-			es.position.y = extra[1]
-			body.add_child(es)
-		tower.add_child(body)
-		# Бом: плитаи торик + қуттии лифт (тиреза дар бом безеб буд)
-		var roof := MeshInstance3D.new()
-		var roof_mesh := BoxMesh.new()
-		roof_mesh.size = Vector3(13.0, 0.7, 13.0)
-		roof.mesh = roof_mesh
-		roof.material_override = roof_mat
-		roof.position.y = height * 0.5 + 9.35
-		tower.add_child(roof)
-		var lift := MeshInstance3D.new()
-		var lift_mesh := BoxMesh.new()
-		lift_mesh.size = Vector3(5.0, 2.6, 5.0)
-		lift.mesh = lift_mesh
-		lift.material_override = roof_mat
-		lift.position = Vector3(3.0, height * 0.5 + 10.6, 2.0)
-		tower.add_child(lift)
-		# Ҳалқаи равшан дар тоҷи манора, мисли манораҳои GTA V
-		var crown := MeshInstance3D.new()
-		var crown_mesh := BoxMesh.new()
-		crown_mesh.size = Vector3(12.6, 0.45, 12.6)
-		crown.mesh = crown_mesh
-		var crown_mat := StandardMaterial3D.new()
-		crown_mat.albedo_color = sign_colors[i % sign_colors.size()]
-		crown_mat.emission_enabled = true
-		crown_mat.emission = sign_colors[i % sign_colors.size()]
-		crown_mat.emission_energy_multiplier = 2.2
-		crown_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		crown.material_override = crown_mat
-		crown.position.y = height * 0.5 + 8.6
-		tower.add_child(crown)
-		# Мағоза дар ошёнаи якум: шишаи равшан + соябон
-		var shop := MeshInstance3D.new()
-		var shop_mesh := BoxMesh.new()
-		shop_mesh.size = Vector3(16.0, 3.2, 0.3)
-		shop.mesh = shop_mesh
-		shop.material_override = shop_mat
-		shop.position = Vector3(0.0, -height * 0.5 + 1.7, -10.1)
-		tower.add_child(shop)
-		var awning := MeshInstance3D.new()
-		var awning_mesh := BoxMesh.new()
-		awning_mesh.size = Vector3(17.0, 0.25, 2.2)
-		awning.mesh = awning_mesh
-		awning.material_override = _standard_material(sign_colors[i % sign_colors.size()].darkened(0.25), 0.8, 0.0)
-		awning.position = Vector3(0.0, -height * 0.5 + 3.6, -10.9)
-		tower.add_child(awning)
-		# Лавҳаи равшан дар фасад
+		add_child(body)
 		var sign := Label3D.new()
 		sign.name = "Sign%d" % i
-		sign.text = sign_texts[i % sign_texts.size()]
+		sign.text = sign_texts[i]
 		sign.font_size = 160
 		sign.pixel_size = 0.02
-		sign.modulate = sign_colors[i % sign_colors.size()]
+		sign.modulate = sign_colors[i]
 		sign.outline_size = 24
-		sign.outline_modulate = Color(0.05, 0.05, 0.08)
-		sign.shaded = false
-		sign.no_depth_test = false
-		sign.position = Vector3(0.0, height * 0.28, -8.3)
-		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED # ҳамеша рӯ ба камера, чаппа не
-		tower.add_child(sign)
-
+		sign.outline_modulate = Color(0.05,0.05,0.08)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.position = Vector3(pos.x, fp.y * 0.72, pos.z)
+		add_child(sign)
+		placed += 1
+	print("NO_BOX_TOWERS glb=", placed, " box_towers=0")
 
 # Шабакаи роҳ мисли шаҳри намунаи Geniye (ref_city.glb: Streets /
 # Road / Lane_lines / Crossings / Sidewalks / Curbs — лицензия озод):
@@ -1215,17 +1146,23 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 	var world: World3D = get_world_3d()
 	# Ҳамаи намудҳои Geniye C–H (бо/бе base) омехта дар қатор, мисли
 	# шаҳри реали ҳар бино гуногун. Навъи набуда гузаронда мешавад.
-	var scenes: Array[PackedScene] = []
-	for kind in ["C", "D", "E", "F", "G", "H", "D_base", "E_base", "F_base", "G_base", "H_base"]:
-		var path: String = "res://City/Buildings/building_%s.glb" % kind
-		if ResourceLoader.exists(path):
-			var packed: PackedScene = load(path)
+	# БЕЗЕБ/НОРАНҶӢ/ҚУТТӢ НОБУД (Geniye 2027-01-02): building_C..H-и
+	# citybits (фасади ҳамвори норанҷӣ, текстураи паст) дигар нест.
+	# Ҷояшон GLB-и худи Geniye мисли скриншот: бинои сталинӣ +
+	# манораҳои шишагӣ, рангашон бетағйир.
+	var scenes: Array = [] # [PackedScene, манора?]
+	for spec_path in [["res://City/Buildings/stalin_apartment.glb", false],
+			["res://City/Buildings/tower_slim_bright.glb", true],
+			["res://City/Buildings/tower_white_grid.glb", true],
+			["res://City/Buildings/tower_stepped_crown.glb", true],
+			["res://City/Buildings/tower_folded_metal.glb", true],
+			["res://City/Buildings/tower_round_harbour.glb", true]]:
+		if ResourceLoader.exists(spec_path[0]):
+			var packed: PackedScene = load(spec_path[0])
 			if packed != null:
-				scenes.append(packed)
+				scenes.append([packed, spec_path[1]])
 	if scenes.is_empty():
 		return
-	var tints: Array[Color] = [Color(1,1,1), Color(1.0,0.92,0.82), Color(0.92,0.96,1.0),
-		Color(1.0,0.88,0.86), Color(0.94,1.0,0.90), Color(1.0,0.96,0.80)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 777
 	# Қаторҳо: [марказ, гардиш] — аввал хиёбони марказӣ (x=26, роҳ
@@ -1260,7 +1197,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 				bx2 += 13.2
 	var placed: int = 0
 	for spec in rows:
-		if placed >= 130: # биноҳои кӯҳна нест — қаторҳои GLB ҷойи онҳоро мегиранд
+		if placed >= 220: # қуттиҳо нобуд — қаторҳои GLB ҳама ҷойро пур мекунанд, холӣ не
 			break
 		var centre: Vector3 = spec[0]
 		# Ҷойи DISCO CLUB холӣ монад (37.5, -33.6)
@@ -1297,7 +1234,9 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		if true:
 			var holder := Node3D.new()
 			holder.name = "GlbBuilding%d" % placed
-			var inst: Node = scenes[placed % scenes.size()].instantiate()
+			var scene_spec: Array = scenes[0] if placed % 5 < 3 else scenes[1 + (placed / 5) % (scenes.size() - 1)]
+			var is_tower_row: bool = bool(scene_spec[1])
+			var inst: Node = (scene_spec[0] as PackedScene).instantiate()
 			holder.add_child(inst)
 			add_child(holder)
 			# Поёни ҳақиқии ҳар модел аз AABB: навъҳои бе base поёнашон
@@ -1312,28 +1251,23 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 					var box: AABB = rel * mi0.get_aabb()
 					local_aabb = box if not have_aabb else local_aabb.merge(box)
 					have_aabb = true
-			var sc: float = 6.0 # 12 м бар, 7.8 м чуқурӣ — қатор як хат монад
-			# Мисли шаҳри намуна: баландӣ гуногун, назди марказ баландтар
-			# Ошёнаҳо мисли намуна: баландӣ қадамҳои пурраи ошёна аст,
-			# на кашидани тасодуфӣ — ҳар ошёна ~3.2 м мемонад
+			# Андозаи ҳақиқӣ, бе кашиш: пойгоҳ то 12.6 м, сталинӣ
+			# 15-24 м, манораи шишагӣ 30-46 м мисли скриншот
 			var centre_boost: float = clampf(1.35 - centre.length() / 220.0, 0.0, 0.45)
 			var storey_steps: Array[float] = [0.90, 1.00, 1.10, 1.20, 1.32, 1.45]
 			var step_i: int = clampi(int(rng.randf_range(0.0, 3.0) + centre_boost * 4.0), 0, storey_steps.size() - 1)
-			var sc_y: float = sc * storey_steps[step_i]
-			holder.scale = Vector3(sc, sc_y, sc)
-			# Поёни AABB аниқ ба болои сангфарш (gy+0.10): на ҳаво, на зери замин
-			holder.position = Vector3(centre.x, gy + 0.10 - local_aabb.position.y * sc_y, centre.z)
+			var target_h: float = (30.0 + 11.0 * storey_steps[step_i]) if is_tower_row else (13.0 + 7.0 * storey_steps[step_i])
+			var sc: float = minf(12.6 / maxf(local_aabb.size.x, local_aabb.size.z), target_h / maxf(local_aabb.size.y, 0.01))
+			holder.scale = Vector3.ONE * sc
 			holder.rotation.y = float(spec[1]) # фасад аниқ ба кӯча, каҷ не
-			# Ранг каме гуногун
+			var aabb_c: Vector3 = local_aabb.get_center()
+			var centre_off := Vector3(aabb_c.x * sc, 0.0, aabb_c.z * sc).rotated(Vector3.UP, holder.rotation.y)
+			# Поёни AABB аниқ ба болои сангфарш (gy+0.10): на ҳаво, на зери замин
+			holder.position = Vector3(centre.x - centre_off.x, gy + 0.10 - local_aabb.position.y * sc, centre.z - centre_off.z)
 			for node in inst.find_children("*", "MeshInstance3D", true, false):
 				var mi := node as MeshInstance3D
-				if mi != null and mi.mesh != null:
-					for surf in range(mi.mesh.get_surface_count()):
-						var mat: Material = mi.mesh.surface_get_material(surf)
-						if mat is BaseMaterial3D:
-							var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-							copy.albedo_color = tints[placed % tints.size()]
-							mi.set_surface_override_material(surf, copy)
+				if mi != null:
+					mi.visibility_range_end = 650.0
 			var body := StaticBody3D.new()
 			var shape := CollisionShape3D.new()
 			var col := BoxShape3D.new()
@@ -1342,7 +1276,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 			shape.position = local_aabb.get_center()
 			body.add_child(shape)
 			holder.add_child(body)
-			_add_glb_side_windows(holder, local_aabb)
+			# Тирезаи шинокунанда нест: GLB-и нав паҳлӯи худашро дорад
 			# Сангфарш дар атрофи бино ва пеши фасад: алаф байни қаторҳо
 			# намонад, мисли кӯчаи реали тротуар то фасад мерасад.
 			# Канораш аз меҳвари роҳ 5.2 м дур — дар асфалт нест.
@@ -1368,7 +1302,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		strip.material_override = _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
 		strip.position = Vector3(strip_x, 0.045, -10.0)
 		add_child(strip)
-	print("GLB_BUILDINGS total ", placed)
+	print("GLB_BUILDINGS total ", placed, " UGLY_ORANGE_BOX_REMOVED citybits=0 replaced=", placed)
 
 var _side_window_mat: StandardMaterial3D = null
 

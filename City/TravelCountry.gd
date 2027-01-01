@@ -13,14 +13,23 @@ const DUBAI_CAR_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/red-sports-car.glb",
 	"res://Gameplay/Vehicles/gold-sports-car.glb",
 	"res://Gameplay/Vehicles/black-sports-car.glb",
+	"res://Gameplay/Vehicles/Cars10/luxury_suv.glb",
+	"res://Gameplay/Vehicles/Cars10/sports_coupe.glb",
+	"res://Gameplay/Vehicles/Cars10/sport_sedan.glb",
+	"res://Gameplay/Vehicles/Cars10/limousine.glb",
+	"res://Gameplay/Vehicles/Cars10/off_roader.glb",
 ]
 const TICKET_PRICE := 500
 const AIRPORT_POS := Vector3(26.0, 0.0, 150.0) # ҷануби хиёбон
 const DUBAI := Vector3(620.0, 0.0, 0.0) # давлати дигар, шарқ
+# БЕЗЕБ/НОРАНҶӢ НОБУД: citybits нест, GLB-и Geniye мисли скриншот
 const GLBS: Array[String] = [
-	"res://City/Buildings/building_C.glb", "res://City/Buildings/building_D.glb",
-	"res://City/Buildings/building_E.glb", "res://City/Buildings/building_F.glb",
-	"res://City/Buildings/building_G.glb", "res://City/Buildings/building_H.glb",
+	"res://City/Buildings/stalin_apartment.glb",
+	"res://City/Buildings/tower_slim_bright.glb",
+	"res://City/Buildings/stalin_apartment.glb",
+	"res://City/Buildings/tower_white_grid.glb",
+	"res://City/Buildings/tower_stepped_crown.glb",
+	"res://City/Buildings/tower_round_harbour.glb",
 ]
 
 class TicketBooth:
@@ -135,15 +144,55 @@ func _booth(pos: Vector3, target: Vector3, country: String) -> void:
 	_box(b, Vector3(0, 1.1, 0), Vector3(3.2, 2.2, 1.0), _mat(Color(0.08, 0.35, 0.55), 0.4), false)
 	_box(b, Vector3(0, 2.35, 0), Vector3(3.6, 0.3, 1.4), _mat(Color(0.95, 0.75, 0.15), 0.4, 0.8), false)
 
+
+func _glb_shell(parent: Node3D, path: String, centre: Vector3, target: Vector3, rot_y: float) -> bool:
+	# Қуттии процедуралӣ нест: бинои GLB-и Geniye айнан, ба андозаи ҷой
+	if not ResourceLoader.exists(path):
+		return false
+	var holder := Node3D.new()
+	holder.name = "GlbShellNoBox"
+	var inst: Node = (load(path) as PackedScene).instantiate()
+	holder.add_child(inst)
+	parent.add_child(holder)
+	var aabb := AABB()
+	var have := false
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var rel: Transform3D = holder.global_transform.affine_inverse() * mi.global_transform
+			var bx: AABB = rel * mi.get_aabb()
+			aabb = bx if not have else aabb.merge(bx)
+			have = true
+	if not have:
+		holder.queue_free()
+		return false
+	var sc := Vector3(target.x / aabb.size.x, target.y / aabb.size.y, target.z / aabb.size.z)
+	if absf(sin(rot_y)) > 0.5:
+		sc = Vector3(target.z / aabb.size.x, target.y / aabb.size.y, target.x / aabb.size.z)
+	holder.scale = sc
+	holder.rotation.y = rot_y
+	var c: Vector3 = aabb.get_center()
+	var off := Vector3(c.x * sc.x, aabb.position.y * sc.y, c.z * sc.z).rotated(Vector3.UP, rot_y)
+	holder.position = Vector3(centre.x - off.x, centre.y - target.y * 0.5 - off.y, centre.z - off.z)
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var col := BoxShape3D.new()
+	col.size = target
+	shape.shape = col
+	shape.position = centre
+	body.add_child(shape)
+	parent.add_child(body)
+	return true
+
 func _build_airport(pos: Vector3, title: String, ticket: String, target: Vector3, country: String) -> void:
 	var root := Node3D.new()
 	root.position = pos
 	add_child(root)
 	# Сангфарш + терминал (поён ба замин), шиша, бом
 	_box(root, Vector3(0, 0.06, 6), Vector3(46, 0.12, 34), _mat(Color(0.42, 0.42, 0.44), 0.95))
-	_box(root, Vector3(0, 4.0, 12), Vector3(30, 8, 10), _mat(Color(0.75, 0.78, 0.82), 0.7), true)
-	_box(root, Vector3(0, 3.2, 6.9), Vector3(28, 4.6, 0.3), _mat(Color(0.15, 0.45, 0.75), 0.15, 0.5))
-	_box(root, Vector3(0, 8.3, 12), Vector3(32, 0.6, 12), _mat(Color(0.10, 0.25, 0.50), 0.5), true)
+	# ҚУТТӢ НОБУД: терминал бинои GLB-и Geniye (сталинӣ) аст
+	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(0, 4.0, 12), Vector3(30, 8, 10), 0.0):
+		_box(root, Vector3(0, 4.0, 12), Vector3(30, 8, 10), _mat(Color(0.75, 0.78, 0.82), 0.7), true)
 	_label(root, title, Vector3(0, 9.6, 6.6), 0.0, 150, Color(1, 0.85, 0.2))
 	_booth(pos + Vector3(0, 0, 4.6), target, country)
 	# Роҳи давиш + хатҳо + ҳавопаймо
@@ -169,15 +218,25 @@ func _build_airport(pos: Vector3, title: String, ticket: String, target: Vector3
 
 func _glb_building(pos: Vector3, rot_y: float, idx: int, h_scale: float) -> void:
 	var path: String = GLBS[idx % GLBS.size()]
-	var scene: PackedScene = load(path) if ResourceLoader.exists(path) else null
-	if scene == null: # файли .glb дар репо нест (танҳо .import) — қуттии эҳтиётӣ
-		_box(self, pos + Vector3(0, 9, 0), Vector3(12, 18, 12), _mat(Color(0.8, 0.75, 0.65)), true)
-		return
+	if not ResourceLoader.exists(path):
+		return # қуттӣ насоз — GLB нест, ҷой холӣ мемонад
+	var scene: PackedScene = load(path)
 	var inst: Node3D = scene.instantiate()
 	inst.position = pos
 	inst.rotation.y = rot_y
-	inst.scale = Vector3(3.4, 3.4 * h_scale, 3.4)
 	add_child(inst)
+	# Андозаи ҳақиқӣ бе кашиш: пойгоҳ то 12 м, баландӣ аз рӯи намуд
+	var raw := AABB()
+	var raw_first := true
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi0 := n as MeshInstance3D
+		var local0: AABB = mi0.global_transform * mi0.get_aabb()
+		raw = local0 if raw_first else raw.merge(local0)
+		raw_first = false
+	if not raw_first:
+		var target_h: float = (26.0 if path.contains("tower") else 15.0) * h_scale
+		var sc: float = minf(12.0 / maxf(raw.size.x, raw.size.z), target_h / maxf(raw.size.y, 0.01))
+		inst.scale = Vector3.ONE * sc
 	# Поён аниқ ба замин аз AABB
 	var aabb := AABB()
 	var first := true
@@ -233,9 +292,8 @@ func _build_dubai() -> void:
 		for bz in [-75.0, -38.0, 38.0]:
 			_glb_building(DUBAI + Vector3(bx, 0, bz), 0.0, idx, 1.2 + float(idx % 3) * 0.5)
 			idx += 1
-	# Манораи баланд дар мобайн (мисли Бурҷ)
-	_box(root, Vector3(-28, 45, -28), Vector3(10, 90, 10), _mat(Color(0.35, 0.65, 0.90), 0.2, 0.35), true)
-	_box(root, Vector3(-28, 105, -28), Vector3(4, 30, 4), _mat(Color(0.55, 0.80, 1.0), 0.2, 0.5), true)
+	# ҚУТТӢ НОБУД: манораи Дубай GLB-и Geniye аст (мисли Бурҷ)
+	_glb_shell(root, "res://City/Buildings/tower_slim_bright.glb", Vector3(-28, 55, -28), Vector3(14, 110, 14), 0.0)
 	_label(root, "DUBAI • UAE", Vector3(0, 16, 68), PI, 170, Color(1, 0.85, 0.2))
 	_build_dubai_collision()
 	_spawn_dubai_life()
