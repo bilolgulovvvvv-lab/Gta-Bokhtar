@@ -18,6 +18,7 @@ var danger_point: Vector3 = Vector3.ZERO
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 # Шаҳрванд метавонад ба мошини истода савор шуда, онро ронад (мисли GTA IV)
 var target_vehicle: VehicleController
+var home_area: Rect2 = Rect2() # агар холӣ набошад, танҳо дар ҳамин майдон мегардад (МОШИНБОЗОР)
 
 @onready var model: Node3D
 @onready var anim_player: AnimationPlayer
@@ -148,8 +149,11 @@ func _physics_process(delta: float) -> void:
 func _pick_new_target() -> void:
 	current_state = State.WANDER
 	state_timer = randf_range(10.0, 20.0)
+	if home_area.size.x > 0.0:
+		target_pos = Vector3(randf_range(home_area.position.x, home_area.end.x),
+			global_position.y, randf_range(home_area.position.y, home_area.end.y))
 	# Дар хиёбони марказӣ одам дар тротуар мемонад, ба асфалт намебарояд
-	if absf(global_position.x - 26.0) < 8.0 and global_position.z > -95.0 and global_position.z < 45.0:
+	elif absf(global_position.x - 26.0) < 8.0 and global_position.z > -95.0 and global_position.z < 45.0:
 		var walk_x: float = 21.0 if global_position.x < 26.0 else 31.0
 		target_pos = Vector3(walk_x + randf_range(-0.8, 0.8), global_position.y, clampf(global_position.z + randf_range(-45.0, 45.0), -85.0, 35.0))
 	else:
