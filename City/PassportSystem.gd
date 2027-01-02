@@ -34,16 +34,16 @@ class OfficeBooth:
 			player.set("cash", int(player.get("cash")) - PASSPORT_PRICE)
 			player.set_meta("has_passport", true)
 			player.set_meta("passport_number", "TJ-%06d" % randi_range(100000, 999999))
-			_banner(hud, "🛂 ПАСПОРТ ГИРИФТӢ", "Рақам: " + String(player.get_meta("passport_number")))
+			_banner(hud, " ПАСПОРТ ГИРИФТӢ", "Рақам: " + String(player.get_meta("passport_number")))
 		elif not bool(player.get_meta("has_car_docs", false)) and (player.get("owned_vehicle_ids") as Array).size() > 0:
 			if int(player.get("cash")) < CAR_DOCS_PRICE:
 				_hint(hud, "Пул намерасад! Ҳуҷҷати мошин %d сомонӣ." % CAR_DOCS_PRICE)
 				return
 			player.set("cash", int(player.get("cash")) - CAR_DOCS_PRICE)
 			player.set_meta("has_car_docs", true)
-			_banner(hud, "🚗 ҲУҶҶАТИ МОШИН", "Мошинат ҳуҷҷатдор шуд.")
+			_banner(hud, " ҲУҶҶАТИ МОШИН", "Мошинат ҳуҷҷатдор шуд.")
 		else:
-			_banner(hud, "🛂 ҲУҶҶАТҲО", "Паспорт: " + String(player.get_meta("passport_number", "—")) + (" • Мошин: ҳаст" if bool(player.get_meta("has_car_docs", false)) else " • Мошин: нест"))
+			_banner(hud, " ҲУҶҶАТҲО", "Паспорт: " + String(player.get_meta("passport_number", "—")) + (" • Мошин: ҳаст" if bool(player.get_meta("has_car_docs", false)) else " • Мошин: нест"))
 		SaveManager.save_game(player as PlayerController, null, false)
 	func _hint(hud: Node, text: String) -> void:
 		if hud and hud.has_method("show_interaction_hint"):
@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 			_detained_player.global_position = JAIL_POS + Vector3(6.0, 1.2, 0.0)
 			if "velocity" in _detained_player:
 				_detained_player.set("velocity", Vector3.ZERO)
-			_banner("🔓 ОЗОД ШУДӢ", "Ҳабс тамом. Паспорт гир, то боз наафтӣ!")
+			_banner(" ОЗОД ШУДӢ", "Ҳабс тамом. Паспорт гир, то боз наафтӣ!")
 			_detained_player = null
 		return
 	var player: Node3D = get_tree().get_first_node_in_group("player") as Node3D
@@ -106,7 +106,7 @@ func _begin_stop(player: Node3D, vehicle: Node3D, speed: float) -> void:
 	_stopped_vehicle = vehicle
 	_check_cooldown = 120.0
 	vehicle.set("hold_brake", true)
-	_banner("👮 ИСТ!", "Суръат %d км/соат! Манъ шудӣ." % int(speed * 3.6))
+	_banner(" ИСТ!", "Суръат %d км/соат! Манъ шудӣ." % int(speed * 3.6))
 	var siren := AudioStreamPlayer3D.new()
 	var stream: AudioStream = load("res://Audio/Police/siren.wav") as AudioStream
 	if stream:
@@ -136,7 +136,7 @@ func _stop_sequence(delta: float) -> void:
 	if _stop_state == 1:
 		_stop_state = 2
 		_stop_timer = 1.6
-		_banner("👮 МИЛИТСИЯ", "Ҳуҷҷатҳоро нишон деҳ!")
+		_banner(" МИЛИТСИЯ", "Ҳуҷҷатҳоро нишон деҳ!")
 		return
 	# Худаш ҳуҷҷатро аз даст гирифт ва санҷид
 	var player: Node3D = _stopped_player
@@ -151,7 +151,7 @@ func _stop_sequence(delta: float) -> void:
 	_release_stop()
 	if int(player.get("cash")) >= fine:
 		player.set("cash", int(player.get("cash")) - fine)
-		_banner("👮 ҶАРИМА", "%s — ҷарима %d сомонӣ. Роҳи сафед!" % [", ".join(reasons), fine])
+		_banner(" ҶАРИМА", "%s — ҷарима %d сомонӣ. Роҳи сафед!" % [", ".join(reasons), fine])
 		SaveManager.save_game(player as PlayerController, null, false)
 	else:
 		_punish(player, fine, ", ".join(reasons) + "!")
@@ -168,7 +168,7 @@ func _release_stop() -> void:
 
 # Санҷиши милитсия: паспорт + ҳуҷҷати мошин (агар дар мошин бошад)
 func police_check(player: Node3D, manual: bool) -> void:
-	_banner("👮 МИЛИТСИЯ", "Ҳуҷҷатҳоро нишон деҳ!")
+	_banner(" МИЛИТСИЯ", "Ҳуҷҷатҳоро нишон деҳ!")
 	var driving: bool = is_instance_valid(player.get("current_vehicle"))
 	if not bool(player.get_meta("has_passport", false)):
 		_punish(player, FINE_NO_PASSPORT, "Паспорт надори!")
@@ -176,12 +176,12 @@ func police_check(player: Node3D, manual: bool) -> void:
 	if driving and not bool(player.get_meta("has_car_docs", false)):
 		_punish(player, FINE_NO_CAR_DOCS, "Ҳуҷҷати мошин надори!")
 		return
-	_banner("👮 МИЛИТСИЯ", "Ҳуҷҷатҳо дурустанд. Роҳи сафед! " + String(player.get_meta("passport_number", "")))
+	_banner(" МИЛИТСИЯ", "Ҳуҷҷатҳо дурустанд. Роҳи сафед! " + String(player.get_meta("passport_number", "")))
 
 func _punish(player: Node3D, fine: int, reason: String) -> void:
 	if int(player.get("cash")) >= fine:
 		player.set("cash", int(player.get("cash")) - fine)
-		_banner("👮 ҶАРИМА", "%s Ҷарима %d сомонӣ. Паспорт аз идора гир!" % [reason, fine])
+		_banner(" ҶАРИМА", "%s Ҷарима %d сомонӣ. Паспорт аз идора гир!" % [reason, fine])
 	else:
 		var days: int = randi_range(1, 2)
 		_detention_left = float(days) * 15.0 # 1 рӯзи бозӣ = 15 сония
@@ -191,7 +191,7 @@ func _punish(player: Node3D, fine: int, reason: String) -> void:
 		player.global_position = JAIL_POS + Vector3(0.0, 1.2, 0.0)
 		if "velocity" in player:
 			player.set("velocity", Vector3.ZERO)
-		_banner("🚔 ҲАБС", "%s Пул нест — %d рӯз ҳабс!" % [reason, days])
+		_banner(" ҲАБС", "%s Пул нест — %d рӯз ҳабс!" % [reason, days])
 	SaveManager.save_game(player as PlayerController, null, false)
 
 func _banner(title: String, text: String) -> void:

@@ -1013,7 +1013,7 @@ func explode() -> void:
 				node.call("take_damage", 200.0 * falloff)
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_radio_banner") and player_inside == null and _is_near_player(40.0):
-		hud.call("show_radio_banner", "💥 ТАРКИШ!", "Мошин таркид")
+		hud.call("show_radio_banner", " ТАРКИШ!", "Мошин таркид")
 	# Баъд аз 25 сония мошини сӯхта нест мешавад
 	get_tree().create_timer(25.0).timeout.connect(func() -> void:
 		if is_instance_valid(self):
@@ -1290,7 +1290,7 @@ func setup_job_vehicle(kind: String) -> void:
 	else:
 		mesh.size = Vector3(1.2, 0.14, 0.32)
 		mat.albedo_color = Color(0.95, 0.95, 0.95)
-		label.text = "✚ 103"
+		label.text = " 103"
 		label.modulate = Color(1.0, 0.2, 0.2)
 		for i in range(2):
 			var light: OmniLight3D = OmniLight3D.new()

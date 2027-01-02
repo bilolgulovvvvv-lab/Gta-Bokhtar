@@ -36,12 +36,12 @@ const RACES: Array[Dictionary] = [
 	{"id": "night_run", "name": "Пойгаи калони Бохтар", "base": Vector3(-150.0, 0.0, -150.0), "checkpoints": 18, "step": 50.0, "fee": 300, "prize": 2500, "rival_speed": 24.0, "seed": 11},
 ]
 const CONTACTS: Array[Dictionary] = [
-	{"id": "taxi_park", "name": "🚖 Таксопарки Бохтар", "desc": "Мошини таксиро назди шумо меоранд"},
-	{"id": "ambulance", "name": "🚑 Ёрии таъҷилӣ 103", "desc": "Мошини ёрии таъҷилиро меоранд"},
-	{"id": "mechanic", "name": "🔧 Механик Саид", "desc": "Мошинро аз гараж меорад — 100 смн"},
-	{"id": "police", "name": "🚔 Милитсия 102", "desc": "Ситораҳоро бо ҷарима пок кардан"},
-	{"id": "racer", "name": "🏁 Пойгачӣ Фаррух", "desc": "Ҷои пойгаро дар GPS нишон медиҳад"},
-	{"id": "realtor", "name": "🏠 Агенти амлок Нигина", "desc": "Хонаи наздиктаринро нишон медиҳад"},
+	{"id": "taxi_park", "name": " Таксопарки Бохтар", "desc": "Мошини таксиро назди шумо меоранд"},
+	{"id": "ambulance", "name": " Ёрии таъҷилӣ 103", "desc": "Мошини ёрии таъҷилиро меоранд"},
+	{"id": "mechanic", "name": " Механик Саид", "desc": "Мошинро аз гараж меорад — 100 смн"},
+	{"id": "police", "name": " Милитсия 102", "desc": "Ситораҳоро бо ҷарима пок кардан"},
+	{"id": "racer", "name": " Пойгачӣ Фаррух", "desc": "Ҷои пойгаро дар GPS нишон медиҳад"},
+	{"id": "realtor", "name": " Агенти амлок Нигина", "desc": "Хонаи наздиктаринро нишон медиҳад"},
 ]
 const SENDERS: Array[String] = ["Ҷамшед", "Фаррух", "Шоҳин", "Бобо Карим", "Дилшод", "Нозим"]
 
@@ -109,7 +109,7 @@ func _ready() -> void:
 	phone.name = "PhoneUI"
 	add_child(phone)
 	phone.set("manager", self)
-	add_message("📱 Система", "Салом! Ин телефони шумост. Tab ё 📱 — кушодан. Дар ин ҷо паёмҳо, тамосҳо ва корҳо ҳастанд.", {})
+	add_message(" Система", "Салом! Ин телефони шумост. Tab ё  — кушодан. Дар ин ҷо паёмҳо, тамосҳо ва корҳо ҳастанд.", {})
 
 func _process(delta: float) -> void:
 	started_time += delta
@@ -230,13 +230,13 @@ func _setup_world_spots() -> void:
 			house = garage - side * 8.0
 		house = _ground(house)
 		var spot: Dictionary = {"data": data, "house": house, "garage": garage}
-		spot["house_marker"] = _make_marker(house, Color(0.3, 1.0, 0.45), "", "🏠", 1.2, 2.2)
-		spot["garage_marker"] = _make_marker(garage, Color(0.3, 0.75, 1.0), "", "🅿", 2.6, 0.6)
+		spot["house_marker"] = _make_marker(house, Color(0.3, 1.0, 0.45), "", "", 1.2, 2.2)
+		spot["garage_marker"] = _make_marker(garage, Color(0.3, 0.75, 1.0), "", "", 2.6, 0.6)
 		property_spots.append(spot)
 		_refresh_property_labels(spot)
 	for data in RACES:
 		var start: Vector3 = WorldUtil.find_nearest_road(world, data["base"], 90.0)
-		var marker: Node3D = _make_marker(start, Color(1.0, 0.35, 0.85), "🏁 %s\n%d смн → %d смн" % [data["name"], int(data["fee"]), int(data["prize"])], "🏁", 3.2, 1.2)
+		var marker: Node3D = _make_marker(start, Color(1.0, 0.35, 0.85), " %s\n%d смн → %d смн" % [data["name"], int(data["fee"]), int(data["prize"])], "", 3.2, 1.2)
 		race_starts.append({"data": data, "pos": start, "marker": marker})
 
 func _refresh_property_labels(spot: Dictionary) -> void:
@@ -257,10 +257,10 @@ func _update_prompt() -> void:
 		var owned: bool = owned_properties.has(id)
 		if not in_car and _flat(player.global_position, spot["house"]) < 3.0:
 			if owned:
-				prompt_text = "💾 Истироҳат ва сабт"
+				prompt_text = " Истироҳат ва сабт"
 				prompt_action = _rest_at_house
 			else:
-				prompt_text = "🏠 Харидани хона — %d смн" % int(data["price"])
+				prompt_text = " Харидани хона — %d смн" % int(data["price"])
 				prompt_action = _buy_property.bind(id)
 			break
 		if owned and _flat(player.global_position, spot["garage"]) < 4.5:
@@ -268,14 +268,14 @@ func _update_prompt() -> void:
 			if in_car:
 				var v: VehicleController = player.current_vehicle
 				if v is PoliceCar or not v.job_type.is_empty():
-					prompt_text = "🅿 Ин мошинро ба гараж гузоштан мумкин нест"
+					prompt_text = " Ин мошинро ба гараж гузоштан мумкин нест"
 				elif stored.size() >= int(data["slots"]):
-					prompt_text = "🅿 Гараж пур аст (%d/%d)" % [stored.size(), int(data["slots"])]
+					prompt_text = " Гараж пур аст (%d/%d)" % [stored.size(), int(data["slots"])]
 				else:
-					prompt_text = "🅿 Мошинро ба гараж гузоред"
+					prompt_text = " Мошинро ба гараж гузоред"
 					prompt_action = _store_vehicle.bind(id)
 			elif not stored.is_empty():
-				prompt_text = "🚗 Мошинро аз гараж бароред (%d)" % stored.size()
+				prompt_text = " Мошинро аз гараж бароред (%d)" % stored.size()
 				prompt_action = _take_vehicle.bind(id)
 			break
 	_push_prompt()
@@ -301,8 +301,8 @@ func _buy_property(id: String) -> void:
 	garages[id] = []
 	for spot in property_spots:
 		_refresh_property_labels(spot)
-	_banner("🏠 ХОНА ХАРИДА ШУД!", "%s — акнун аз они шумост. Дар ин ҷо сабт кунед ва мошинҳоро дар гараж нигоҳ доред." % data["name"])
-	add_message("🏠 Агенти амлок Нигина", "Табрик! Калиди «%s» дар дасти шумост." % data["name"], {})
+	_banner(" ХОНА ХАРИДА ШУД!", "%s — акнун аз они шумост. Дар ин ҷо сабт кунед ва мошинҳоро дар гараж нигоҳ доред." % data["name"])
+	add_message(" Агенти амлок Нигина", "Табрик! Калиди «%s» дар дасти шумост." % data["name"], {})
 	_save()
 
 func _rest_at_house() -> void:
@@ -314,7 +314,7 @@ func _rest_at_house() -> void:
 	if cycle != null and "current_hour" in cycle:
 		cycle.current_hour = fmod(float(cycle.current_hour) + 6.0, 24.0)
 	_save()
-	_banner("💤 ИСТИРОҲАТ", "Шумо дар хона хобидед: ҷон пур шуд, ситораҳо пок шуданд ва бозӣ сабт шуд.")
+	_banner(" ИСТИРОҲАТ", "Шумо дар хона хобидед: ҷон пур шуд, ситораҳо пок шуданд ва бозӣ сабт шуд.")
 
 func _store_vehicle(id: String) -> void:
 	var v: VehicleController = player.current_vehicle
@@ -414,7 +414,7 @@ func call_job_vehicle(kind: String) -> void:
 	var car: VehicleController = _create_job_vehicle(kind, pos)
 	job_vehicles[kind] = car
 	waypoint = car.global_position
-	add_message("🚖 Таксопарки Бохтар" if kind == "taxi" else "🚑 Ёрии таъҷилӣ 103", "Мошин назди шумо омад. Нуқтаи GPS гузошта шуд.", {})
+	add_message(" Таксопарки Бохтар" if kind == "taxi" else " Ёрии таъҷилӣ 103", "Мошин назди шумо омад. Нуқтаи GPS гузошта шуд.", {})
 
 func _update_auto_start() -> void:
 	if player == null or activity != "":
@@ -437,11 +437,11 @@ func _start_job(v: VehicleController) -> void:
 	away_timer = 0.0
 	waypoint = null
 	if activity == "taxi":
-		activity_title = "🚖 Кори таксӣ"
-		_banner("🚖 КОРИ ТАКСӢ ОҒОЗ ШУД", "Мусофирро гиред (нуқтаи сабз). Барои тамом кардан аз мошин фароед.")
+		activity_title = " Кори таксӣ"
+		_banner(" КОРИ ТАКСӢ ОҒОЗ ШУД", "Мусофирро гиред (нуқтаи сабз). Барои тамом кардан аз мошин фароед.")
 	else:
-		activity_title = "🚑 Ёрии таъҷилӣ"
-		_banner("🚑 КОРИ ЁРИИ ТАЪҶИЛӢ", "Беморро гиред ва зуд ба беморхона расонед!")
+		activity_title = " Ёрии таъҷилӣ"
+		_banner(" КОРИ ЁРИИ ТАЪҶИЛӢ", "Беморро гиред ва зуд ба беморхона расонед!")
 	_next_pickup()
 
 func _next_pickup() -> void:
@@ -452,7 +452,7 @@ func _next_pickup() -> void:
 	target = _random_road_point(player.global_position, min_d, max_d)
 	var dir: Vector3 = WorldUtil.road_direction(get_world_3d(), target)
 	var curb: Vector3 = _ground(target + Vector3(-dir.z, 0.0, dir.x) * 4.0)
-	job_marker = _make_marker(target, Color(0.3, 1.0, 0.4), "🧍 Мусофир" if activity == "taxi" else "🤕 Бемор", "🧍", 2.5, 1.0)
+	job_marker = _make_marker(target, Color(0.3, 1.0, 0.4), " Мусофир" if activity == "taxi" else " Бемор", "", 2.5, 1.0)
 	var person: Node3D = HumanoidModel.create_humanoid(false, Color(0.9, 0.9, 0.95) if activity == "ambulance" else Color(0.25, 0.4, 0.7), Color(0.15, 0.15, 0.2), Color(0.82, 0.62, 0.48), Color(0.08, 0.06, 0.05), false)
 	job_marker.add_child(person)
 	person.global_position = curb
@@ -506,7 +506,7 @@ func _update_job(delta: float) -> void:
 					timer += dist_h / 12.0 + 25.0
 					reward = int(150.0 + dist_h * 0.35)
 					_hint("Бемор дар мошин. Зуд ба беморхона!")
-				job_marker = _make_marker(target, Color(1.0, 0.85, 0.2), "🏁 Ҷои расондан", "🎯", 3.0, 1.2)
+				job_marker = _make_marker(target, Color(1.0, 0.85, 0.2), " Ҷои расондан", "", 3.0, 1.2)
 		"dropoff":
 			if arrived:
 				_clear_job_marker()
@@ -516,13 +516,13 @@ func _update_job(delta: float) -> void:
 					taxi_fares += 1
 					if taxi_fares % 5 == 0:
 						pay += 250
-						_banner("🚖 5 МУСОФИРИ ПАЙДАРПАЙ!", "Бонус +250 смн. Ҳамагӣ мусофирон: %d" % taxi_fares)
+						_banner(" 5 МУСОФИРИ ПАЙДАРПАЙ!", "Бонус +250 смн. Ҳамагӣ мусофирон: %d" % taxi_fares)
 				else:
 					ambulance_patients += 1
 					player.health = player.max_health
 					if ambulance_patients % 5 == 0:
 						pay += 400
-						_banner("🚑 5 ҶОНИ НАҶОТЁФТА!", "Бонус +400 смн. Ҳамагӣ беморон: %d" % ambulance_patients)
+						_banner(" 5 ҶОНИ НАҶОТЁФТА!", "Бонус +400 смн. Ҳамагӣ беморон: %d" % ambulance_patients)
 				player.cash += pay
 				player.add_respect(2)
 				shift_earned += pay
@@ -571,7 +571,7 @@ func _update_status() -> void:
 		"taxi":
 			label += " | " + ("гирифтан" if stage == "pickup" else "расондан") + " | мусофирон: %d" % taxi_fares
 			if stage == "dropoff":
-				label += " | 🚕 Таксометр: %.2f смн" % taxi_meter_value()
+				label += " |  Таксометр: %.2f смн" % taxi_meter_value()
 		"ambulance":
 			label += " | " + ("бемор" if stage == "pickup" else "беморхона") + " | наҷот: %d" % ambulance_patients
 	hud.call("update_mission_status", label, "%s  |  %d м" % [t, dist], reward)
@@ -623,7 +623,7 @@ func _start_race(entry: Dictionary) -> void:
 	race_index = 0
 	race_finish_order = []
 	activity = "race"
-	activity_title = "🏁 " + String(data["name"])
+	activity_title = " " + String(data["name"])
 	stage = "countdown"
 	race_countdown = 3.5
 	timer = 60.0 + float(race_points.size()) * 11.0
@@ -646,7 +646,7 @@ func _start_race(entry: Dictionary) -> void:
 		rival.engine_power = 2600.0 + 150.0 * i
 		rival.set_meta("player_used", true)
 		race_rivals.append(rival)
-	_banner("🏁 " + String(data["name"]), "%d нуқта. Ҷойи 1: %d смн. Тайёр шавед..." % [race_points.size(), int(data["prize"])])
+	_banner(" " + String(data["name"]), "%d нуқта. Ҷойи 1: %d смн. Тайёр шавед..." % [race_points.size(), int(data["prize"])])
 
 func _build_race_route(start: Vector3, count: int, step: float, seed_value: int) -> Array[Vector3]:
 	# Аз рӯи асфалт қадам ба қадам (12 м) меравем ва ҳар step метр нуқтаи назоратӣ мегузорем
@@ -728,14 +728,14 @@ func _update_race(delta: float) -> void:
 		race_countdown -= delta
 		var now: int = int(ceil(race_countdown))
 		if now != before and now > 0:
-			_banner("🏁 %d" % now, "Тайёр шавед!")
+			_banner(" %d" % now, "Тайёр шавед!")
 		if race_countdown <= 0.0:
 			stage = "racing"
 			v.hold_brake = false
 			for i in range(race_rivals.size()):
 				if is_instance_valid(race_rivals[i]):
 					race_rivals[i].start_race_ai(race_points, float(race_data["rival_speed"]) + randf_range(-1.5, 1.5))
-			_banner("🏁 БА РОҲ!", "Аз нуқтаҳои назоратӣ гузаред!")
+			_banner(" БА РОҲ!", "Аз нуқтаҳои назоратӣ гузаред!")
 		return
 	timer -= delta
 	if timer <= 0.0:
@@ -785,7 +785,7 @@ func _finish_race(finished: bool, reason: String) -> void:
 		var id: String = String(data["id"])
 		race_wins[id] = int(race_wins.get(id, 0)) + 1
 		if hud != null and hud.has_method("show_mission_completed"):
-			hud.call("show_mission_completed", "🥇 ҒОЛИБ! " + activity_title, prize)
+			hud.call("show_mission_completed", " ҒОЛИБ! " + activity_title, prize)
 	elif finished:
 		if hud != null and hud.has_method("show_mission_completed"):
 			hud.call("show_mission_completed", "Ҷойи %d — %s" % [place, activity_title], prize)
@@ -842,28 +842,28 @@ func _send_random_offer() -> void:
 		var dest: Vector3 = _random_road_point(player.global_position, 250.0, 700.0)
 		var pay: int = randi_range(300, 700)
 		add_message(sender, "Салом бародар! Бастаро ба ҷое, ки дар GPS нишон медиҳам, расонед. Мукофот %d смн." % pay,
-			{"type": "delivery", "pos": dest, "reward": pay, "title": "📦 Бастаи " + sender})
+			{"type": "delivery", "pos": dest, "reward": pay, "title": " Бастаи " + sender})
 	elif roll < 0.55:
 		var dest2: Vector3 = _random_road_point(player.global_position, 250.0, 650.0)
 		var pay2: int = randi_range(500, 1100)
 		add_message(sender, "Ба ман мошин лозим аст — ҳар мошинро ба анбор биёред. Барои мошини солим %d смн медиҳам." % pay2,
-			{"type": "car", "pos": dest2, "reward": pay2, "title": "🚗 Мошин барои " + sender})
+			{"type": "car", "pos": dest2, "reward": pay2, "title": " Мошин барои " + sender})
 	elif roll < 0.75:
 		var dest3: Vector3 = _random_road_point(player.global_position, 200.0, 500.0)
 		var pay3: int = randi_range(700, 1300)
 		add_message(sender, "Авбошон маҳалли моро тарсонданд. Онҳоро пеш кунед — %d смн." % pay3,
-			{"type": "hit", "pos": dest3, "reward": pay3, "title": "⚔️ Кумак ба " + sender})
+			{"type": "hit", "pos": dest3, "reward": pay3, "title": " Кумак ба " + sender})
 	elif roll < 0.88 and not race_starts.is_empty():
 		var race: Dictionary = race_starts[randi() % race_starts.size()]
-		add_message("🏁 Пойгачӣ Фаррух", "Имшаб «%s»! Ҳаққи иштирок %d смн, ҷойи аввал %d смн. Ба GPS нигоҳ кунед." % [race["data"]["name"], int(race["data"]["fee"]), int(race["data"]["prize"])],
+		add_message(" Пойгачӣ Фаррух", "Имшаб «%s»! Ҳаққи иштирок %d смн, ҷойи аввал %d смн. Ба GPS нигоҳ кунед." % [race["data"]["name"], int(race["data"]["fee"]), int(race["data"]["prize"])],
 			{"type": "waypoint", "pos": race["pos"], "title": "Ҷои пойга"})
 	else:
 		for spot in property_spots:
 			if not owned_properties.has(String(spot["data"]["id"])):
-				add_message("🏠 Агенти амлок Нигина", "«%s» ба фурӯш аст — %d смн. Гараж ҳам дорад!" % [spot["data"]["name"], int(spot["data"]["price"])],
+				add_message(" Агенти амлок Нигина", "«%s» ба фурӯш аст — %d смн. Гараж ҳам дорад!" % [spot["data"]["name"], int(spot["data"]["price"])],
 					{"type": "waypoint", "pos": spot["house"], "title": "Хона"})
 				return
-		add_message(sender, "Чӣ хел? Дар шаҳр ҳама дар бораи шумо гап мезананд 😎", {})
+		add_message(sender, "Чӣ хел? Дар шаҳр ҳама дар бораи шумо гап мезананд ", {})
 
 func accept_offer(index: int) -> void:
 	if index < 0 or index >= messages.size():
@@ -891,12 +891,12 @@ func accept_offer(index: int) -> void:
 	_clear_job_marker()
 	match String(offer["type"]):
 		"delivery":
-			job_marker = _make_marker(target, Color(1.0, 0.85, 0.2), "📦 Ҷои расондан", "📦", 2.5, 1.2)
+			job_marker = _make_marker(target, Color(1.0, 0.85, 0.2), " Ҷои расондан", "", 2.5, 1.2)
 		"car":
-			job_marker = _make_marker(target, Color(1.0, 0.6, 0.2), "🚗 Анбор", "🚗", 3.2, 1.0)
+			job_marker = _make_marker(target, Color(1.0, 0.6, 0.2), " Анбор", "", 3.2, 1.0)
 		"hit":
 			timer = dist / 9.0 + 180.0
-			job_marker = _make_marker(target, Color(1.0, 0.25, 0.2), "⚔️ Авбошон", "⚔", 2.0, 1.0)
+			job_marker = _make_marker(target, Color(1.0, 0.25, 0.2), " Авбошон", "", 2.0, 1.0)
 			contract_enemies.clear()
 			for i in range(3):
 				var e: Enemy = Enemy.new()
@@ -974,7 +974,7 @@ func call_contact(id: String) -> void:
 				var list: Array = garages[prop_id]
 				if not list.is_empty():
 					if player.cash < 100:
-						add_message("🔧 Механик Саид", "Барои овардан 100 смн лозим аст.", {})
+						add_message(" Механик Саид", "Барои овардан 100 смн лозим аст.", {})
 						return
 					player.cash -= 100
 					var pos: Vector3 = _random_road_point(player.global_position, 10.0, 30.0)
@@ -983,29 +983,29 @@ func call_contact(id: String) -> void:
 					waypoint = car.global_position
 					for s in property_spots:
 						_refresh_property_labels(s)
-					add_message("🔧 Механик Саид", "Мошинатонро овардам. Дар GPS нишон додам.", {})
+					add_message(" Механик Саид", "Мошинатонро овардам. Дар GPS нишон додам.", {})
 					_save()
 					return
-			add_message("🔧 Механик Саид", "Дар гаражи шумо мошин нест. Аввал хона харед ва мошинро ба гараж гузоред.", {})
+			add_message(" Механик Саид", "Дар гаражи шумо мошин нест. Аввал хона харед ва мошинро ба гараж гузоред.", {})
 		"police":
 			if player.wanted_level <= 0:
-				add_message("🚔 Милитсия 102", "Шумо дар қайди мо нестед. Роҳи сафед!", {})
+				add_message(" Милитсия 102", "Шумо дар қайди мо нестед. Роҳи сафед!", {})
 				return
 			var fine: int = 300 * player.wanted_level
 			if player.cash < fine:
-				add_message("🚔 Милитсия 102", "Ҷарима %d смн аст. Пули шумо намерасад!" % fine, {})
+				add_message(" Милитсия 102", "Ҷарима %d смн аст. Пули шумо намерасад!" % fine, {})
 				return
 			player.cash -= fine
 			player.wanted_level = 0
 			player.crime_cooldown_timer = 0.0
-			add_message("🚔 Милитсия 102", "Ҷарима %d смн пардохт шуд. Ситораҳо пок шуданд." % fine, {})
+			add_message(" Милитсия 102", "Ҷарима %d смн пардохт шуд. Ситораҳо пок шуданд." % fine, {})
 		"racer":
 			var best: Variant = null
 			for entry in race_starts:
 				if best == null or _flat(entry["pos"], player.global_position) < _flat(best, player.global_position):
 					best = entry["pos"]
 			waypoint = best
-			add_message("🏁 Пойгачӣ Фаррух", "Ҷои пойгаи наздикро дар GPS гузоштам. Дар доираи гулобӣ бо мошин истед!", {})
+			add_message(" Пойгачӣ Фаррух", "Ҷои пойгаи наздикро дар GPS гузоштам. Дар доираи гулобӣ бо мошин истед!", {})
 		"realtor":
 			var best_h: Variant = null
 			for spot in property_spots:
@@ -1014,27 +1014,27 @@ func call_contact(id: String) -> void:
 				if best_h == null or _flat(spot["house"], player.global_position) < _flat(best_h, player.global_position):
 					best_h = spot["house"]
 			if best_h == null:
-				add_message("🏠 Агенти амлок Нигина", "Шумо ҳамаи хонаҳоро харидед! 👑", {})
+				add_message(" Агенти амлок Нигина", "Шумо ҳамаи хонаҳоро харидед! ", {})
 			else:
 				waypoint = best_h
-				add_message("🏠 Агенти амлок Нигина", "Хонаи наздикро дар GPS нишон додам.", {})
+				add_message(" Агенти амлок Нигина", "Хонаи наздикро дар GPS нишон додам.", {})
 
 func get_status_lines() -> Array[String]:
 	var lines: Array[String] = []
 	if activity != "":
-		lines.append("▶ Ҳозир: " + activity_title)
+		lines.append(" Ҳозир: " + activity_title)
 	else:
-		lines.append("▶ Ҳозир кор нест")
-	lines.append("🚖 Мусофирон: %d    🚑 Беморон: %d" % [taxi_fares, ambulance_patients])
+		lines.append(" Ҳозир кор нест")
+	lines.append(" Мусофирон: %d     Беморон: %d" % [taxi_fares, ambulance_patients])
 	var wins: int = 0
 	for k in race_wins:
 		wins += int(race_wins[k])
-	lines.append("🏁 Ғалаба дар пойга: %d" % wins)
+	lines.append(" Ғалаба дар пойга: %d" % wins)
 	if owned_properties.is_empty():
-		lines.append("🏠 Хона надоред")
+		lines.append(" Хона надоред")
 	for id in owned_properties:
 		var data: Dictionary = _property_data(id)
-		lines.append("🏠 %s — гараж %d/%d" % [data.get("name", id), (garages.get(id, []) as Array).size(), int(data.get("slots", 0))])
+		lines.append(" %s — гараж %d/%d" % [data.get("name", id), (garages.get(id, []) as Array).size(), int(data.get("slots", 0))])
 	return lines
 
 # ======================================================================

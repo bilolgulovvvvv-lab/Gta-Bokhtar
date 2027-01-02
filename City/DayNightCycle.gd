@@ -264,7 +264,7 @@ func set_rain(active: bool) -> void:
 
 	var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_weather_banner"):
-		hud.call("show_weather_banner", "🌧️ Борон фаъол шуд!" if is_raining else "☀️ Ҳавои соф!")
+		hud.call("show_weather_banner", " Борон фаъол шуд!" if is_raining else " Ҳавои соф!")
 
 func _update_weather(delta: float) -> void:
 	if not is_raining:

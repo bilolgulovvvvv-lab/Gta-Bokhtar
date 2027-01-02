@@ -19,11 +19,11 @@ func interact(player: Node3D) -> void:
 	if not owned:
 		var cash: int = int(player.get("cash")) if "cash" in player else 0
 		if cash < price:
-			_hint("🏠 %s — %d смн. Пули кофӣ нест!" % [apt_name, price])
+			_hint(" %s — %d смн. Пули кофӣ нест!" % [apt_name, price])
 			return
 		player.set("cash", cash - price)
 		owned = true
-		_hint("🏠 %s харида шуд! Калид аз они шумост." % apt_name)
+		_hint(" %s харида шуд! Калид аз они шумост." % apt_name)
 	_busy = true
 	is_open = true
 	if panel_pivot != null and is_instance_valid(panel_pivot):

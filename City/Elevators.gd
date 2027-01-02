@@ -39,7 +39,7 @@ func _process(delta: float) -> void:
 		var holder: Node3D = c["holder"]
 		var door_pos: Vector3 = holder.to_global(Vector3(0.0, FLOOR_H[c["floor"]], 1.0))
 		if p.global_position.distance_to(door_pos) < 4.0:
-			_hint("🛗 ЛИФТ — USE пахш кун")
+			_hint(" ЛИФТ — USE пахш кун")
 			_hint_cd = 4.0
 			return
 
@@ -156,7 +156,7 @@ func _apt_door(parent: Node3D, pos: Vector3, rot_y: float, target: Vector3, titl
 	body.position = pos
 	body.rotation.y = rot_y
 	body.set("target_position", target)
-	body.set("hint_text", "🏠 " + title)
+	body.set("hint_text", " " + title)
 	body.set("apt_name", title)
 	body.set("price", 0)
 	body.set("owned", true)
@@ -243,7 +243,7 @@ func open_elevator(idx: int, player: Node3D) -> void:
 		player.set("velocity", Vector3.ZERO)
 	_title.text = "ЛИФТ • ЭТАЖ %d" % (int(c["floor"]) + 1)
 	_panel.visible = true
-	_hint("🛗 Этажро интихоб кун")
+	_hint(" Этажро интихоб кун")
 
 func travel_to(idx: int, floor_idx: int) -> void:
 	if idx < 0 or idx >= cabins.size() or _player == null:
@@ -278,7 +278,7 @@ func travel_to(idx: int, floor_idx: int) -> void:
 	_player.global_position = holder.to_global(Vector3(0.0, to_y + 0.15, 1.7))
 	if "velocity" in _player:
 		_player.set("velocity", Vector3.ZERO)
-	_hint("🛗 Этаж %d" % (floor_idx + 1))
+	_hint(" Этаж %d" % (floor_idx + 1))
 	await get_tree().create_timer(1.2).timeout
 	var tw4 := create_tween()
 	tw4.tween_property(c["door"], "position:x", 0.0, 0.4)

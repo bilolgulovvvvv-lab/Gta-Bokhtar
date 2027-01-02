@@ -28,10 +28,13 @@ const TRAFFIC_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/Cars10/muscle_coupe.glb",
 ]
 
-@export var max_traffic: int = 18
-@export var spawn_min_distance: float = 22.0
-@export var spawn_max_distance: float = 170.0
-@export var despawn_distance: float = 230.0
+@export var max_traffic: int = 28
+@export var spawn_min_distance: float = 14.0
+@export var spawn_max_distance: float = 150.0
+@export var despawn_distance: float = 220.0
+# Шабакаи ҳақиқии роҳҳо (CityWorld GRID_*): spawn аниқ дар роҳ, на тасодуфӣ дар ҳаво/алаф
+const GRID_VERTICAL_X: Array[float] = [-86.0, -30.0, 26.0, 82.0]
+const GRID_HORIZONTAL_Z: Array[float] = [-124.0, -88.0, -52.0, -16.0, 12.0, 48.0, 84.0, 108.0]
 
 var player: PlayerController
 var traffic_cars: Array[VehicleController] = []
@@ -44,7 +47,7 @@ var parked_cars: Array[VehicleController] = []
 
 func _ready() -> void:
 	if OS.has_feature("mobile"):
-		max_traffic = 10
+		max_traffic = 20
 
 func _process(delta: float) -> void:
 	tick_timer -= delta
@@ -95,27 +98,53 @@ func _cleanup() -> void:
 
 func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 	var world: World3D = player.get_world_3d()
-	for attempt in range(80):
-		var probe: Vector3
-		if randf() < 0.25:
-			# Танҳо чоряки мошинҳо дар хиёбони марказӣ — ҳама дар як ҷо ҷамъ нашаванд
-			probe = Vector3(26.0, 0.0, clampf(player.global_position.z + randf_range(-110.0, 60.0), -78.0, 28.0))
-			if probe.distance_to(player.global_position) < min_dist:
+	var origin: Vector3 = player.global_position
+	# Дар Бохтар: ҷой аниқ аз шабакаи роҳҳо интихоб мешавад.
+	# Пеш probe-и тасодуфӣ аксар ба алаф/бино мерасид ва роҳҳо холӣ мемонданд.
+	if Vector2(origin.x, origin.z).length() < 260.0:
+		for attempt in range(120):
+			var probe: Vector3
+			var dir: Vector3
+			var roll: float = randf()
+			if roll < 0.38:
+				# Хиёбони марказӣ x=26 — аз ҳама серодам, ҳарду самт
+				probe = Vector3(26.0, 0.0, randf_range(-118.0, 102.0))
+				dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
+			elif roll < 0.72:
+				var vx: float = GRID_VERTICAL_X[randi() % GRID_VERTICAL_X.size()]
+				probe = Vector3(vx, 0.0, randf_range(-118.0, 102.0))
+				dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
+			else:
+				var hz: float = GRID_HORIZONTAL_Z[randi() % GRID_HORIZONTAL_Z.size()]
+				probe = Vector3(randf_range(-80.0, 76.0), 0.0, hz)
+				dir = Vector3(1.0, 0.0, 0.0) if randf() < 0.5 else Vector3(-1.0, 0.0, 0.0)
+			var dist: float = probe.distance_to(origin)
+			if dist < min_dist or dist > max_dist:
 				continue
-		else:
-			var angle: float = randf() * TAU
-			var dist: float = randf_range(min_dist, max_dist)
-			probe = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * dist
-		if not WorldUtil.is_road(world, probe):
+			# Дар чорроҳа spawn нашавад — мошин дар мобайни чорроҳа наистад
+			var near_cross: bool = false
+			for vx2 in GRID_VERTICAL_X:
+				for hz2 in GRID_HORIZONTAL_Z:
+					if absf(probe.x - vx2) < 9.0 and absf(probe.z - hz2) < 9.0:
+						near_cross = true
+			if near_cross:
+				continue
+			if _vehicle_near(probe, 16.0):
+				continue
+			var ground_y: float = WorldUtil.ground_height(world, probe, origin.y)
+			return {"pos": Vector3(probe.x, ground_y, probe.z), "dir": dir}
+		return {}
+	# Берун аз шабака (Дубай ва ғ.): probe-и кӯҳна
+	for attempt in range(80):
+		var angle: float = randf() * TAU
+		var dist2: float = randf_range(min_dist, max_dist)
+		var probe2: Vector3 = origin + Vector3(cos(angle), 0.0, sin(angle)) * dist2
+		if not WorldUtil.is_road(world, probe2):
 			continue
-		if _vehicle_near(probe, 26.0):
+		if _vehicle_near(probe2, 16.0):
 			continue
-		var ground_y: float = WorldUtil.ground_height(world, probe, player.global_position.y)
-		var dir: Vector3 = WorldUtil.road_direction(world, probe)
-		if absf(probe.x - 26.0) < 0.1 and probe.z > -90.0 and probe.z < 40.0:
-			# Дар хиёбон ҳарду самт: як тараф ба рост, дигар ба чап
-			dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
-		return {"pos": Vector3(probe.x, ground_y, probe.z), "dir": dir}
+		var gy: float = WorldUtil.ground_height(world, probe2, origin.y)
+		return {"pos": Vector3(probe2.x, gy, probe2.z), "dir": WorldUtil.road_direction(world, probe2)}
 	return {}
 
 func _vehicle_near(pos: Vector3, radius: float) -> bool:
@@ -125,8 +154,11 @@ func _vehicle_near(pos: Vector3, radius: float) -> bool:
 	return false
 
 func _update_traffic() -> void:
-	# Якто-якто пайдо шаванд, то дар як ҷо тӯда нашаванд
-	_spawn_one_traffic_car()
+	# Аввал шаҳр зуд пур шавад (2-то ҳар 0.5с), баъд якто-якто.
+	# Паҳншавӣ бо фосилаи 16 м таъмин аст — тӯда намешаванд.
+	var burst: int = 2 if traffic_cars.size() < max_traffic - 2 else 1
+	for i in range(burst):
+		_spawn_one_traffic_car()
 
 func _spawn_one_traffic_car() -> void:
 	if traffic_cars.size() >= max_traffic:

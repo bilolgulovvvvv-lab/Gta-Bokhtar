@@ -34,7 +34,7 @@ func _ready() -> void:
 	_bubble.visible = false
 	add_child(_bubble)
 	_heart = Label3D.new()
-	_heart.text = "♥"
+	_heart.text = ""
 	_heart.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_heart.font_size = 128
 	_heart.pixel_size = 0.004
@@ -72,7 +72,7 @@ func interact(player: Node3D) -> void:
 			_say("Мадина: Салом! Ман Мадина. USE — якҷоя рақсем?")
 		1:
 			if _dance_left > 0.0:
-				_say("Мадина: Рақс давом дорад… 💃")
+				_say("Мадина: Рақс давом дорад… ")
 				return
 			_dance_left = DANCE_SECONDS
 			# Ба паҳлӯи бозигар меояд, рӯ ба рӯ рақс мекунад
@@ -85,11 +85,11 @@ func interact(player: Node3D) -> void:
 				girl.position.y = _base_y # пой ба фарши толор
 				global_position = girl.global_position + Vector3(0, 0.9, 0)
 				_face_player(player)
-			_say("Мадина: Хайр, рақсем! 💃🕺")
+			_say("Мадина: Хайр, рақсем! ")
 		2:
 			var cash: int = int(player.get("cash")) if "cash" in player else 0
 			if cash < DRINK_PRICE:
-				_say("Мадина: Аввал пул кор кун, баъд нӯшокӣ 😉 (%d сомонӣ)" % DRINK_PRICE)
+				_say("Мадина: Аввал пул кор кун, баъд нӯшокӣ  (%d сомонӣ)" % DRINK_PRICE)
 				return
 			player.set("cash", cash - DRINK_PRICE)
 			stage = 3
@@ -101,10 +101,10 @@ func interact(player: Node3D) -> void:
 			if _heart != null:
 				_heart.visible = true
 			_start_fade()
-			_say("Мадина: Шаби хуб буд ♥ Respect +%d" % RESPECT_GAIN)
+			_say("Мадина: Шаби хуб буд  Respect +%d" % RESPECT_GAIN)
 		_:
 			stage = 1
-			_say("Мадина: Боз омадӣ! USE — боз рақсем? ♥")
+			_say("Мадина: Боз омадӣ! USE — боз рақсем? ")
 
 func _start_fade() -> void:
 	# Экран оҳиста торик ва боз равшан мешавад (бе саҳнаи ошкор)

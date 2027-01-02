@@ -26,7 +26,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	phone_button = _button("📱", Color(0.08, 0.13, 0.21), Vector2(46.0, 42.0), 18)
+	phone_button = _button("", Color(0.08, 0.13, 0.21), Vector2(46.0, 42.0), 18)
 	phone_button.name = "PhoneButton"
 	phone_button.position = Vector2(318.0, 12.0)
 	phone_button.pressed.connect(toggle_phone)
@@ -65,7 +65,7 @@ func _ready() -> void:
 	tabs.size = Vector2(322.0, 44.0)
 	tabs.add_theme_constant_override("separation", 6)
 	panel.add_child(tabs)
-	for entry in [["messages", "✉️ Паём"], ["contacts", "📞 Тамос"], ["jobs", "📋 Корҳо"]]:
+	for entry in [["messages", " Паём"], ["contacts", " Тамос"], ["jobs", " Корҳо"]]:
 		var b: Button = _button(String(entry[1]), Color(0.1, 0.2, 0.32), Vector2(103.0, 42.0), 14)
 		b.pressed.connect(_set_tab.bind(String(entry[0])))
 		tabs.add_child(b)
@@ -81,7 +81,7 @@ func _ready() -> void:
 	content.add_theme_constant_override("separation", 8)
 	scroll.add_child(content)
 
-	var close: Button = _button("✖ Пӯшидан [Tab]", Color(0.55, 0.16, 0.16), Vector2(322.0, 44.0), 14)
+	var close: Button = _button(" Пӯшидан [Tab]", Color(0.55, 0.16, 0.16), Vector2(322.0, 44.0), 14)
 	close.position = Vector2(14.0, 540.0)
 	close.pressed.connect(toggle_phone)
 	panel.add_child(close)
@@ -153,7 +153,7 @@ func _update_mouse() -> void:
 
 func _update_phone_button() -> void:
 	var count: int = int(manager.get("unread")) if manager != null else 0
-	phone_button.text = "📱" if count <= 0 else "📱%d" % count
+	phone_button.text = "" if count <= 0 else "%d" % count
 	phone_button.size = Vector2(46.0 if count <= 0 else 60.0, 42.0)
 
 func on_new_message(_from: String) -> void:
@@ -184,7 +184,7 @@ func _update_header() -> void:
 	var clock: String = String(manager.call("_clock_text"))
 	var player: PlayerController = manager.get("player") as PlayerController
 	var cash: int = player.cash if player != null else 0
-	header_label.text = "📶 Tcell   %s   💰 %d смн" % [clock, cash]
+	header_label.text = " Tcell   %s    %d смн" % [clock, cash]
 
 func _refresh() -> void:
 	for child in content.get_children():
@@ -206,7 +206,7 @@ func _refresh() -> void:
 				var offer: Dictionary = msg.get("offer", {})
 				if not offer.is_empty():
 					var is_wp: bool = String(offer.get("type", "")) == "waypoint"
-					var b: Button = _button("📍 Нишон додан дар GPS" if is_wp else "✅ Қабул кардан — %d смн" % int(offer.get("reward", 0)), Color(0.1, 0.45, 0.3), Vector2(310.0, 40.0), 14)
+					var b: Button = _button(" Нишон додан дар GPS" if is_wp else " Қабул кардан — %d смн" % int(offer.get("reward", 0)), Color(0.1, 0.45, 0.3), Vector2(310.0, 40.0), 14)
 					b.pressed.connect(func() -> void:
 						manager.call("accept_offer", i)
 						_refresh()
@@ -227,12 +227,12 @@ func _refresh() -> void:
 			for line in manager.call("get_status_lines"):
 				_add_text(String(line), Color(0.9, 0.95, 1.0), 14)
 			_add_text("\nЧӣ кор кардан мумкин:", Color(1.0, 0.85, 0.3), 14)
-			_add_text("🚖 Ба мошини TAXI савор шавед — кори таксӣ худ оғоз мешавад.", Color(0.8, 0.85, 0.9), 13)
-			_add_text("🚑 Ба мошини ✚103 савор шавед — беморонро ба беморхона баред.", Color(0.8, 0.85, 0.9), 13)
-			_add_text("🏁 Бо мошин дар доираи гулобӣ истед — пойга оғоз мешавад.", Color(0.8, 0.85, 0.9), 13)
-			_add_text("🏠 Ба доираи сабз равед ва [F]-ро пахш кунед — хона харед.", Color(0.8, 0.85, 0.9), 13)
-			_add_text("🅿 Дар доираи кабуди гараж мошинро нигоҳ доред.", Color(0.8, 0.85, 0.9), 13)
-			var clear_wp: Button = _button("❌ Нуқтаи GPS-ро тоза кардан", Color(0.35, 0.18, 0.18), Vector2(310.0, 40.0), 14)
+			_add_text(" Ба мошини TAXI савор шавед — кори таксӣ худ оғоз мешавад.", Color(0.8, 0.85, 0.9), 13)
+			_add_text(" Ба мошини 103 савор шавед — беморонро ба беморхона баред.", Color(0.8, 0.85, 0.9), 13)
+			_add_text(" Бо мошин дар доираи гулобӣ истед — пойга оғоз мешавад.", Color(0.8, 0.85, 0.9), 13)
+			_add_text(" Ба доираи сабз равед ва [F]-ро пахш кунед — хона харед.", Color(0.8, 0.85, 0.9), 13)
+			_add_text(" Дар доираи кабуди гараж мошинро нигоҳ доред.", Color(0.8, 0.85, 0.9), 13)
+			var clear_wp: Button = _button(" Нуқтаи GPS-ро тоза кардан", Color(0.35, 0.18, 0.18), Vector2(310.0, 40.0), 14)
 			clear_wp.pressed.connect(func() -> void: manager.call("set_waypoint", null))
 			content.add_child(clear_wp)
 

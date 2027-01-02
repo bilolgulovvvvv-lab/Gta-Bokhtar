@@ -392,6 +392,24 @@ func fire() -> void:
 func interact() -> void:
 	interaction_queued = true
 
+func nearest_vehicle() -> Node3D:
+	var best: Node3D = null
+	var best_dist: float = 5.5
+	for node in get_tree().get_nodes_in_group("drivable"):
+		if node is Node3D:
+			var d: float = (node as Node3D).global_position.distance_to(global_position)
+			if d < best_dist:
+				best_dist = d
+				best = node as Node3D
+	return best
+
+func enter_nearest_vehicle() -> bool:
+	var car: Node3D = nearest_vehicle()
+	if car != null and car.has_method("interact"):
+		car.call("interact", self)
+		return current_vehicle != null
+	return false
+
 func process_queued_actions() -> void:
 	if fire_queued and fire_cooldown_timer <= 0.0:
 		fire_queued = false
@@ -401,7 +419,7 @@ func process_queued_actions() -> void:
 		interaction_queued = false
 		if is_instance_valid(current_vehicle):
 			current_vehicle.exit_vehicle()
-		else:
+		elif not enter_nearest_vehicle():
 			_interact_in_camera_direction()
 
 func _fire_in_camera_direction() -> void:
@@ -525,7 +543,7 @@ func _update_stamina(delta: float, moving: bool) -> void:
 		if stamina <= 0.0:
 			exhausted = true
 			is_running = false
-			_hud_hint_banner("😮‍💨 ХАСТА ШУДЕД", "Каме дам гиред — тавонмандӣ барқарор мешавад.")
+			_hud_hint_banner("‍ ХАСТА ШУДЕД", "Каме дам гиред — тавонмандӣ барқарор мешавад.")
 	else:
 		stamina_regen_delay = maxf(stamina_regen_delay - delta, 0.0)
 		if stamina_regen_delay <= 0.0:

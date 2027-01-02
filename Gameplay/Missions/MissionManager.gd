@@ -279,12 +279,12 @@ func start_mission(index: int) -> void:
 # Миссияҳои беохир: баъди ҳикоя ҳар бор миссияи нав худкор сохта мешавад —
 # навъ ва ҷой тасодуфӣ, мукофот ва душворӣ бо сатҳ меафзояд. Тамом намешавад.
 const ENDLESS_TEMPLATES: Array[Dictionary] = [
-	{"type": "drive", "title": "🚖 Таксӣ", "text": "Мусофирро ба %s расонед!"},
-	{"type": "drive", "title": "📦 Боркашонӣ", "text": "Борро ба %s расонед!"},
-	{"type": "drive", "title": "🚑 Ёрии таъҷилӣ", "text": "Беморро зуд ба %s расонед!"},
-	{"type": "drive", "title": "🚌 Бастаи махфӣ", "text": "Бастаро ба %s расонед — касе набояд бинад!"},
-	{"type": "fight", "title": "⚔️ Ҷанги гурӯҳҳо", "text": "Авбошонро дар назди %s мағлуб кунед!"},
-	{"type": "escape", "title": "🚨 Гурез аз милитсия", "text": "Милитсия шуморо таъқиб мекунад! Ситораҳоро нест кунед."},
+	{"type": "drive", "title": " Таксӣ", "text": "Мусофирро ба %s расонед!"},
+	{"type": "drive", "title": " Боркашонӣ", "text": "Борро ба %s расонед!"},
+	{"type": "drive", "title": " Ёрии таъҷилӣ", "text": "Беморро зуд ба %s расонед!"},
+	{"type": "drive", "title": " Бастаи махфӣ", "text": "Бастаро ба %s расонед — касе набояд бинад!"},
+	{"type": "fight", "title": " Ҷанги гурӯҳҳо", "text": "Авбошонро дар назди %s мағлуб кунед!"},
+	{"type": "escape", "title": " Гурез аз милитсия", "text": "Милитсия шуморо таъқиб мекунад! Ситораҳоро нест кунед."},
 ]
 
 func start_endless_mission() -> void:
@@ -299,7 +299,7 @@ func start_endless_mission() -> void:
 	tpl["enemies"] = 3 + mini(endless_level / 2, 5)
 	tpl["stars"] = 2 + mini(endless_level / 3, 3)
 	endless_active = true
-	_begin_mission(tpl, "♾️ Миссияи беохир №%d: %s" % [endless_level + 1, String(tpl["title"])])
+	_begin_mission(tpl, " Миссияи беохир №%d: %s" % [endless_level + 1, String(tpl["title"])])
 
 func _begin_mission(data: Dictionary, title: String) -> void:
 	mission_active = true

@@ -57,7 +57,7 @@ func _setup_shops() -> void:
 	# 1. Дӯкони Аслиҳа (Ammu-Nation)
 	var gun_shop = ShopLocation.new(
 		ShopType.GUN_SHOP,
-		"🔫 ДӮКОНИ АСЛИҲА (AMMU-NATION)",
+		" ДӮКОНИ АСЛИҲА (AMMU-NATION)",
 		Vector3(-14.0, 0.2, 12.0)
 	)
 	_build_shop_marker(gun_shop, Color(0.95, 0.45, 0.1))
@@ -66,7 +66,7 @@ func _setup_shops() -> void:
 	# 2. Таъмиргоҳ ва Рангкунӣ (Pay 'n' Spray)
 	var garage = ShopLocation.new(
 		ShopType.PAY_N_SPRAY,
-		"🚗 АВТОУСТО ВА РАНГКУНӢ (PAY 'N' SPRAY)",
+		" АВТОУСТО ВА РАНГКУНӢ (PAY 'N' SPRAY)",
 		Vector3(-24.0, 0.2, -18.0)
 	)
 	_build_shop_marker(garage, Color(0.15, 0.75, 0.95))
@@ -75,7 +75,7 @@ func _setup_shops() -> void:
 	# 3. Ошхонаи Миллӣ (Chaikhana)
 	var food = ShopLocation.new(
 		ShopType.FOOD_CHAIKHANA,
-		"🥟 ОШХОНАИ МИЛЛИИ БОХТАР (CHAIKHANA)",
+		" ОШХОНАИ МИЛЛИИ БОХТАР (CHAIKHANA)",
 		Vector3(20.5, 0.2, -10.0)
 	)
 	_build_shop_marker(food, Color(0.2, 0.85, 0.3))
@@ -83,7 +83,7 @@ func _setup_shops() -> void:
 
 	var dealership = ShopLocation.new(
 		ShopType.CAR_DEALERSHIP,
-		"🚘 МОШИНБОЗОР",
+		" МОШИНБОЗОР",
 		Vector3(56.0, 0.2, 20.0) # даромадгоҳи шимолии майдон аз кӯчаи кундаланг
 	)
 	_build_shop_marker(dealership, Color(0.95, 0.72, 0.18))

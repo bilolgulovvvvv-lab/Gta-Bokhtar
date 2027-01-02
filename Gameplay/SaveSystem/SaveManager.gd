@@ -108,7 +108,7 @@ static func save_game(player: PlayerController, mission_mgr: Node = null, show_n
 	if show_notification:
 		var hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
 		if hud != null and hud.has_method("show_radio_banner"):
-			hud.call("show_radio_banner", "💾 ЗАХИРАИ БОЗӢ", "Дар аккаунти %s (телефон) сабт шуд!" % account_label())
+			hud.call("show_radio_banner", " ЗАХИРАИ БОЗӢ", "Дар аккаунти %s (телефон) сабт шуд!" % account_label())
 	return true
 
 static func load_game(player: PlayerController, mission_mgr: Node = null) -> bool:
@@ -194,5 +194,5 @@ static func load_game(player: PlayerController, mission_mgr: Node = null) -> boo
 
 	var hud: Node = player.get_tree().get_first_node_in_group("mobile_hud")
 	if hud != null and hud.has_method("show_radio_banner"):
-		hud.call("show_radio_banner", "📂 БОРКУНИИ БОЗӢ", "Чизҳои аккаунти %s барқарор шуданд!" % account_label())
+		hud.call("show_radio_banner", " БОРКУНИИ БОЗӢ", "Чизҳои аккаунти %s барқарор шуданд!" % account_label())
 	return true

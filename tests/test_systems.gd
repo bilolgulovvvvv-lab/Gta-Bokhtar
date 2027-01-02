@@ -19,6 +19,9 @@ func _init() -> void:
 	check(src("res://Gameplay/Enemies/Enemy.gd").contains("_target_position"), "enemy shoots player in car")
 	check(src("res://Gameplay/Vehicles/VehicleController.gd").contains("traffic_waypoint"), "traffic waypoint")
 	check(src("res://Gameplay/Vehicles/VehicleController.gd").contains("_red_light_ahead"), "traffic stops at red")
+	check(traffic.contains("GRID_VERTICAL_X") and traffic.contains("max_traffic: int = 28"), "traffic spawns many cars on road grid")
+	check(src("res://UI/MobileControls/MobileControls.gd").contains("CarIconView") and not src("res://UI/MobileControls/MobileControls.gd").contains("ШИШТАН"), "car icon button near car, no sit text")
+	check(src("res://Gameplay/Player/PlayerController.gd").contains("enter_nearest_vehicle"), "press car button enters nearest car")
 	# Хона+гараж, бе маркери ранга дар роҳ
 	var act := src("res://Gameplay/Activities/ActivityManager.gd")
 	check(act.contains("_buy_property") and act.contains("_store_vehicle"), "safe house + garage")
@@ -192,7 +195,7 @@ func _init() -> void:
 	check(hud.contains('["run", "jump", "crouch", "fire", "weapon", "joystick"]'), "hud foot only foot buttons")
 	check(hud.contains('["cam", "map", "save"]') and hud.contains("edit_button.visible = false"), "hud no cam map save layout clutter")
 	check(hud.contains("title_panel.visible = false"), "hud no title panel clutter")
-	check(hud.contains("ШИШТАН") and hud.contains("toggle_headlights"), "hud sit and headlights buttons work")
+	check(hud.contains("CarIconView") and hud.contains("toggle_headlights"), "hud car icon and headlights buttons work")
 	check(hud.contains("queue_jump") and hud.contains("set_mobile_crouch_pressed") and hud.contains("set_mobile_brake_pressed"), "hud jump sit handbrake handlers")
 	check(veh.contains("_hazard_gap") and veh.contains("safe_gap"), "traffic hazard gap peds cars")
 	check(veh.contains("indicator_left_mat") and veh.contains("_update_indicators"), "turn signals blink")

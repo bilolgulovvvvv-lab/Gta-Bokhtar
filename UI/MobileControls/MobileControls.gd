@@ -257,6 +257,25 @@ class SpeedometerView extends Control:
 		draw_arc(center, 6.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.8), 1.5, true)
 		draw_string(ThemeDB.fallback_font, center + Vector2(-45.0, radius * 0.40), "%d км/соат" % int(round(speed_kmh)), HORIZONTAL_ALIGNMENT_CENTER, 90.0, 15, Color.WHITE)
 
+class CarIconView extends Control:
+	# Иконкаи кашидашудаи мошин (бе смайлик)
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var w: float = size.x * 0.72
+		var body := PackedVector2Array([
+			c + Vector2(-w * 0.5, 8), c + Vector2(-w * 0.42, -2), c + Vector2(-w * 0.22, -4),
+			c + Vector2(-w * 0.14, -16), c + Vector2(w * 0.16, -16), c + Vector2(w * 0.28, -4),
+			c + Vector2(w * 0.46, -1), c + Vector2(w * 0.5, 8)])
+		draw_colored_polygon(body, Color(0.95, 0.97, 1.0, 0.95))
+		draw_rect(Rect2(c + Vector2(-w * 0.11, -14), Vector2(w * 0.24, 9)), Color(0.15, 0.45, 0.65, 0.95))
+		draw_circle(c + Vector2(-w * 0.30, 10), 8.0, Color(0.05, 0.05, 0.08))
+		draw_circle(c + Vector2(w * 0.30, 10), 8.0, Color(0.05, 0.05, 0.08))
+		draw_circle(c + Vector2(-w * 0.30, 10), 3.5, Color(0.85, 0.88, 0.92))
+		draw_circle(c + Vector2(w * 0.30, 10), 3.5, Color(0.85, 0.88, 0.92))
+
+
 class MapOverlay extends Control:
 	# Нишонаҳо болои харитаи воқеии 3D (аз боло)
 	var hud: MobileHUD
@@ -295,7 +314,7 @@ class MapOverlay extends Control:
 		var am = get_tree().get_first_node_in_group("activity_manager")
 		var act_target: Variant = am.call("get_target_position") if am != null else null
 		if act_target is Vector3:
-			_draw_marker(act_target, Color(0.3, 1.0, 0.95), "📍 GPS", 7.0)
+			_draw_marker(act_target, Color(0.3, 1.0, 0.95), " GPS", 7.0)
 		for shop in get_tree().get_nodes_in_group("shop_markers"):
 			if shop is Node3D:
 				_draw_marker((shop as Node3D).global_position, Color(0.3, 1.0, 0.5), "", 4.0)
@@ -332,6 +351,7 @@ var pause_quality_option: OptionButton
 var crosshair: CrosshairView
 var radar: RadarView
 var speedometer: SpeedometerView
+var car_icon: CarIconView
 var steer_left_held: bool = false
 var steer_right_held: bool = false
 var gas_held: bool = false
@@ -432,13 +452,13 @@ func _update_clock() -> void:
 	var h: float = float(day_night_node.get("current_hour"))
 	var hh: int = int(h) % 24
 	var mm: int = int((h - floorf(h)) * 60.0)
-	var part: String = "🌙"
+	var part: String = ""
 	if hh >= 5 and hh < 11:
-		part = "🌅"
+		part = ""
 	elif hh >= 11 and hh < 17:
-		part = "☀️"
+		part = ""
 	elif hh >= 17 and hh < 20:
-		part = "🌇"
+		part = ""
 	clock_label.text = "%s %02d:%02d" % [part, hh, mm]
 
 func _process(delta: float) -> void:
@@ -507,7 +527,18 @@ func _process(delta: float) -> void:
 		if controls.has("interact"):
 			var use_btn := controls["interact"] as Button
 			use_btn.visible = true
-			use_btn.text = "EXIT" if driving else "USE"
+			if car_icon != null:
+				car_icon.visible = not driving and player.has_method("nearest_vehicle") and player.call("nearest_vehicle") != null
+			if driving:
+				use_btn.text = "EXIT"
+				use_btn.add_theme_font_size_override("font_size", 12)
+			elif player.has_method("nearest_vehicle") and player.call("nearest_vehicle") != null:
+				# Назди мошин: сурати мошин, зер кунӣ — даромада мешинад
+				use_btn.text = ""
+				use_btn.add_theme_font_size_override("font_size", 30)
+			else:
+				use_btn.text = "USE"
+				use_btn.add_theme_font_size_override("font_size", 12)
 	if radar != null:
 		radar.queue_redraw()
 	if map_is_open:
@@ -707,7 +738,7 @@ func _build_hud() -> void:
 	_build_map_modal()
 
 	# Тугмаи таваққуф (барои телефон)
-	var pause_btn: Button = _make_button("⏸", Color(0.08, 0.13, 0.21), Vector2(46.0, 42.0))
+	var pause_btn: Button = _make_button("", Color(0.08, 0.13, 0.21), Vector2(46.0, 42.0))
 	pause_btn.name = "PauseButton"
 	pause_btn.position = Vector2(266.0, 12.0)
 	pause_btn.pressed.connect(toggle_pause)
@@ -725,9 +756,13 @@ func _build_hud() -> void:
 	_add_action_button("cam", "CAM", Color(0.05, 0.07, 0.10), _on_cam_pressed)
 	_add_action_button("brake", "РУЧНИК", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
 	_add_action_button("jump", "JUMP", Color(0.05, 0.07, 0.10), _on_jump)
-	_add_action_button("crouch", "ШИШТАН", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
+	_add_action_button("crouch", "", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
 	_add_action_button("fire", "FIRE", Color(0.73, 0.22, 0.18), _on_fire)
 	_add_action_button("interact", "USE", Color(0.10, 0.48, 0.39), _on_interact)
+	car_icon = CarIconView.new()
+	car_icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	car_icon.visible = false
+	(controls["interact"] as Button).add_child(car_icon)
 	_add_action_button("weapon", "Q", Color(0.05, 0.07, 0.10), _on_weapon_cycle)
 	_add_action_button("map", "MAP", Color(0.05, 0.07, 0.10), toggle_map)
 	_add_action_button("save", "SAVE", Color(0.05, 0.07, 0.10), _on_save_pressed)
@@ -736,11 +771,11 @@ func _build_hud() -> void:
 	_add_drive_button("steer_right", "›", false, func() -> void: steer_right_held = true, func() -> void: steer_right_held = false)
 	_add_drive_button("gas", "▲\nГАЗ", true, func() -> void: gas_held = true, func() -> void: gas_held = false)
 	_add_drive_button("pedal_brake", "▼\nТОРМОЗ", true, func() -> void: pedal_brake_held = true, func() -> void: pedal_brake_held = false)
-	_add_drive_button("lights", "☀ ФАРА", false, func() -> void:
+	_add_drive_button("lights", " ФАРА", false, func() -> void:
 		if is_instance_valid(player) and player.current_vehicle != null:
 			player.current_vehicle.toggle_headlights(), func() -> void: pass)
 
-	shop_prompt_button = _make_button("🛒 ВОРИД ШУДАН БА ДӮКОН [E]", Color(0.12, 0.52, 0.38), Vector2(340.0, 44.0))
+	shop_prompt_button = _make_button(" ВОРИД ШУДАН БА ДӮКОН [E]", Color(0.12, 0.52, 0.38), Vector2(340.0, 44.0))
 	shop_prompt_button.name = "ShopPromptButton"
 	shop_prompt_button.position = Vector2((get_viewport().get_visible_rect().size.x - 340.0) * 0.5, get_viewport().get_visible_rect().size.y - 120.0)
 	shop_prompt_button.visible = false
@@ -842,7 +877,7 @@ func _build_map_modal() -> void:
 	hud_root.add_child(map_modal)
 
 	var title: Label = Label.new()
-	title.text = "🗺️ ХАРИТАИ РАСМИИ ШАҲРИ БОХТАР (BOKHTAR CITY MAP)"
+	title.text = " ХАРИТАИ РАСМИИ ШАҲРИ БОХТАР (BOKHTAR CITY MAP)"
 	title.position = Vector2(35.0, 25.0)
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
@@ -983,7 +1018,7 @@ func set_shop_prompt(active: bool, s_name: String, s_type: int) -> void:
 	if shop_prompt_button != null:
 		shop_prompt_button.visible = active
 		if active:
-			shop_prompt_button.text = "🛒 " + s_name + " [E]"
+			shop_prompt_button.text = " " + s_name + " [E]"
 
 func open_shop() -> void:
 	if shop_modal == null or active_shop_type < 0:
@@ -994,26 +1029,26 @@ func open_shop() -> void:
 
 	var sm: ShopManager = get_tree().get_first_node_in_group("shop_manager") as ShopManager
 	if active_shop_type == 0: # GUN_SHOP
-		_add_shop_item_btn("🔫 30 Тири Пистолет — 50 смн", func(): if sm: sm.buy_gun_item(0))
-		_add_shop_item_btn("🪖 Автомати AK-47 бо 90 тир — 750 смн", func(): if sm: sm.buy_gun_item(1))
-		_add_shop_item_btn("💥 Дробовик бо 25 тир — 450 смн", func(): if sm: sm.buy_gun_item(2))
-		_add_shop_item_btn("🛡️ Бронежилети нав (100% Armor) — 200 смн", func(): if sm: sm.buy_gun_item(3))
-		_add_shop_item_btn("🎯 Снайпер GLB — 1800 смн", func(): if sm: sm.buy_gun_item(4))
-		_add_shop_item_btn("⚡ Энерго-дробовик GLB — 1400 смн", func(): if sm: sm.buy_gun_item(5))
-		_add_shop_item_btn("❄️ Яхкунанда GLB — 1200 смн", func(): if sm: sm.buy_gun_item(6))
-		_add_shop_item_btn("🔆 Рельсотрон GLB — 3000 смн", func(): if sm: sm.buy_gun_item(7))
-		_add_shop_item_btn("💥 Ротари-пулемёт GLB — 2500 смн", func(): if sm: sm.buy_gun_item(8))
+		_add_shop_item_btn(" 30 Тири Пистолет — 50 смн", func(): if sm: sm.buy_gun_item(0))
+		_add_shop_item_btn(" Автомати AK-47 бо 90 тир — 750 смн", func(): if sm: sm.buy_gun_item(1))
+		_add_shop_item_btn(" Дробовик бо 25 тир — 450 смн", func(): if sm: sm.buy_gun_item(2))
+		_add_shop_item_btn(" Бронежилети нав (100% Armor) — 200 смн", func(): if sm: sm.buy_gun_item(3))
+		_add_shop_item_btn(" Снайпер GLB — 1800 смн", func(): if sm: sm.buy_gun_item(4))
+		_add_shop_item_btn(" Энерго-дробовик GLB — 1400 смн", func(): if sm: sm.buy_gun_item(5))
+		_add_shop_item_btn(" Яхкунанда GLB — 1200 смн", func(): if sm: sm.buy_gun_item(6))
+		_add_shop_item_btn(" Рельсотрон GLB — 3000 смн", func(): if sm: sm.buy_gun_item(7))
+		_add_shop_item_btn(" Ротари-пулемёт GLB — 2500 смн", func(): if sm: sm.buy_gun_item(8))
 	elif active_shop_type == 1: # PAY_N_SPRAY
-		_add_shop_item_btn("🚗 Таъмир, рангкунӣ ва тоза кардани ситораҳо — 150 смн", func(): if sm: sm.buy_garage_service())
+		_add_shop_item_btn(" Таъмир, рангкунӣ ва тоза кардани ситораҳо — 150 смн", func(): if sm: sm.buy_garage_service())
 	elif active_shop_type == 2: # FOOD_CHAIKHANA
-		_add_shop_item_btn("🥟 Самбӯсаи варақӣ (+35 Ҷон) — 15 смн", func(): if sm: sm.buy_food_item(0))
-		_add_shop_item_btn("🍛 Оши палави Бохтар (100% Ҷон) — 45 смн", func(): if sm: sm.buy_food_item(1))
-		_add_shop_item_btn("☕ Чойи кабуди ташнагишикан (+20 Броня) — 8 смн", func(): if sm: sm.buy_food_item(2))
+		_add_shop_item_btn(" Самбӯсаи варақӣ (+35 Ҷон) — 15 смн", func(): if sm: sm.buy_food_item(0))
+		_add_shop_item_btn(" Оши палави Бохтар (100% Ҷон) — 45 смн", func(): if sm: sm.buy_food_item(1))
+		_add_shop_item_btn(" Чойи кабуди ташнагишикан (+20 Броня) — 8 смн", func(): if sm: sm.buy_food_item(2))
 	elif active_shop_type == 3: # CAR_DEALERSHIP
 		for entry in ShopManager.VEHICLE_CATALOG:
 			var vehicle_id: String = String(entry["id"])
 			var owned: bool = sm != null and sm.player != null and sm.player.owned_vehicle_ids.has(vehicle_id)
-			var item_text: String = "🚘 %s — %d смн" % [entry["name"], int(entry["price"])]
+			var item_text: String = " %s — %d смн" % [entry["name"], int(entry["price"])]
 			if owned:
 				item_text += " (ХАРИДАНШУДА)"
 			_add_shop_item_btn(item_text, _purchase_vehicle.bind(vehicle_id), not owned)
@@ -1024,7 +1059,7 @@ func open_shop() -> void:
 func _purchase_vehicle(vehicle_id: String) -> void:
 	var shop_manager: ShopManager = get_tree().get_first_node_in_group("shop_manager") as ShopManager
 	if shop_manager != null and shop_manager.buy_vehicle(vehicle_id):
-		show_radio_banner("🚘 МОШИН ХАРИДА ШУД", "Мошини шумо дар паҳлӯятон пайдо шуд.")
+		show_radio_banner(" МОШИН ХАРИДА ШУД", "Мошини шумо дар паҳлӯятон пайдо шуд.")
 	else:
 		show_radio_banner("ХАРИД МУВАФФАҚ НАШУД", "Пули кофӣ надоред ё ин мошин аллакай аз они шумост.")
 	open_shop()
@@ -1068,7 +1103,7 @@ func update_mission_status(m_title: String, time_str: String, reward: int) -> vo
 func show_mission_completed(m_title: String, reward: int) -> void:
 	if notification_banner == null:
 		return
-	notification_title.text = "🏆 ВАЗИФА БО МУВАФФАҚИЯТ ИҶРО ШУД!"
+	notification_title.text = " ВАЗИФА БО МУВАФФАҚИЯТ ИҶРО ШУД!"
 	notification_desc.text = "%s | Гирифта шуд: +%d смн" % [m_title, reward]
 	notification_banner.visible = true
 	banner_timer = 6.0
@@ -1077,7 +1112,7 @@ func show_mission_completed(m_title: String, reward: int) -> void:
 func show_mission_failed(reason: String) -> void:
 	if notification_banner == null:
 		return
-	notification_title.text = "❌ ВАЗИФА НОКОМ ШУД"
+	notification_title.text = " ВАЗИФА НОКОМ ШУД"
 	notification_desc.text = reason
 	notification_banner.visible = true
 	banner_timer = 5.0
@@ -1086,7 +1121,7 @@ func show_mission_failed(reason: String) -> void:
 func show_radio_banner(station_name: String, message: String = "") -> void:
 	if notification_banner == null:
 		return
-	notification_title.text = station_name if not message.is_empty() else "🎵 РАДИОИ МОШИН"
+	notification_title.text = station_name if not message.is_empty() else " РАДИОИ МОШИН"
 	notification_desc.text = message if not message.is_empty() else station_name
 	notification_banner.visible = true
 	banner_timer = 3.5
@@ -1095,7 +1130,7 @@ func show_radio_banner(station_name: String, message: String = "") -> void:
 func show_weather_banner(msg: String) -> void:
 	if notification_banner == null:
 		return
-	notification_title.text = "🌤️ ОБУ ҲАВОИ БОХТАР"
+	notification_title.text = " ОБУ ҲАВОИ БОХТАР"
 	notification_desc.text = msg
 	notification_banner.visible = true
 	banner_timer = 3.0
@@ -1104,7 +1139,7 @@ func show_weather_banner(msg: String) -> void:
 func show_wasted_banner() -> void:
 	if notification_banner == null:
 		return
-	notification_title.text = "💀 WASTED / МУРДЕД"
+	notification_title.text = " WASTED / МУРДЕД"
 	notification_desc.text = "Шуморо ба беморхона бурданд. Хароҷот: 100 смн"
 	notification_banner.visible = true
 	banner_timer = 5.0
@@ -1113,7 +1148,7 @@ func show_wasted_banner() -> void:
 func show_interaction_hint(text: String) -> void:
 	if notification_banner == null or (notification_banner.visible and banner_timer > 1.0):
 		return
-	notification_title.text = "💡 МАСЛИҲАТ"
+	notification_title.text = " МАСЛИҲАТ"
 	notification_desc.text = text
 	notification_banner.visible = true
 	banner_timer = 2.0
@@ -1184,18 +1219,18 @@ func _build_pause_modal() -> void:
 	pause_main_view.name = "PauseMain"
 	pause_main_view.add_theme_constant_override("separation", 10)
 	pause_panel.add_child(pause_main_view)
-	pause_main_view.add_child(_pause_title("⏸ ТАВАҚҚУФ"))
+	pause_main_view.add_child(_pause_title(" ТАВАҚҚУФ"))
 	pause_progress_label = Label.new()
 	pause_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_progress_label.add_theme_font_size_override("font_size", 15)
 	pause_progress_label.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
 	pause_main_view.add_child(pause_progress_label)
-	pause_main_view.add_child(_pause_button("▶  ДАВОМ", Color(0.08, 0.45, 0.34), toggle_pause))
+	pause_main_view.add_child(_pause_button("  ДАВОМ", Color(0.08, 0.45, 0.34), toggle_pause))
 	pause_main_view.add_child(_pause_button("РӮЙХАТИ МИССИЯҲО", Color(0.10, 0.34, 0.58), func() -> void: _show_pause_view("missions")))
-	pause_main_view.add_child(_pause_button("⚙  НАСТРОЙКА", Color(0.22, 0.26, 0.42), func() -> void: _show_pause_view("settings")))
+	pause_main_view.add_child(_pause_button("  НАСТРОЙКА", Color(0.22, 0.26, 0.42), func() -> void: _show_pause_view("settings")))
 	pause_main_view.add_child(_pause_button("САБТ КАРДАН", Color(0.10, 0.36, 0.55), _on_save_pressed))
-	pause_main_view.add_child(_pause_button("🏠  МЕНЮИ АСОСӢ", Color(0.45, 0.30, 0.10), _on_pause_main_menu))
-	pause_main_view.add_child(_pause_button("✖  БАРОМАДАН АЗ БОЗӢ", Color(0.55, 0.16, 0.14), _on_pause_quit))
+	pause_main_view.add_child(_pause_button("  МЕНЮИ АСОСӢ", Color(0.45, 0.30, 0.10), _on_pause_main_menu))
+	pause_main_view.add_child(_pause_button("  БАРОМАДАН АЗ БОЗӢ", Color(0.55, 0.16, 0.14), _on_pause_quit))
 
 	# --- Рӯйхати 100 миссия ---
 	pause_missions_view = VBoxContainer.new()
@@ -1212,14 +1247,14 @@ func _build_pause_modal() -> void:
 	pause_mission_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pause_mission_list.add_theme_constant_override("separation", 3)
 	pause_mission_scroll.add_child(pause_mission_list)
-	pause_missions_view.add_child(_pause_button("◀  БОЗГАШТ", Color(0.22, 0.26, 0.42), func() -> void: _show_pause_view("main")))
+	pause_missions_view.add_child(_pause_button("  БОЗГАШТ", Color(0.22, 0.26, 0.42), func() -> void: _show_pause_view("main")))
 
 	# --- Настройка (ID ва OFFLINE/ONLINE танҳо ҳамин ҷо, дар кунҷ) ---
 	pause_settings_view = VBoxContainer.new()
 	pause_settings_view.name = "PauseSettings"
 	pause_settings_view.add_theme_constant_override("separation", 10)
 	pause_panel.add_child(pause_settings_view)
-	pause_settings_view.add_child(_pause_title("⚙ НАСТРОЙКА", 24))
+	pause_settings_view.add_child(_pause_title(" НАСТРОЙКА", 24))
 	pause_master_slider = _pause_slider(pause_settings_view, "Садои умумӣ:", 0.0, 1.0, float(MainMenu.get_setting("master_volume", 0.8)))
 	pause_sfx_slider = _pause_slider(pause_settings_view, "Садои эффектҳо:", 0.0, 1.0, float(MainMenu.get_setting("sfx_volume", 0.9)))
 	pause_sens_slider = _pause_slider(pause_settings_view, "Ҳассосияти камера:", 0.5, 2.5, float(MainMenu.get_setting("sensitivity", 1.0)))
@@ -1306,7 +1341,7 @@ func _refresh_pause_progress() -> void:
 		return
 	var next_mission: int = _mission_progress()
 	if next_mission > PauseCatalog.TOTAL:
-		pause_progress_label.text = "🏆 100 миссия тамом — миссияҳои беохир"
+		pause_progress_label.text = " 100 миссия тамом — миссияҳои беохир"
 	else:
 		var data: Dictionary = PauseCatalog.get_mission(next_mission)
 		pause_progress_label.text = "Миссияи №%d/100 — %s" % [next_mission, String(data.get("title", ""))]
@@ -1334,7 +1369,7 @@ func _refresh_pause_missions() -> void:
 			row.text = "✓  №%d — %s" % [number, String(data["title"])]
 			row.add_theme_color_override("font_color", Color(0.45, 0.90, 0.50))
 		elif number == next_mission:
-			row.text = "▶  №%d — %s  (ҷӯра: %s)" % [number, String(data["title"]), String(data["giver"])]
+			row.text = "  №%d — %s  (ҷӯра: %s)" % [number, String(data["title"]), String(data["giver"])]
 			row.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25))
 		else:
 			row.text = "•  №%d — %s" % [number, String(data["title"])]
@@ -1408,7 +1443,7 @@ func _on_pause_quit() -> void:
 func show_busted_banner() -> void:
 	if notification_banner == null:
 		return
-	notification_title.text = "🚨 ДАСТГИР ШУДЕД! (BUSTED) 🚨"
+	notification_title.text = " ДАСТГИР ШУДЕД! (BUSTED) "
 	notification_desc.text = "Шумо аз тарафи полис дастгир шудед! Ҷарима: 250 смн"
 	notification_banner.visible = true
 	banner_timer = 5.0

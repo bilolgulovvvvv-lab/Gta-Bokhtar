@@ -146,12 +146,12 @@ func _build_ui() -> void:
 	main_buttons_container.add_theme_constant_override("separation", 12)
 	column.add_child(main_buttons_container)
 
-	_add_menu_button("▶  ОҒОЗИ БОЗӢ (START GAME)", _on_start_pressed)
+	_add_menu_button("  ОҒОЗИ БОЗӢ (START GAME)", _on_start_pressed)
 
-	_add_menu_button("⚙  ТАНЗИМОТ (SETTINGS)", _on_settings_pressed)
-	_add_menu_button("🎮  ИДОРАКУНӢ (CONTROLS)", _on_controls_pressed)
-	_add_menu_button("ℹ  ДАР БОРАИ БОЗӢ (ABOUT)", _on_about_pressed)
-	_add_menu_button("✖  БАРОМАД (EXIT)", _on_exit_pressed)
+	_add_menu_button("  ТАНЗИМОТ (SETTINGS)", _on_settings_pressed)
+	_add_menu_button("  ИДОРАКУНӢ (CONTROLS)", _on_controls_pressed)
+	_add_menu_button("  ДАР БОРАИ БОЗӢ (ABOUT)", _on_about_pressed)
+	_add_menu_button("  БАРОМАД (EXIT)", _on_exit_pressed)
 
 	_build_settings_panel()
 	_build_controls_panel()
@@ -272,7 +272,7 @@ func _build_login_panel() -> void:
 	vbox.add_child(cloud_note)
 
 	var btn_back: Button = Button.new()
-	btn_back.text = "◀  БОЗГАШТ"
+	btn_back.text = "  БОЗГАШТ"
 	btn_back.custom_minimum_size = Vector2(560.0, 56.0)
 	btn_back.add_theme_font_size_override("font_size", 23)
 	btn_back.focus_mode = Control.FOCUS_NONE
@@ -372,7 +372,7 @@ func _build_lobby_panel() -> void:
 	lobby_status.text = "Сервер: адресро навис, хостинг шавад кор мекунад. Дӯст ID-и туро нависад, дар як шаҳр мешавед. Бе сервер: HOST/JOIN дар ҳамон Wi-Fi."
 	vbox.add_child(lobby_status)
 	var back_btn := Button.new()
-	back_btn.text = "◀  БОЗГАШТ"
+	back_btn.text = "  БОЗГАШТ"
 	back_btn.custom_minimum_size = Vector2(620.0, 52.0)
 	back_btn.add_theme_font_size_override("font_size", 23)
 	back_btn.focus_mode = Control.FOCUS_NONE
@@ -642,11 +642,11 @@ func _build_settings_panel() -> void:
 	plate_style.content_margin_left = 8
 	plate_style.content_margin_right = 8
 	plate_preview.add_theme_stylebox_override("normal", plate_style)
-	plate_preview.text = "🇹🇯 " + WorldUtil.format_tajik_plate(plate_edit.text)
+	plate_preview.text = " " + WorldUtil.format_tajik_plate(plate_edit.text)
 	plate_row.add_child(plate_preview)
 	# Ҳангоми навиштан худкор ба формати дуруст мегардад
 	plate_edit.text_changed.connect(func(new_text: String) -> void:
-		plate_preview.text = "🇹🇯 " + WorldUtil.format_tajik_plate(new_text)
+		plate_preview.text = " " + WorldUtil.format_tajik_plate(new_text)
 	)
 	plate_edit.text_submitted.connect(func(new_text: String) -> void:
 		plate_edit.text = WorldUtil.format_tajik_plate(new_text)

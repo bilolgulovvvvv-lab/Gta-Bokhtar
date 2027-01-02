@@ -6,12 +6,12 @@ class_name RadioSystem
 # Системаи радиои мошин бо мавҷҳои миллӣ ва мусиқии шаҳри Бохтар
 
 const STATIONS: Array[Dictionary] = [
-	{ "name": "📻 Радио Бохтар FM", "stream": "res://Audio/Radio/station1-beat.wav", "pitch": 1.0, "volume": 0.0 },
-	{ "name": "📻 Садои Ватан", "stream": "res://Audio/Radio/station2-vatan.wav", "pitch": 1.0, "volume": -3.0 },
-	{ "name": "📻 Хип-Хопи Кӯлобу Бохтар", "stream": "res://Audio/Radio/station3-hiphop.wav", "pitch": 1.0, "volume": -2.0 },
-	{ "name": "📻 Вахш Поп 105.3", "stream": "res://Audio/Radio/station4-pop.wav", "pitch": 1.0, "volume": -3.0 },
-	{ "name": "📻 Бохтар FM Шабона", "stream": "res://Audio/Radio/station1-beat.wav", "pitch": 0.85, "volume": -2.0 },
-	{ "name": "🔇 Радио Хомӯш", "stream": "", "pitch": 1.0, "volume": -80.0 }
+	{ "name": " Радио Бохтар FM", "stream": "res://Audio/Radio/station1-beat.wav", "pitch": 1.0, "volume": 0.0 },
+	{ "name": " Садои Ватан", "stream": "res://Audio/Radio/station2-vatan.wav", "pitch": 1.0, "volume": -3.0 },
+	{ "name": " Хип-Хопи Кӯлобу Бохтар", "stream": "res://Audio/Radio/station3-hiphop.wav", "pitch": 1.0, "volume": -2.0 },
+	{ "name": " Вахш Поп 105.3", "stream": "res://Audio/Radio/station4-pop.wav", "pitch": 1.0, "volume": -3.0 },
+	{ "name": " Бохтар FM Шабона", "stream": "res://Audio/Radio/station1-beat.wav", "pitch": 0.85, "volume": -2.0 },
+	{ "name": " Радио Хомӯш", "stream": "", "pitch": 1.0, "volume": -80.0 }
 ]
 var stream_cache: Dictionary = {}
 

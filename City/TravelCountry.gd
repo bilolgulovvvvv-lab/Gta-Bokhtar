@@ -42,7 +42,7 @@ class TicketBooth:
 		# Назорати сарҳад: бе паспорт ба дигар давлат намешавад
 		if not bool(player.get_meta("has_passport", false)):
 			if hud and hud.has_method("show_radio_banner"):
-				hud.call("show_radio_banner", "🛂 САРҲАД", "Паспорт надори! Аввал аз идораи ҳуҷҷат паспорт гир.")
+				hud.call("show_radio_banner", " САРҲАД", "Паспорт надори! Аввал аз идораи ҳуҷҷат паспорт гир.")
 			return
 		if int(player.get("cash")) < price:
 			if hud and hud.has_method("show_interaction_hint"):
@@ -54,7 +54,7 @@ class TicketBooth:
 		if "velocity" in player:
 			player.set("velocity", Vector3.ZERO)
 		if hud and hud.has_method("show_radio_banner"):
-			hud.call("show_radio_banner", "✈ " + country, "Билет %d сомонӣ. Хуш омадӣ!" % price)
+			hud.call("show_radio_banner", " " + country, "Билет %d сомонӣ. Хуш омадӣ!" % price)
 		SaveManager.save_game(player as PlayerController, null, false)
 
 # Одамон ва мошинҳои Дубай: бозигар дур бошад (дар Бохтар) хомӯш мешаванд,
@@ -81,8 +81,8 @@ func _process(delta: float) -> void:
 
 func _ready() -> void:
 	name = "TravelCountry"
-	_build_airport(AIRPORT_POS, "АЭРОПОРТ БОХТАР", "✈ ДУБАЙ 500 смн", DUBAI + Vector3(0, 1.2, 62), "ДУБАЙ • АМА")
-	_build_airport(DUBAI + Vector3(0, 0, 78), "DUBAI AIRPORT", "✈ БОХТАР 500 смн", AIRPORT_POS + Vector3(0, 1.2, -14), "БОХТАР • ТОҶИКИСТОН")
+	_build_airport(AIRPORT_POS, "АЭРОПОРТ БОХТАР", " ДУБАЙ 500 смн", DUBAI + Vector3(0, 1.2, 62), "ДУБАЙ • АМА")
+	_build_airport(DUBAI + Vector3(0, 0, 78), "DUBAI AIRPORT", " БОХТАР 500 смн", AIRPORT_POS + Vector3(0, 1.2, -14), "БОХТАР • ТОҶИКИСТОН")
 	_build_dubai()
 	print("TRAVEL_COUNTRY ready airport=", AIRPORT_POS, " dubai=", DUBAI)
 

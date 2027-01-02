@@ -32,7 +32,7 @@ static func glass(bg: Color, radius: int = 20) -> StyleBoxFlat:
 const ICONS := {
 	"RUN": "» RUN", "JUMP": "▲ JUMP", "USE": "● USE", "FIRE": "✕ FIRE",
 	"CROUCH": "▼ CROUCH", "MAP": "◆ MAP", "SAVE": "■ SAVE",
-	"START GAME": "▶ START GAME", "OFFLINE": "● OFFLINE", "ONLINE": "◎ ONLINE",
+	"START GAME": " START GAME", "OFFLINE": "● OFFLINE", "ONLINE": "◎ ONLINE",
 }
 
 static func apply(root: Node) -> void:

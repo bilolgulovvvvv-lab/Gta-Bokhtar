@@ -195,7 +195,7 @@ func _build_exterior() -> void:
 		omni.omni_range = 9.0
 		root.add_child(omni)
 	_door(CLUB_POS + Vector3(-4.1, 1.35, 0), Vector3(0.6, 2.7, 2.0),
-		DOOR_IN, "DISCO CLUB 🪩 USE — баромадан", ext_pivot, -1.7)
+		DOOR_IN, "DISCO CLUB  USE — баромадан", ext_pivot, -1.7)
 
 func _build_interior() -> void:
 	var root := Node3D.new()
@@ -374,7 +374,7 @@ func _process(delta: float) -> void:
 			_hint_cooldown = 6.0
 			var hud: Node = get_tree().get_first_node_in_group("mobile_hud")
 			if hud != null and hud.has_method("show_interaction_hint"):
-				var hint: String = "USE — DISCO CLUB даро 🪩" if near_out else "USE — ба кӯча баро"
+				var hint: String = "USE — DISCO CLUB даро " if near_out else "USE — ба кӯча баро"
 				if near_madina:
-					hint = "USE — бо Мадина гап зан 💃"
+					hint = "USE — бо Мадина гап зан "
 				hud.call("show_interaction_hint", hint)
