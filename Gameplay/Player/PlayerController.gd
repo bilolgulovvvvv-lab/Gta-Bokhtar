@@ -414,14 +414,23 @@ func interact() -> void:
 	interaction_queued = true
 
 func nearest_vehicle() -> Node3D:
+	# Кнопкаи мошин танҳо назди мошини саворшаванда: масофа аз
+	# канори кузов (на марказ), фурӯшӣ/вайрон ҳисоб намешавад.
 	var best: Node3D = null
-	var best_dist: float = 5.5
+	var best_dist: float = 3.2
 	for node in get_tree().get_nodes_in_group("drivable"):
 		if node is Node3D:
-			var d: float = (node as Node3D).global_position.distance_to(global_position)
+			if bool(node.get("for_sale")) or bool(node.get("is_destroyed")):
+				continue
+			var car := node as Node3D
+			var local: Vector3 = car.to_local(global_position)
+			var size: Vector3 = car.get("body_size") if "body_size" in car else Vector3(1.8, 1.45, 4.2)
+			var dx: float = maxf(absf(local.x) - size.x * 0.5, 0.0)
+			var dz: float = maxf(absf(local.z) - size.z * 0.5, 0.0)
+			var d: float = sqrt(dx * dx + dz * dz)
 			if d < best_dist:
 				best_dist = d
-				best = node as Node3D
+				best = car
 	return best
 
 func enter_nearest_vehicle() -> bool:

@@ -1237,8 +1237,13 @@ func set_npc_driver(enabled: bool) -> void:
 				node.visible = false
 		# Ронанда нишаста дар дохил: сари ӯ аз бом ҳеҷ гоҳ намебарояд.
 		# Баландӣ аз андозаи воқеии ҳамин мошин гирифта мешавад.
-		var driver_scale: float = 0.84
-		var head_top: float = clampf(body_size.y - 0.16, 1.02, 1.55)
+		# ҚОИДАИ САХТ: сар ҳеҷ вақт аз бом набарояд. Баландӣ аз
+		# AABB-и воқеии ҳамин мошин; бом паст бошад — ронанда
+		# хурдтар/пасттар, боз ҳам нағунҷад — пинҳон (сар нест).
+		var roof_y: float = maxf(body_size.y, 0.55)
+		var head_top: float = roof_y - 0.22
+		var driver_scale: float = clampf(head_top / 1.75, 0.42, 0.84)
+		npc_driver_model.visible = head_top > 0.72
 		npc_driver_model.scale = Vector3.ONE * driver_scale
 		# Пеши мошин +Z, ронанда дар тарафи чап (+X), дар ҷойи нишаст
 		npc_driver_model.position = Vector3(0.38, head_top - 1.75 * driver_scale, -0.25)
@@ -1260,7 +1265,7 @@ func eject_driver(flee: bool) -> void:
 	if parent == null:
 		return
 	parent.add_child(ped)
-	ped.global_position = global_position + global_transform.basis.x * 2.0 + Vector3.UP * 0.4
+	ped.global_position = global_position + global_transform.basis.x * 2.4 + Vector3.UP * 0.4
 	if flee:
 		ped.flee_from(global_position, 9.0)
 

@@ -1773,10 +1773,15 @@ func _create_pedestrians(map_loaded: bool) -> void:
 	for i in range(12):
 		var side_x: float = 21.0 if i % 2 == 0 else 31.0
 		ped_spawns.append(Vector3(side_x + randf_range(-0.8, 0.8), 0.5, -70.0 + float(i) * 8.5))
+	# Дигарон ҳам танҳо дар тротуар (дар роҳ НЕСТ): кӯчаҳои -30/82, канор ±5
 	for i in range(12):
-		var angle: float = TAU * float(i) / 12.0
-		var radius: float = 18.0 + 9.0 * float(i % 5)
-		ped_spawns.append(Vector3(cos(angle) * radius, 0.5, sin(angle) * radius))
+		var vx: float = -30.0 if i % 2 == 0 else 82.0
+		var sx: float = vx + (5.0 if i % 4 < 2 else -5.0)
+		var sz: float = -100.0 + float(i) * 16.0
+		for hz in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
+			if absf(sz - hz) < 5.0:
+				sz = hz + 7.0
+		ped_spawns.append(Vector3(sx, 0.5, sz))
 	for i in range(ped_spawns.size()):
 		var ped: CharacterBody3D = PedestrianScript.new()
 		ped.name = "Pedestrian%d" % i

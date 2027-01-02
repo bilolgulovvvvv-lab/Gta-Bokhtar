@@ -528,7 +528,10 @@ func _process(delta: float) -> void:
 			var use_btn := controls["interact"] as Button
 			use_btn.visible = true
 			if car_icon != null:
-				car_icon.visible = not driving and player.has_method("nearest_vehicle") and player.call("nearest_vehicle") != null
+				var show_car: bool = not driving and player.has_method("nearest_vehicle") and player.call("nearest_vehicle") != null
+				if car_icon.visible != show_car:
+					car_icon.visible = show_car
+					car_icon.queue_redraw()
 			if driving:
 				use_btn.text = "EXIT"
 				use_btn.add_theme_font_size_override("font_size", 12)
