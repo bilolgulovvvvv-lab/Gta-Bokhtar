@@ -14,6 +14,10 @@ const CHARACTER_GLBS: Array[String] = [
 	"res://Gameplay/Pedestrians/delivery_male.glb",
 	"res://Gameplay/Pedestrians/construction_male.glb",
 ]
+const WOMAN_GLBS: Array[String] = [
+	"res://Gameplay/Pedestrians/woman_new_colors.glb",
+	"res://Gameplay/Pedestrians/woman_realistic.glb",
+]
 static var _character_counter: int = 0
 static var _character_cache: Dictionary = {}
 
@@ -27,6 +31,50 @@ static func create_humanoid(
 	force_woman: bool = false
 ) -> Node3D:
 	_character_counter += 1
+	# Занҳои GLB-и Geniye (2027-01-02): чеҳраи занонаи реали, айнан копӣ.
+	# Rig/аниматсия надоранд — бадан ҳангоми роҳ ҷунбиши нарм мекунад.
+	if not is_player and not has_pistol and (force_woman or _character_counter % 3 == 0):
+		var wpath: String = WOMAN_GLBS[_character_counter % WOMAN_GLBS.size()]
+		if not _character_cache.has(wpath):
+			_character_cache[wpath] = load(wpath) if ResourceLoader.exists(wpath) else null
+		var wpacked: PackedScene = _character_cache[wpath] as PackedScene
+		if wpacked != null:
+			var wroot := Node3D.new()
+			wroot.name = "Model"
+			wroot.set_meta("is_woman", true)
+			wroot.set_meta("character_type", wpath.get_file().get_basename())
+			var woman: Node3D = wpacked.instantiate() as Node3D
+			woman.name = "Character"
+			# AABB: баландӣ 1.904, поён -0.954; ба 1.68 м хурд, пой дар y=0
+			var wsc: float = 1.68 / 1.904174
+			woman.scale = Vector3.ONE * wsc
+			woman.position.y = 0.953531 * wsc
+			woman.rotation.y = PI
+			wroot.add_child(woman)
+			var wap := AnimationPlayer.new()
+			wap.name = "AnimationPlayer"
+			wroot.add_child(wap)
+			var wlib := AnimationLibrary.new()
+			for spec in [["idle", 2.0, 0.008, 0.01], ["walk", 0.8, 0.035, 0.045], ["run", 0.55, 0.055, 0.07], ["jump", 0.6, 0.0, 0.0], ["crouch", 0.5, -0.30, 0.0], ["shoot", 0.2, 0.0, 0.0]]:
+				var wa := Animation.new()
+				wa.length = spec[1]
+				wa.loop_mode = Animation.LOOP_LINEAR
+				var pt: int = wa.add_track(Animation.TYPE_POSITION_3D)
+				wa.track_set_path(pt, NodePath("Character"))
+				var base_y: float = woman.position.y
+				wa.track_insert_key(pt, 0.0, Vector3(0, base_y + (spec[2] if spec[0] == "crouch" else 0.0), 0))
+				wa.track_insert_key(pt, wa.length * 0.5, Vector3(0, base_y + spec[2], 0))
+				wa.track_insert_key(pt, wa.length, Vector3(0, base_y + (spec[2] if spec[0] == "crouch" else 0.0), 0))
+				var rt: int = wa.add_track(Animation.TYPE_ROTATION_3D)
+				wa.track_set_path(rt, NodePath("Character"))
+				wa.track_insert_key(rt, 0.0, Quaternion(Vector3.UP, PI) * Quaternion(Vector3.BACK, spec[3]))
+				wa.track_insert_key(rt, wa.length * 0.5, Quaternion(Vector3.UP, PI) * Quaternion(Vector3.BACK, -spec[3]))
+				wa.track_insert_key(rt, wa.length, Quaternion(Vector3.UP, PI) * Quaternion(Vector3.BACK, spec[3]))
+				wlib.add_animation(spec[0], wa)
+			wap.add_animation_library("", wlib)
+			wap.play("idle")
+			print("GLB_WOMAN type=", wpath.get_file(), " total=", _character_counter)
+			return wroot
 	var type_idx: int = 0 if is_player else (_character_counter % CHARACTER_GLBS.size())
 	var path: String = CHARACTER_GLBS[type_idx]
 	if not _character_cache.has(path):
