@@ -186,5 +186,13 @@ func _init() -> void:
 	check(tl.contains("traffic_light.glb") and tl.contains("lens_red"), "real traffic light glb exact lenses")
 	check(tl.contains("GREEN_SECONDS: float = 15.0") and tl.contains("YELLOW_SECONDS: float = 5.0") and tl.contains("RED_SECONDS: float = 10.0"), "traffic timing green15 yellow5 red10")
 	check(not city.contains("RefTrafficLight"), "old ref traffic light replaced everywhere")
+	# HUD ҷудо: мошин танҳо рул/газ/тормоз/ручник/фара/EXIT, пиёда танҳо ҷойстик/давидан/ҷаҳидан/шиштан/USE
+	var hud := src("res://UI/MobileControls/MobileControls.gd")
+	check(hud.contains('["brake", "steer_left", "steer_right", "gas", "pedal_brake", "lights"]'), "hud car only drive buttons")
+	check(hud.contains('["run", "jump", "crouch", "fire", "weapon", "joystick"]'), "hud foot only foot buttons")
+	check(hud.contains('["cam", "map", "save"]') and hud.contains("edit_button.visible = false"), "hud no cam map save layout clutter")
+	check(hud.contains("title_panel.visible = false"), "hud no title panel clutter")
+	check(hud.contains("ШИШТАН") and hud.contains("toggle_headlights"), "hud sit and headlights buttons work")
+	check(hud.contains("queue_jump") and hud.contains("set_mobile_crouch_pressed") and hud.contains("set_mobile_brake_pressed"), "hud jump sit handbrake handlers")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

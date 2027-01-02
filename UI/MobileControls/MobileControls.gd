@@ -483,9 +483,14 @@ func _process(delta: float) -> void:
 		for key in ["run", "jump", "crouch", "fire", "weapon", "joystick"]:
 			if controls.has(key):
 				(controls[key] as Control).visible = not driving
-		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake", "cam", "lights"]:
+		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake", "lights"]:
 			if controls.has(key):
 				(controls[key] as Control).visible = driving
+		for key in ["cam", "map", "save"]:
+			if controls.has(key):
+				(controls[key] as Control).visible = false
+		if edit_button != null:
+			edit_button.visible = false
 		if speedometer != null:
 			speedometer.visible = driving
 			if driving:
@@ -692,6 +697,8 @@ func _build_hud() -> void:
 	hud_root.add_child(title)
 	title_panel.position = Vector2(18.0, 12.0)
 	title_panel.size = Vector2(240.0, 42.0)
+	title_panel.visible = false
+	title.visible = false
 
 	# Панели иттилооти супоришҳо (Notification Banner)
 	_build_notification_banner()
@@ -718,7 +725,7 @@ func _build_hud() -> void:
 	_add_action_button("cam", "CAM", Color(0.05, 0.07, 0.10), _on_cam_pressed)
 	_add_action_button("brake", "РУЧНИК", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
 	_add_action_button("jump", "JUMP", Color(0.05, 0.07, 0.10), _on_jump)
-	_add_action_button("crouch", "CROUCH", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
+	_add_action_button("crouch", "ШИШТАН", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
 	_add_action_button("fire", "FIRE", Color(0.73, 0.22, 0.18), _on_fire)
 	_add_action_button("interact", "USE", Color(0.10, 0.48, 0.39), _on_interact)
 	_add_action_button("weapon", "Q", Color(0.05, 0.07, 0.10), _on_weapon_cycle)
@@ -1496,7 +1503,7 @@ func _add_action_button(key: String, text: String, color: Color, pressed: Callab
 	_add_game_control(key, button)
 
 func _add_drive_button(key: String, text: String, rectangular: bool, pressed: Callable, released: Callable) -> void:
-	var button: Button = _make_button(text, Color(1.0, 1.0, 1.0), BUTTON_SIZE, rectangular, 44 if not rectangular else 26, 0.08)
+	var button: Button = _make_button(text, Color(1.0, 1.0, 1.0), BUTTON_SIZE, rectangular, 18 if key == "lights" else (44 if not rectangular else 26), 0.08)
 	button.custom_minimum_size = Vector2.ZERO
 	button.name = key.capitalize() + "Button"
 	button.visible = false
