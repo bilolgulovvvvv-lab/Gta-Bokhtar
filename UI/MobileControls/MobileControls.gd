@@ -326,6 +326,7 @@ var pause_master_slider: HSlider
 var pause_sfx_slider: HSlider
 var pause_sens_slider: HSlider
 var pause_shadows_check: CheckBox
+var pause_quality_option: OptionButton
 var crosshair: CrosshairView
 var radar: RadarView
 var speedometer: SpeedometerView
@@ -1215,6 +1216,16 @@ func _build_pause_modal() -> void:
 	pause_shadows_check.button_pressed = bool(MainMenu.get_setting("shadows", true))
 	pause_shadows_check.add_theme_font_size_override("font_size", 16)
 	pause_settings_view.add_child(pause_shadows_check)
+	var quality_label := Label.new()
+	quality_label.text = "Сифати графика:"
+	quality_label.add_theme_font_size_override("font_size", 15)
+	pause_settings_view.add_child(quality_label)
+	pause_quality_option = OptionButton.new()
+	pause_quality_option.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_quality_option.add_item("Low — телефони заиф", 0)
+	pause_quality_option.add_item("Medium — пешфарз", 1)
+	pause_quality_option.add_item("High — телефони қавӣ", 2)
+	pause_settings_view.add_child(pause_quality_option)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pause_settings_view.add_child(spacer)
@@ -1263,6 +1274,10 @@ func _show_pause_view(view: String) -> void:
 		pause_sfx_slider.value = float(MainMenu.get_setting("sfx_volume", 0.9))
 		pause_sens_slider.value = float(MainMenu.get_setting("sensitivity", 1.0))
 		pause_shadows_check.button_pressed = bool(MainMenu.get_setting("shadows", true))
+		var saved_quality: String = String(MainMenu.get_setting("graphics_quality", "medium"))
+		pause_quality_option.selected = ["low", "medium", "high"].find(saved_quality)
+		if pause_quality_option.selected < 0:
+			pause_quality_option.selected = 1
 		pause_id_label.text = "ID: %s" % PauseOnline.ensure_id(SaveManager.current_account)
 		pause_mode_label.text = "ONLINE" if PauseOnline.online_mode else "OFFLINE — танҳо"
 	_layout_pause()
@@ -1324,6 +1339,9 @@ func _save_pause_settings() -> void:
 	config.set_value("settings", "sfx_volume", pause_sfx_slider.value)
 	config.set_value("settings", "sensitivity", pause_sens_slider.value)
 	config.set_value("settings", "shadows", pause_shadows_check.button_pressed)
+	var quality: String = ["low", "medium", "high"][pause_quality_option.selected]
+	config.set_value("settings", "graphics_quality", quality)
+	config.set_value("settings", "graphics_ultra", quality != "low")
 	config.save(MainMenu.SETTINGS_PATH)
 	MainMenu.apply_audio_settings()
 	if is_instance_valid(player):
@@ -1331,6 +1349,9 @@ func _save_pause_settings() -> void:
 		player.touch_sensitivity = 0.0045 * pause_sens_slider.value
 	for light in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
 		(light as DirectionalLight3D).shadow_enabled = pause_shadows_check.button_pressed
+	var graphics_quality: GDScript = load("res://City/GraphicsQuality.gd")
+	if graphics_quality != null:
+		graphics_quality.apply_live(get_tree())
 	_show_pause_view("main")
 
 func _layout_pause() -> void:

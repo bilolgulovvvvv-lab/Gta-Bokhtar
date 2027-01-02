@@ -36,6 +36,7 @@ const MilitaryTransportScript: GDScript = preload("res://City/MilitaryTransport.
 const ApartmentInteriorsScript: GDScript = preload("res://City/ApartmentInteriors.gd")
 const AirVehiclesScript: GDScript = preload("res://City/AirVehicles.gd")
 const ElevatorsScript: GDScript = preload("res://City/Elevators.gd")
+const GraphicsQualityScript: GDScript = preload("res://City/GraphicsQuality.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
@@ -481,22 +482,21 @@ func _create_lighting() -> void:
 	sky_material.set_shader_parameter("cloud_noise", cloud_noise)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
-	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.84, 0.90)
 	environment.ambient_light_energy = 0.48
-	# Акси осмон барои фасади шишагии оинагии манораҳо (мисли GTA V);
-	# reflection probe нест — барои телефон сабук мемонад
+	# Инъикос: осмон + ReflectionProbe-и сабук (UPDATE_ONCE, бе соя) —
+	# шишаи бино ва кузови мошин атрофро инъикос мекунанд (SSAO/SSR дар Mobile нест)
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = Color(0.62, 0.78, 0.93)
 	environment.fog_depth_begin = 260.0
 	environment.fog_depth_end = 850.0
-	# Қадами 1-и рӯйхати Geniye (2027-01-01): рӯшноӣ/атмосфера мисли акси реали
-	var ultra: bool = bool(MainMenu.get_setting("graphics_ultra", true))
+	# Low/Medium/High (2027-01-02): пешфарз Medium, телефони заиф гарм нашавад
+	var ultra: bool = GraphicsQualityScript.is_ultra()
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_LINEAR
 	environment.tonemap_exposure = 0.72 if ultra else 1.0
 	environment.tonemap_white = 1.0
@@ -507,22 +507,21 @@ func _create_lighting() -> void:
 	environment.fog_sun_scatter = 0.25
 	environment.fog_density = 0.0012
 	# SSAO/SSR дар Mobile renderer дастгирӣ намешавад (танҳо Forward+);
-	# дар ултра фаъол мемонад, дар телефон худкор гузашта мешавад — лаг нест
-	environment.ssao_enabled = ultra
+	# танҳо High, дар телефон худкор гузашта мешавад — лаг нест
 	environment.ssao_radius = 1.4
 	environment.ssao_intensity = 1.3
 	environment.ssao_power = 1.4
-	environment.ssr_enabled = ultra
 	environment.ssr_max_steps = 48
 	environment.ssr_fade_in = 0.15
 	environment.ssr_fade_out = 2.0
-	environment.glow_enabled = ultra # bloom (амри Geniye)
 	environment.glow_intensity = 0.35
 	environment.glow_strength = 0.9
 	environment.glow_bloom = 0.08
 	environment.glow_hdr_threshold = 0.9
+	GraphicsQualityScript.apply_environment(environment) # bloom/SSAO/SSR/radiance аз preset
 	world_environment.environment = environment
 	add_child(world_environment)
+	GraphicsQualityScript.apply_viewport(get_viewport())
 
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -530,12 +529,12 @@ func _create_lighting() -> void:
 	sun.light_energy = 1.12
 	sun.light_color = Color(1.0, 0.99, 0.96)
 	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
-	sun.directional_shadow_max_distance = 170.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.shadow_blur = 1.3
+	GraphicsQualityScript.apply_sun(sun) # андоза/қабат/масофаи соя аз preset
 	sun.light_angular_distance = 0.6
 	sun.light_specular = 0.65
 	add_child(sun)
+	GraphicsQualityScript.create_probes(self)
+	print("GRAPHICS_PRESET ", GraphicsQualityScript.preset_name())
 
 	var day_night: DayNightCycle = DayNightCycleScript.new()
 	day_night.name = "DayNightCycle"

@@ -17,7 +17,7 @@ var master_slider: HSlider
 var sfx_slider: HSlider
 var sens_slider: HSlider
 var shadows_check: CheckBox
-var ultra_check: CheckBox
+var quality_option: OptionButton
 var cam_dist_slider: HSlider
 var cam_fov_slider: HSlider
 var fps_check: CheckBox
@@ -56,7 +56,9 @@ func _save_settings() -> void:
 	config.set_value("settings", "sfx_volume", sfx_slider.value)
 	config.set_value("settings", "sensitivity", sens_slider.value)
 	config.set_value("settings", "shadows", shadows_check.button_pressed)
-	config.set_value("settings", "graphics_ultra", ultra_check.button_pressed)
+	var quality: String = ["low", "medium", "high"][quality_option.selected]
+	config.set_value("settings", "graphics_quality", quality)
+	config.set_value("settings", "graphics_ultra", quality != "low")
 	config.set_value("settings", "camera_distance", cam_dist_slider.value)
 	config.set_value("settings", "camera_fov", cam_fov_slider.value)
 	config.set_value("settings", "show_fps", fps_check.button_pressed)
@@ -571,10 +573,18 @@ func _build_settings_panel() -> void:
 	shadows_check.text = "Сояҳои воқеии 3D (Shadows On/Off)"
 	shadows_check.button_pressed = bool(get_setting("shadows", true))
 	vbox.add_child(shadows_check)
-	ultra_check = CheckBox.new()
-	ultra_check.text = "Графикаи ултра реали (ACES, bloom, PBR)"
-	ultra_check.button_pressed = bool(get_setting("graphics_ultra", true))
-	vbox.add_child(ultra_check)
+	var lbl_quality: Label = Label.new()
+	lbl_quality.text = "Сифати графика (Graphics Quality):"
+	vbox.add_child(lbl_quality)
+	quality_option = OptionButton.new()
+	quality_option.add_item("Low — телефони заиф (соя 1024, бе bloom)", 0)
+	quality_option.add_item("Medium — пешфарз (соя 2048, инъикос)", 1)
+	quality_option.add_item("High — телефони қавӣ (соя 4096, bloom)", 2)
+	var saved_quality: String = String(get_setting("graphics_quality", "medium"))
+	quality_option.selected = maxi(["low", "medium", "high"].find(saved_quality), 0)
+	if saved_quality not in ["low", "medium", "high"]:
+		quality_option.selected = 1
+	vbox.add_child(quality_option)
 
 	# Камера (Gameplay/Camera/CameraRig.gd)
 	var lbl_cd: Label = Label.new()
