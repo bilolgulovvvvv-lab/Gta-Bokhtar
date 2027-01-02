@@ -178,8 +178,8 @@ func _update_sun_and_sky() -> void:
 		var is_dusk: bool = current_hour >= 18.0 and current_hour <= 19.5
 
 		if is_night:
-			sun.light_color = Color(0.25, 0.35, 0.60)
-			sun.light_energy = 0.12
+			sun.light_color = Color(0.45, 0.55, 0.78)
+			sun.light_energy = 0.35 # шаб камтаракак равшантар
 		elif is_dawn:
 			var t: float = (current_hour - 5.5) / 2.0
 			sun.light_color = Color(1.0, 0.65, 0.40).lerp(Color(1.0, 0.95, 0.85), t)
@@ -201,9 +201,9 @@ func _update_sun_and_sky() -> void:
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		if is_night:
-			env.ambient_light_color = Color(0.12, 0.16, 0.24)
-			env.ambient_light_energy = 0.22 # шаб/майдон хеле торик не
-			env.fog_light_color = Color(0.05, 0.07, 0.14)
+			env.ambient_light_color = Color(0.35, 0.42, 0.58)
+			env.ambient_light_energy = 0.85 # шаб камтаракак равшантар, рӯз бетағйир
+			env.fog_light_color = Color(0.14, 0.18, 0.28)
 		else:
 			env.ambient_light_color = Color(0.70, 0.78, 0.88)
 			env.ambient_light_energy = 0.30 # GTA dark
@@ -224,9 +224,9 @@ func _update_sky_palette() -> void:
 	var day_t: float = clampf(elev * 1.5 + 0.30, 0.0, 1.0) if elev > -0.18 else 0.0
 	var dusk_t: float = clampf(1.0 - absf(elev) * 3.0, 0.0, 1.0) * (1.0 if elev > -0.25 else 0.0)
 	# рӯз: кабуди мулоими GTA V, уфуқи равшану туманнок; шом норанҷӣ; шаб торик
-	var top: Color = Color(0.015, 0.03, 0.08).lerp(Color(0.16, 0.38, 0.70), day_t)
+	var top: Color = Color(0.06, 0.10, 0.20).lerp(Color(0.16, 0.38, 0.70), day_t)
 	top = top.lerp(Color(0.25, 0.32, 0.55), dusk_t * 0.6)
-	var horizon: Color = Color(0.05, 0.07, 0.13).lerp(Color(0.60, 0.71, 0.82), day_t)
+	var horizon: Color = Color(0.16, 0.20, 0.30).lerp(Color(0.60, 0.71, 0.82), day_t)
 	horizon = horizon.lerp(Color(1.0, 0.58, 0.30), dusk_t * 0.85)
 	var cloud_shade: Color = Color(0.08, 0.09, 0.13).lerp(Color(0.68, 0.72, 0.80), day_t)
 	cloud_shade = cloud_shade.lerp(Color(0.85, 0.45, 0.35), dusk_t * 0.7)
@@ -241,8 +241,8 @@ func _update_sky_palette() -> void:
 	sky_material.set_shader_parameter("ground_color", horizon.darkened(0.45))
 	sky_material.set_shader_parameter("cloud_shade", cloud_shade)
 	sky_material.set_shader_parameter("cloud_coverage", coverage)
-	sky_material.set_shader_parameter("cloud_brightness", lerpf(0.06, 1.0, day_t) + dusk_t * 0.25)
-	sky_material.set_shader_parameter("energy", lerpf(0.25, 1.0, day_t) + dusk_t * 0.5)
+	sky_material.set_shader_parameter("cloud_brightness", lerpf(0.12, 1.0, day_t) + dusk_t * 0.25)
+	sky_material.set_shader_parameter("energy", lerpf(0.38, 1.0, day_t) + dusk_t * 0.5)
 
 
 func toggle_weather() -> void:

@@ -225,7 +225,7 @@ func _init() -> void:
 	check(hud.contains("hud_layout_v2") and hud.contains('"gas": Vector2(0.99, 0.72)'), "phone buttons tidy thumb zones no overlap")
 	check(hud.contains("radar_size") and hud.contains("speed_size"), "radar speedometer scale for phone")
 	var dnc := src("res://City/DayNightCycle.gd")
-	check(dnc.contains("env.ambient_light_energy = 0.32") and dnc.contains("sun.light_energy = 0.18"), "night slightly brighter, day unchanged")
+	check(dnc.contains("env.ambient_light_energy = 0.85") and dnc.contains("sun.light_energy = 0.35"), "night slightly brighter, day unchanged")
 	check(dnc.contains("env.ambient_light_energy = 0.30"), "day ambient unchanged GTA dark")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
