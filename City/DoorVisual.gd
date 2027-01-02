@@ -51,6 +51,11 @@ static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> 
 	parent.add_child(mi)
 	return mi
 
+const DOOR_GLB := "res://City/Objects/door.glb"
+# Андозаи аслии GLB-и Geniye: 0.897 x 1.887 x 0.155 м, марказ дар 0
+const GLB_W := 0.897
+const GLB_H := 1.887
+
 # body: StaticBody3D дар ҷойи дар, рӯ ба +Z. Бармегардонад pivot-и панел.
 static func build(body: Node3D, w: float, h: float, exterior: bool) -> Node3D:
 	var wood := _mat(_wood(), 0.55)
@@ -89,6 +94,19 @@ static func build(body: Node3D, w: float, h: float, exterior: bool) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.position = Vector3(-w * 0.5, 0.0, 0.02)
 	body.add_child(pivot)
+	# Дари реалии GLB-и Geniye айнан: материал/ранг бетағйир,
+	# пӯшида мемонад, танҳо бо USE дар петля кушода мешавад.
+	if ResourceLoader.exists(DOOR_GLB):
+		var packed: PackedScene = load(DOOR_GLB)
+		if packed != null:
+			var door: Node3D = packed.instantiate()
+			door.name = "RealDoorGLB"
+			door.position = Vector3(w * 0.5, h * 0.5, 0.0)
+			door.scale = Vector3(w / GLB_W, h / GLB_H, 1.0)
+			pivot.add_child(door)
+			for n in door.find_children("*", "MeshInstance3D", true, false):
+				(n as MeshInstance3D).visibility_range_end = 220.0
+			return pivot
 	_box(pivot, Vector3(w, h, 0.09), Vector3(w * 0.5, h * 0.5, 0.0), wood)
 	# 4 панели барҷаста бо ҳошия
 	var rows := [0.78, 0.52, 0.30, 0.13]
