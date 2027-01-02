@@ -86,6 +86,43 @@ func _ready() -> void:
 	_build_dubai()
 	print("TRAVEL_COUNTRY ready airport=", AIRPORT_POS, " dubai=", DUBAI)
 
+var _ref_mat_cache: Dictionary = {}
+
+# МУСТАҚИМ КОПӢ аз ref_city.glb-и Geniye, мисли Бохтар (CityWorld):
+# роҳ=Asphalt, тротуар=Paving-и худи GLB бо текстураи аслӣ.
+# Ранги ҳамвори сафед нест — тротуари Дубай дигар сафедтар намешавад.
+func _ref_mat(node_name: String, tile_m: float) -> Material:
+	if _ref_mat_cache.has(node_name):
+		return _ref_mat_cache[node_name]
+	var result: Material = null
+	if ResourceLoader.exists("res://City/ref_city.glb"):
+		var packed: PackedScene = load("res://City/ref_city.glb")
+		if packed != null:
+			var template: Node = packed.instantiate()
+			var src: MeshInstance3D = template.find_child(node_name, true, false) as MeshInstance3D
+			if src != null and src.mesh != null and src.mesh.get_surface_count() > 0:
+				var mat: Material = src.mesh.surface_get_material(0)
+				if mat is BaseMaterial3D:
+					var copy := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					copy.uv1_triplanar = true
+					copy.uv1_world_triplanar = true
+					copy.uv1_scale = Vector3.ONE / tile_m
+					copy.texture_repeat = 1
+					copy.metallic = 0.0
+					copy.metallic_specular = 0.25
+					# Ҳамон торикии Бохтар: Paving дар офтоб сафед насӯзад
+					if node_name == "Sidewalks":
+						copy.albedo_color = Color(0.52, 0.52, 0.50)
+					elif node_name == "Lane_lines":
+						copy.albedo_color = Color(0.54, 0.54, 0.52)
+					result = copy
+			template.free()
+	if result == null:
+		result = _mat(Color(0.35, 0.35, 0.36), 0.95)
+	_ref_mat_cache[node_name] = result
+	print("DUBAI_REF_MATERIAL_COPY ", node_name)
+	return result
+
 func _mat(c: Color, rough := 0.85, emis := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
@@ -247,15 +284,17 @@ func _build_dubai() -> void:
 	var root := Node3D.new()
 	root.position = DUBAI
 	add_child(root)
-	# Замин сангфарш — ҷойи холӣ/алаф нест
-	_box(root, Vector3(0, 0.04, 0), Vector3(190, 0.08, 190), _mat(Color(0.62, 0.58, 0.50), 0.95))
+	# Замин сангфарш — ҷойи холӣ/алаф нест; материал аз GLB-и намуна
+	var paving_mat := _ref_mat("Sidewalks", 4.0)
+	var asphalt_mat := _ref_mat("Road", 8.0)
+	_box(root, Vector3(0, 0.04, 0), Vector3(190, 0.08, 190), paving_mat)
 	# Шабакаи роҳ мисли намуна: 3 x 3, асфалт/тротуар/хат/зебра
 	for gx in [-56.0, 0.0, 56.0]:
-		_box(root, Vector3(gx, 0.10, 0), Vector3(14, 0.12, 180), _mat(Color(0.09, 0.09, 0.11), 0.95))
-		_box(root, Vector3(gx - 8.5, 0.12, 0), Vector3(3, 0.14, 180), _mat(Color(0.70, 0.68, 0.64)))
-		_box(root, Vector3(gx + 8.5, 0.12, 0), Vector3(3, 0.14, 180), _mat(Color(0.70, 0.68, 0.64)))
+		_box(root, Vector3(gx, 0.10, 0), Vector3(14, 0.12, 180), asphalt_mat)
+		_box(root, Vector3(gx - 8.5, 0.12, 0), Vector3(3, 0.14, 180), paving_mat)
+		_box(root, Vector3(gx + 8.5, 0.12, 0), Vector3(3, 0.14, 180), paving_mat)
 	for gz in [-56.0, 0.0, 56.0]:
-		_box(root, Vector3(0, 0.11, gz), Vector3(180, 0.12, 14), _mat(Color(0.09, 0.09, 0.11), 0.95))
+		_box(root, Vector3(0, 0.11, gz), Vector3(180, 0.12, 14), asphalt_mat)
 	for gx in [-56.0, 0.0, 56.0]:
 		for gz in [-56.0, 0.0, 56.0]:
 			for s in [-1.0, 1.0]:
@@ -264,7 +303,7 @@ func _build_dubai() -> void:
 				tl.set("phase_offset", 0.0)
 				add_child(tl)
 			for i in range(5):
-				_box(root, Vector3(gx - 5.0 + float(i) * 2.5, 0.18, gz + 9.5), Vector3(1.4, 0.04, 3.2), _mat(Color(1, 1, 1)))
+				_box(root, Vector3(gx - 5.0 + float(i) * 2.5, 0.18, gz + 9.5), Vector3(1.4, 0.04, 3.2), _ref_mat("Lane_lines", 1.0))
 	# Қаторҳои бино подряд дар кварталҳо, лавҳаҳои дигар давлат
 	var signs: Array[String] = ["DUBAI MALL", "HOTEL", "CAFE", "BANK", "MARKET", "TOWER"]
 	var idx := 0

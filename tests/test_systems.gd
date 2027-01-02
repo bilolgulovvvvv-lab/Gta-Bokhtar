@@ -87,6 +87,7 @@ func _init() -> void:
 	var travel := src("res://City/TravelCountry.gd")
 	check(travel.contains("DubaiPedestrian") and travel.contains("home_area"), "dubai pedestrians on sidewalks")
 	check(travel.contains("DubaiTraffic") and travel.contains("Road_Asphalt_Dubai"), "dubai traffic cars and road collision")
+	check(travel.contains("DUBAI_REF_MATERIAL_COPY") and not travel.contains("0.70, 0.68, 0.64"), "dubai sidewalk copied ref paving not plain white")
 	# Ҳама дарахт палма + бинои сталинӣ дар ҷойҳои зебо
 	var real_glb := src("res://City/RealGlb.gd")
 	check(real_glb.contains("ALL_PALMS") and real_glb.contains("MultiMesh"), "all trees replaced with palm multimesh")
@@ -223,5 +224,8 @@ func _init() -> void:
 	check(veh.contains("spot_range = 34.0") and veh.contains("near_cam"), "headlight cone on road, culled far for phone")
 	check(hud.contains("hud_layout_v2") and hud.contains('"gas": Vector2(0.99, 0.72)'), "phone buttons tidy thumb zones no overlap")
 	check(hud.contains("radar_size") and hud.contains("speed_size"), "radar speedometer scale for phone")
+	var dnc := src("res://City/DayNightCycle.gd")
+	check(dnc.contains("env.ambient_light_energy = 0.32") and dnc.contains("sun.light_energy = 0.18"), "night slightly brighter, day unchanged")
+	check(dnc.contains("env.ambient_light_energy = 0.30"), "day ambient unchanged GTA dark")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
