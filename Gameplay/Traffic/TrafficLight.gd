@@ -3,7 +3,7 @@ class_name TrafficLight
 
 # GTA-BOKHTAR
 # Gameplay/Traffic/TrafficLight.gd
-# Светофор: сабз 6с -> зард 2с -> сурх 8с (кундаланг баръакс, зард якҷоя не)
+# Светофори реалии GLB-и Geniye: сабз 15с -> зард 5с -> сурх 10с (давр 30с)
 
 @export var phase_offset: float = 0.0
 
@@ -26,12 +26,16 @@ func _process(delta: float) -> void:
 	timer += delta
 	_update_state()
 
+const GREEN_SECONDS: float = 15.0
+const YELLOW_SECONDS: float = 5.0
+const RED_SECONDS: float = 10.0
+
 func _update_state() -> void:
-	var t: float = fposmod(timer, 16.0)
+	var t: float = fposmod(timer, GREEN_SECONDS + YELLOW_SECONDS + RED_SECONDS)
 	var new_state: String = "green"
-	if t >= 6.0 and t < 8.0:
+	if t >= GREEN_SECONDS and t < GREEN_SECONDS + YELLOW_SECONDS:
 		new_state = "yellow"
-	elif t >= 8.0:
+	elif t >= GREEN_SECONDS + YELLOW_SECONDS:
 		new_state = "red"
 	if new_state != state or red_mesh == null:
 		state = new_state
@@ -40,9 +44,23 @@ func _update_state() -> void:
 func _apply_colors() -> void:
 	if red_mesh == null:
 		return
-	red_mesh.material_override = _lamp_material(Color(1.0, 0.1, 0.1), state == "red")
-	yellow_mesh.material_override = _lamp_material(Color(1.0, 0.8, 0.1), state == "yellow")
-	green_mesh.material_override = _lamp_material(Color(0.1, 1.0, 0.3), state == "green")
+	_set_lens(red_mesh, Color(1.0, 0.08, 0.05), state == "red")
+	_set_lens(yellow_mesh, Color(1.0, 0.72, 0.08), state == "yellow")
+	_set_lens(green_mesh, Color(0.08, 0.95, 0.30), state == "green")
+
+func _set_lens(mesh: MeshInstance3D, color: Color, on: bool) -> void:
+	if mesh == null:
+		return
+	var mat := mesh.material_override as StandardMaterial3D
+	if mat == null:
+		mat = _lamp_material(color, on)
+		mesh.material_override = mat
+		return
+	mat.albedo_color = color if on else color.darkened(0.72)
+	mat.emission_enabled = on
+	if on:
+		mat.emission = color
+		mat.emission_energy_multiplier = 3.0
 
 func _lamp_material(color: Color, on: bool) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
@@ -54,6 +72,36 @@ func _lamp_material(color: Color, on: bool) -> StandardMaterial3D:
 	return material
 
 func _build() -> void:
+	# GLB-и реалии Geniye айнан: корпус + линзаҳои ҷудои сурх/зард/сабз
+	if ResourceLoader.exists("res://City/Objects/traffic_light.glb"):
+		var packed: PackedScene = load("res://City/Objects/traffic_light.glb")
+		if packed != null:
+			var inst: Node = packed.instantiate()
+			inst.name = "TrafficLightGLB"
+			(inst as Node3D).scale = Vector3(1.15, 1.15, 1.15) # баландӣ ~4.0 м, поён ба замин
+			add_child(inst)
+			for node in inst.find_children("*", "MeshInstance3D", true, false):
+				var mi := node as MeshInstance3D
+				mi.visibility_range_end = 300.0
+				var n: String = String(mi.name).to_lower()
+				if n.contains("lens_red"):
+					red_mesh = mi
+				elif n.contains("lens_yellow"):
+					yellow_mesh = mi
+				elif n.contains("lens_green"):
+					green_mesh = mi
+				# Материали линза ҷудо шавад, то ҳар светофор ранги худро дошта бошад
+				if n.contains("lens_") and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+					var src: Material = mi.mesh.surface_get_material(0)
+					if src != null:
+						mi.material_override = src.duplicate()
+			if red_mesh != null and yellow_mesh != null and green_mesh != null:
+				return
+			inst.queue_free()
+			red_mesh = null
+			yellow_mesh = null
+			green_mesh = null
+	# Fallback танҳо агар GLB дар телефон набошад (binary git push лозим)
 	var pole: MeshInstance3D = MeshInstance3D.new()
 	pole.name = "Pole"
 	var pole_mesh: CylinderMesh = CylinderMesh.new()

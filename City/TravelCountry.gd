@@ -261,7 +261,7 @@ func _build_dubai() -> void:
 			for s in [-1.0, 1.0]:
 				var tl: Node3D = TrafficLightScript.new()
 				tl.position = DUBAI + Vector3(gx + 8.5 * s, 0, gz + 8.5)
-				tl.set("phase_offset", 0.0 if s > 0.0 else 8.0)
+				tl.set("phase_offset", 0.0)
 				add_child(tl)
 			for i in range(5):
 				_box(root, Vector3(gx - 5.0 + float(i) * 2.5, 0.18, gz + 9.5), Vector3(1.4, 0.04, 3.2), _mat(Color(1, 1, 1)))

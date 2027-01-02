@@ -1648,11 +1648,11 @@ func _create_traffic_lights(map_loaded: bool) -> void:
 		for ci in range(GRID_HORIZONTAL_Z.size()):
 			var vx: float = GRID_VERTICAL_X[vi]
 			var cz: float = GRID_HORIZONTAL_Z[ci]
-			var base_phase: float = float((vi + ci) % 4) * 4.0
+			var base_phase: float = float((vi + ci) % 4) * 7.5
 			spots.append([Vector3(vx - 4.2, 0.0, cz + 5.0), PI, base_phase])
 			spots.append([Vector3(vx + 4.2, 0.0, cz - 5.0), 0.0, base_phase])
-			spots.append([Vector3(vx - 5.0, 0.0, cz - 4.2), -PI * 0.5, base_phase + 8.0])
-			spots.append([Vector3(vx + 5.0, 0.0, cz + 4.2), PI * 0.5, base_phase + 8.0])
+			spots.append([Vector3(vx - 5.0, 0.0, cz - 4.2), -PI * 0.5, base_phase])
+			spots.append([Vector3(vx + 5.0, 0.0, cz + 4.2), PI * 0.5, base_phase])
 	print("TRAFFIC_LIGHTS total ", spots.size())
 	for i in range(spots.size()):
 		var light: Node3D = TrafficLightScript.new()
@@ -1753,36 +1753,7 @@ func _create_ref_street_copy(map_loaded: bool) -> void:
 				lamps += 1
 				flip = -flip
 				z2 += 28.0
-	# Светофорҳои GLB: корпус иваз, чароғҳои сурх/зард/сабзи мо мемонанд
-	var lights_done: int = 0
-	if traffic_src != null:
-		for light in get_tree().get_nodes_in_group("traffic_lights"):
-			for child in light.get_children():
-				if child.name in ["Pole", "Head"] or child is MeshInstance3D and (child as MeshInstance3D).mesh is BoxMesh:
-					(child as Node3D).visible = false
-			var gi := traffic_src.duplicate() as MeshInstance3D
-			gi.name = "RefTrafficLight"
-			gi.transform = Transform3D.IDENTITY
-			# Сар GLB: x 3.2..3.6, y 4.75..5.85, панелҳо дар рӯи -Z
-			# (марказ x=3.40, y=5.68/5.36/5.04). Гардиш PI: сар ба
-			# тарафи роҳ (-X маҳаллӣ) ва рӯяш ба ронанда (+Z).
-			# Кӯчаи кундаланг: роҳ +X маҳаллӣ аст — оина (scale.x<0).
-			var vertical: bool = absf(sin(light.rotation.y)) < 0.5
-			gi.scale = Vector3(0.8 if vertical else -0.8, 0.8, 0.8)
-			gi.rotation.y = PI
-			gi.position = Vector3(0, 0, 0)
-			gi.visibility_range_end = 300.0
-			light.add_child(gi)
-			# Чароғҳои коркунанда аниқ болои панелҳои сари GLB,
-			# на болои сутун (нуқтаи сурхи болои сутун ҳамин буд)
-			var head_x: float = -2.72 if vertical else 2.72
-			var lamp_y := {"Red": 4.54, "Yellow": 4.29, "Green": 4.03}
-			for lamp_name in lamp_y:
-				var lamp := light.get_node_or_null(lamp_name) as MeshInstance3D
-				if lamp != null:
-					lamp.position = Vector3(head_x, lamp_y[lamp_name], 0.16)
-					lamp.scale = Vector3(0.8, 0.8, 0.8)
-			lights_done += 1
+	var lights_done: int = get_tree().get_nodes_in_group("traffic_lights").size() # светофори GLB-и Geniye дар TrafficLight.gd
 	template.free()
 	print("REF_STREET_COPY trees ", trees, " lamps ", lamps, " traffic ", lights_done)
 
