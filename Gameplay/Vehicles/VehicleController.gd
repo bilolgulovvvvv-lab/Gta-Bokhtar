@@ -68,6 +68,9 @@ var headlights: Array[SpotLight3D] = []
 var headlight_lens_mat: StandardMaterial3D
 var taillight_mat: StandardMaterial3D
 var brake_lights_on: bool = false
+var indicator_left_mat: StandardMaterial3D
+var indicator_right_mat: StandardMaterial3D
+var indicator_timer: float = 0.0
 var headlights_manual: bool = false # тугмаи ФАРА дар HUD
 var night_check_timer: float = 0.0
 
@@ -124,7 +127,7 @@ func _create_traffic_sensors() -> void:
 	obstacle_raycast = RayCast3D.new()
 	obstacle_raycast.name = "FrontObstacleRay"
 	obstacle_raycast.position = Vector3(0.0, 0.5, 2.2)
-	obstacle_raycast.target_position = Vector3(0.0, 0.0, 8.5)
+	obstacle_raycast.target_position = Vector3(0.0, 0.0, 14.0) # дуртар мебинад: дар суръат ҳам сари вақт тормоз
 	obstacle_raycast.enabled = true
 	add_child(obstacle_raycast)
 
@@ -154,6 +157,7 @@ func _physics_process(delta: float) -> void:
 		return
 	last_speed = linear_velocity.length()
 	_update_brake_lights()
+	_update_indicators(delta)
 	if not job_lights.is_empty():
 		_update_job_lights(delta)
 	if not is_controlled:
@@ -246,6 +250,28 @@ func set_mobile_jump_pressed(value: bool) -> void:
 	if value and is_controlled:
 		exit_vehicle()
 
+func _indicator_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.45, 0.22, 0.02)
+	m.roughness = 0.3
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.55, 0.05)
+	m.emission_energy_multiplier = 0.15
+	return m
+
+func _update_indicators(delta: float) -> void:
+	if indicator_left_mat == null:
+		return
+	indicator_timer += delta
+	var side: float = 0.0
+	if not is_controlled and ai_traffic_enabled and has_npc_driver:
+		side = traffic_turn_sign
+	elif is_controlled and absf(steering) > 0.22 and linear_velocity.length() > 2.0:
+		side = 1.0 if steering > 0.0 else -1.0
+	var blink_on: bool = side != 0.0 and fposmod(indicator_timer, 0.9) < 0.45
+	indicator_left_mat.emission_energy_multiplier = 2.6 if (blink_on and side > 0.0) else 0.15
+	indicator_right_mat.emission_energy_multiplier = 2.6 if (blink_on and side < 0.0) else 0.15
+
 func _red_light_ahead() -> bool:
 	var forward: Vector3 = global_transform.basis.z
 	forward.y = 0.0
@@ -259,71 +285,90 @@ func _red_light_ahead() -> bool:
 		var light_state: String = String(light.get("state"))
 		if light_state != "red" and light_state != "yellow":
 			continue
-		# Танҳо светофоре, ки рӯяш ба мошин аст (самти мошин) — на кундаланг
 		var light_forward: Vector3 = light.global_transform.basis.z
 		light_forward.y = 0.0
 		if light_forward.length() < 0.01 or forward.dot(light_forward.normalized()) > -0.7:
 			continue
 		var to_light: Vector3 = light.global_position - global_position
 		to_light.y = 0.0
-		var dist: float = to_light.length()
 		var ahead: float = forward.dot(to_light)
 		var side: float = absf(forward.cross(to_light).y)
-		# Сурх: ҳамеша ист; зард: агар ҳоло дур бошӣ ист, наздик бошӣ гузар
-		if ahead > 6.5 and dist < 26.0 and side < 6.0 and (light_state == "red" or ahead > 11.0):
+		# Сурх 10с: пеши хати ист меистад; аллакай ба чорроҳа даромада бошад
+		# (ahead хурд) дар мобайн намеистад. Зард 5с: дур бошӣ ист, наздик гузар.
+		if ahead > 6.0 and ahead < 30.0 and side < 5.0 and (light_state == "red" or ahead > 14.0):
 			return true
 	return false
 
+# Масофа то наздиктарин монеа дар пеш: мошин, пиёдагард ё бозигар.
+# Пиёда дар зебра/роҳ бошад ҳам мебинад ва роҳ медиҳад.
+func _hazard_gap() -> float:
+	var forward: Vector3 = global_transform.basis.z
+	forward.y = 0.0
+	if forward.length() < 0.01:
+		return 999.0
+	forward = forward.normalized()
+	var gap: float = 999.0
+	for group_name in ["drivable", "pedestrians", "player"]:
+		for node in get_tree().get_nodes_in_group(group_name):
+			if node == self or not (node is Node3D):
+				continue
+			var to_obj: Vector3 = (node as Node3D).global_position - global_position
+			to_obj.y = 0.0
+			var ahead: float = forward.dot(to_obj)
+			if ahead < 2.0 or ahead > 30.0:
+				continue
+			var side: float = absf(forward.cross(to_obj).y)
+			var width: float = 2.3 if group_name == "drivable" else 1.7
+			if side < width:
+				gap = minf(gap, ahead)
+	if obstacle_raycast != null and obstacle_raycast.is_colliding():
+		var hit: Vector3 = obstacle_raycast.get_collision_point() - global_position
+		hit.y = 0.0
+		var ray_ahead: float = forward.dot(hit)
+		if ray_ahead > 1.0:
+			gap = minf(gap, ray_ahead + 2.0)
+	return gap
+
 func _process_traffic_ai(delta: float) -> void:
-	# Мошини истода «хоб» меравад; ронанда онро бедор мекунад
 	if sleeping:
 		sleeping = false
 	var speed: float = linear_velocity.length()
+	road_check_timer -= delta
+	if road_check_timer <= 0.0:
+		road_check_timer = 0.15
+		_update_road_steering(speed)
+	steering = move_toward(steering, road_steer_target, 1.6 * delta)
+	# Суръати хоста: шаҳрӣ, дар гардиш ва берун аз роҳ оҳиста
+	var desired: float = traffic_speed_target
+	if absf(road_steer_target) > 0.18 or traffic_turn_sign != 0.0:
+		desired = minf(desired, 5.0)
+	if off_road_time > 0.5:
+		desired = minf(desired, 4.0)
+	# Фосилаи бехатар: ҳар қадар тез, ҳамон қадар дуртар аз мошини пеш
+	var gap: float = _hazard_gap()
+	follow_gap = gap
+	var safe_gap: float = 7.5 + speed * 0.85
+	if gap < safe_gap:
+		desired = minf(desired, maxf(0.0, (gap - 6.0) * 0.55))
 	if _red_light_ahead():
+		desired = 0.0
+	# Газ/тормоз нарм ва мутаносиб — ҷаҳиш ва бархӯрд нест
+	if desired <= 0.05:
 		engine_force = 0.0
-		brake = brake_power * 1.6
-		return
-	var has_obstacle: bool = obstacle_raycast != null and obstacle_raycast.is_colliding()
-
-	if has_obstacle:
-		# Дар пеш монеа (пиёдагард, мошин ё бозигар) ҳаст: тормоз мекунем
-		engine_force = 0.0
-		brake = brake_power * 1.6
+		brake = brake_power * 1.7 if speed > 0.4 else brake_power
 		stuck_timer += delta
-		var blocker: Object = obstacle_raycast.get_collider()
-		var in_queue: bool = blocker is Node and (blocker as Node).is_in_group("drivable")
-		if stuck_timer > 3.0 and not in_queue:
-			# Танҳо агар монеа мошин набошад ба қафо меравем (рост, кундаланг не)
-			engine_force = -reverse_power * 0.6
-			steering = 0.0
-			brake = 0.0
-	else:
+	elif speed < desired - 0.4:
+		engine_force = clampf((desired - speed) * 420.0, 350.0, 1250.0)
+		brake = 0.0
 		stuck_timer = 0.0
-		road_check_timer -= delta
-		if road_check_timer <= 0.0:
-			road_check_timer = 0.15
-			_update_road_steering(speed)
-			_update_follow_gap()
-		steering = move_toward(steering, road_steer_target, 1.8 * delta)
-		# Дар гардишҳо ва берун аз роҳ оҳистатар
-		var target_speed: float = traffic_speed_target
-		if absf(road_steer_target) > 0.2:
-			target_speed *= 0.5
-		if off_road_time > 0.5:
-			target_speed = 5.0
-		# Фосила нигоҳ дор: ба мошини пеш наздик шавӣ, оҳистатар рав
-		if follow_gap < 9.0:
-			target_speed = 0.0
-		elif follow_gap < 20.0:
-			target_speed *= clampf((follow_gap - 9.0) / 11.0, 0.15, 1.0)
-		if speed < target_speed:
-			engine_force = 1200.0
-			brake = 0.0
-			if sleeping:
-				sleeping = false
-		else:
-			engine_force = 0.0
-			brake = 1.5
+	elif speed > desired + 1.2:
+		engine_force = 0.0
+		brake = clampf((speed - desired) * 9.0, 4.0, brake_power * 1.5)
+		stuck_timer = 0.0
+	else:
+		engine_force = 260.0 # суръатро нигоҳ медорад
+		brake = 0.0
+		stuck_timer = 0.0
 
 func _update_follow_gap() -> void:
 	follow_gap = 999.0
@@ -1122,6 +1167,8 @@ func _create_headlights() -> void:
 	taillight_mat.emission_enabled = true
 	taillight_mat.emission = Color(1.0, 0.05, 0.04)
 	taillight_mat.emission_energy_multiplier = 0.7
+	indicator_left_mat = _indicator_material()
+	indicator_right_mat = _indicator_material()
 	for x in [-0.55, 0.55]:
 		_lens(Vector3(x, 0.72, 2.06), headlight_lens_mat, "HeadlightLens")
 		_lens(Vector3(x, 0.78, -2.06), taillight_mat, "TaillightLens")
@@ -1137,6 +1184,10 @@ func _create_headlights() -> void:
 		light.visible = false
 		add_child(light)
 		headlights.append(light)
+	# Поворотникҳо: пеш ва қафо, чап (+X, пеш +Z) ва рост (-X)
+	for z in [2.08, -2.08]:
+		_lens(Vector3(0.82, 0.74, z), indicator_left_mat, "IndicatorLeft")
+		_lens(Vector3(-0.82, 0.74, z), indicator_right_mat, "IndicatorRight")
 
 func _update_headlights() -> void:
 	var cycle: Node = get_tree().get_first_node_in_group("day_night")

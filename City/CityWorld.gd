@@ -44,7 +44,6 @@ const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/black-sports-car.glb",
 	# gullwing нест: дараш дар GLB кушода сохта шудааст (Geniye: дар то одам накушояд пӯшида)
 	"res://Gameplay/Vehicles/gt-race-car.glb",
-	"res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb",
 	"res://Gameplay/Vehicles/Cars10/luxury_suv.glb",
 	"res://Gameplay/Vehicles/Cars10/sports_coupe.glb",
 	"res://Gameplay/Vehicles/Cars10/sport_sedan.glb",
@@ -755,7 +754,9 @@ func _clear_of_roads(world: World3D, centre: Vector3, half: float) -> bool:
 	return true
 
 func _create_trees(map_loaded: bool) -> void:
-	var tree_path: String = "res://Models/Low_Poly_Tree_One.glb"
+	# Дарахти кӯҳнаи 20MB нобуд шуд; дарахтҳо — палмаи GLB-и Geniye (RealGlb)
+	return
+	var tree_path: String = ""
 	if not ResourceLoader.exists(tree_path):
 		return
 	var resource: Resource = load(tree_path)

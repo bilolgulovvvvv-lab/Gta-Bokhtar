@@ -18,10 +18,7 @@ const VEHICLE_CATALOG: Array[Dictionary] = [
 	{"id": "black_sport", "name": "Black Sport", "price": 2800, "model": "res://Gameplay/Vehicles/black-sports-car.glb"},
 	# Gullwing дар фурӯш нест: дараш дар GLB кушода сохта шудааст, GLB-и дари пӯшида лозим
 	{"id": "gt_racer", "name": "GT Racer", "price": 5000, "model": "res://Gameplay/Vehicles/gt-race-car.glb", "respect": 100},
-	{"id": "supra", "name": "Toyota Supra", "price": 6500, "model": "res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb", "respect": 300},
-	{"id": "porsche_911", "name": "Porsche 911", "price": 8000, "model": "res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb", "respect": 300},
-	{"id": "mclaren_f1", "name": "McLaren F1", "price": 12000, "model": "res://Gameplay/Vehicles/mclaren_f1_1993_by_alex.ka..glb", "respect": 800},
-	{"id": "spy_hypersport", "name": "Spy Hypersport", "price": 15000, "model": "res://Gameplay/Vehicles/spy-hypersport.glb", "respect": 1800},
+	# Мошинҳои вазнин/қимат (Porsche/Supra/McLaren/Spy, 13-25MB) нобуд шуданд — Geniye 2027-01-02
 	{"id": "luxury_suv", "name": "Luxury SUV", "price": 9000, "model": "res://Gameplay/Vehicles/Cars10/luxury_suv.glb"},
 	{"id": "sports_coupe", "name": "Sports Coupe", "price": 11000, "model": "res://Gameplay/Vehicles/Cars10/sports_coupe.glb"},
 	{"id": "sport_sedan", "name": "Sport Sedan", "price": 7000, "model": "res://Gameplay/Vehicles/Cars10/sport_sedan.glb"},
@@ -162,7 +159,7 @@ func _build_car_market() -> void:
 	_market_label(root, "МОШИНБОЗОР", MARKET_CENTRE + Vector3(0, gy + 5.6, -12.45), 110, Color(1.0, 0.85, 0.25))
 	# 10 мошини фурӯшӣ дар ду қатор (кӯҳна + нав, бе иваз), нарх пеши ҳар кадом
 	var shown: int = 0
-	var market_idx: Array[int] = [0, 1, 8, 9, 10, 11, 12, 13, 14, 15]
+	var market_idx: Array[int] = [0, 1, 4, 5, 6, 7, 8, 9, 10, 11] # Cars10 баъди нобудии вазнинҳо
 	for row in range(2):
 		for col in range(5):
 			var entry: Dictionary = VEHICLE_CATALOG[market_idx[shown]]

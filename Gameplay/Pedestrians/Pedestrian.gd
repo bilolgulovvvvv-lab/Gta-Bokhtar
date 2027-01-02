@@ -5,7 +5,7 @@ class_name Pedestrian
 # Gameplay/Pedestrians/Pedestrian.gd
 # Пиёдагардони шаҳри Бохтар бо зеҳни сунъии гаштугузор (AI Wander) ва гурехтан аз хатар (Flee)
 
-enum State { IDLE, WANDER, FLEE, DEAD, ENTER_CAR, CHAT }
+enum State { IDLE, WANDER, FLEE, DEAD, ENTER_CAR, CHAT, CROSS }
 
 @export var walk_speed: float = 2.4
 @export var run_speed: float = 6.2
@@ -176,6 +176,33 @@ func _physics_process(delta: float) -> void:
 				current_state = State.WANDER
 				_pick_new_target()
 
+		State.CROSS:
+			# Аз зебра мегузарад; мошин наздик бошад, дар канори роҳ мунтазир
+			var diff_c: Vector3 = target_pos - global_position
+			diff_c.y = 0.0
+			if diff_c.length() < 1.2 or state_timer <= 0.0:
+				_pick_new_target()
+			else:
+				var on_road: bool = global_position.x > 22.3 and global_position.x < 29.7
+				var car_near: bool = false
+				for node in get_tree().get_nodes_in_group("drivable"):
+					if node is Node3D and (node as Node3D).global_position.distance_to(global_position) < 15.0:
+						car_near = true
+						break
+				if car_near and not on_road:
+					velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+					velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+					if anim_player != null and anim_player.current_animation != "idle":
+						anim_player.play("idle")
+				else:
+					var dir_c2: Vector3 = diff_c.normalized()
+					var cross_speed: float = walk_speed * (1.35 if on_road else 1.0)
+					velocity.x = dir_c2.x * cross_speed
+					velocity.z = dir_c2.z * cross_speed
+					rotation.y = lerp_angle(rotation.y, atan2(-dir_c2.x, -dir_c2.z), 8.0 * delta)
+					if anim_player != null and anim_player.current_animation != "walk":
+						anim_player.play("walk")
+
 		State.ENTER_CAR:
 			if not is_instance_valid(target_vehicle) or target_vehicle.is_controlled or target_vehicle.is_destroyed or target_vehicle.has_npc_driver or state_timer <= 0.0:
 				target_vehicle = null
@@ -264,8 +291,19 @@ func _pick_new_target() -> void:
 			global_position.y, randf_range(home_area.position.y, home_area.end.y))
 	# Дар хиёбони марказӣ одам дар тротуар мемонад, ба асфалт намебарояд
 	elif absf(global_position.x - 26.0) < 8.0 and global_position.z > -95.0 and global_position.z < 45.0:
-		var walk_x: float = 21.0 if global_position.x < 26.0 else 31.0
-		target_pos = Vector3(walk_x + randf_range(-0.8, 0.8), global_position.y, clampf(global_position.z + randf_range(-45.0, 45.0), -85.0, 35.0))
+		if randf() < 0.30:
+			# Ба тарафи дигар аз зебраи назди чорроҳа мегузарад
+			current_state = State.CROSS
+			state_timer = 30.0
+			var cross_z: float = -52.0
+			for cz in [-88.0, -52.0, -16.0, 12.0, 48.0]:
+				if absf(cz - global_position.z) < absf(cross_z - global_position.z):
+					cross_z = cz
+			var other_x: float = 31.0 if global_position.x < 26.0 else 21.0
+			target_pos = Vector3(other_x, global_position.y, cross_z + 6.0)
+		else:
+			var walk_x: float = 21.0 if global_position.x < 26.0 else 31.0
+			target_pos = Vector3(walk_x + randf_range(-0.8, 0.8), global_position.y, clampf(global_position.z + randf_range(-45.0, 45.0), -85.0, 35.0))
 	else:
 		var offset: Vector3 = Vector3(randf_range(-70.0, 70.0), 0.0, randf_range(-70.0, 70.0))
 		target_pos = global_position + offset

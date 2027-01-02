@@ -16,8 +16,16 @@ const TRAFFIC_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/red-sports-car.glb",
 	"res://Gameplay/Vehicles/black-sports-car.glb",
 	"res://Gameplay/Vehicles/gold-sports-car.glb",
-	"res://Gameplay/Vehicles/2025_kuhl_racing_a90_gr_supra_spec-d.glb",
-	"res://Gameplay/Vehicles/free_porsche_911_carrera_4s.glb",
+	"res://Gameplay/Vehicles/Cars10/luxury_suv.glb",
+	"res://Gameplay/Vehicles/Cars10/sports_coupe.glb",
+	"res://Gameplay/Vehicles/Cars10/sport_sedan.glb",
+	"res://Gameplay/Vehicles/Cars10/limousine.glb",
+	"res://Gameplay/Vehicles/Cars10/off_roader.glb",
+	"res://Gameplay/Vehicles/Cars10/grand_tourer.glb",
+	"res://Gameplay/Vehicles/Cars10/executive_sedan.glb",
+	"res://Gameplay/Vehicles/Cars10/electric_fastback.glb",
+	"res://Gameplay/Vehicles/Cars10/hot_hatchback.glb",
+	"res://Gameplay/Vehicles/Cars10/muscle_coupe.glb",
 ]
 
 @export var max_traffic: int = 18
@@ -100,7 +108,7 @@ func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 			probe = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * dist
 		if not WorldUtil.is_road(world, probe):
 			continue
-		if _vehicle_near(probe, 22.0):
+		if _vehicle_near(probe, 26.0):
 			continue
 		var ground_y: float = WorldUtil.ground_height(world, probe, player.global_position.y)
 		var dir: Vector3 = WorldUtil.road_direction(world, probe)
@@ -130,7 +138,7 @@ func _spawn_one_traffic_car() -> void:
 	car.name = "Traffic_%d" % randi()
 	car.model_resource_path = TRAFFIC_MODELS[randi() % TRAFFIC_MODELS.size()]
 	car.ai_traffic_enabled = true
-	car.traffic_speed_target = randf_range(10.0, 12.5)
+	car.traffic_speed_target = randf_range(8.5, 11.0) # 31-40 км/соат, шаҳрӣ
 	_place_vehicle(car, spot)
 	car.set_npc_driver(true)
 	traffic_cars.append(car)
