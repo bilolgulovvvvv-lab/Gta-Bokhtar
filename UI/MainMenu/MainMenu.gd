@@ -77,6 +77,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_responsive)
 	_apply_responsive.call_deferred()
 	GlassThemeScript.apply.call_deferred(self)
+	add_child(preload("res://UI/PromoGate.gd").new())
 
 func _setup_audio() -> void:
 	click_audio = AudioStreamPlayer.new()

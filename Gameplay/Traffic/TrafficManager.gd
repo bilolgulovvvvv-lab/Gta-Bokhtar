@@ -29,9 +29,12 @@ const TRAFFIC_MODELS: Array[String] = [
 ]
 
 @export var max_traffic: int = 28
-@export var spawn_min_distance: float = 14.0
-@export var spawn_max_distance: float = 150.0
-@export var despawn_distance: float = 220.0
+@export var spawn_min_distance: float = 16.0
+@export var spawn_max_distance: float = 60.0
+@export var despawn_distance: float = 150.0
+# Ҳамеша ҳадди ақал ҳамин қадар мошин дар назди бозингар дида шавад
+const NEAR_RADIUS: float = 75.0
+const NEAR_TARGET: int = 12
 # Шабакаи ҳақиқии роҳҳо (CityWorld GRID_*): spawn аниқ дар роҳ, на тасодуфӣ дар ҳаво/алаф
 const GRID_VERTICAL_X: Array[float] = [-86.0, -30.0, 26.0, 82.0]
 const GRID_HORIZONTAL_Z: Array[float] = [-124.0, -88.0, -52.0, -16.0, 12.0, 48.0, 84.0, 108.0]
@@ -61,6 +64,7 @@ func _process(delta: float) -> void:
 			return
 	_cleanup()
 	_update_traffic()
+	_update_red_runner_police()
 	_update_wanted_response()
 	if citizen_timer <= 0.0:
 		citizen_timer = randf_range(5.0, 9.0)
@@ -106,17 +110,17 @@ func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 			var probe: Vector3
 			var dir: Vector3
 			var roll: float = randf()
-			if roll < 0.55:
-				# Хиёбони марказӣ x=26 — аз ҳама серодам, ҳарду самт
-				probe = Vector3(26.0, 0.0, randf_range(-118.0, 102.0))
+			if roll < 0.65:
+				# Хиёбони марказӣ x=26 — назди бозингар, ҳарду самт
+				probe = Vector3(26.0, 0.0, clampf(origin.z + randf_range(-max_dist, max_dist), -118.0, 102.0))
 				dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
-			elif roll < 0.82:
+			elif roll < 0.88:
 				var vx: float = GRID_VERTICAL_X[randi() % GRID_VERTICAL_X.size()]
-				probe = Vector3(vx, 0.0, randf_range(-118.0, 102.0))
+				probe = Vector3(vx, 0.0, clampf(origin.z + randf_range(-max_dist, max_dist), -118.0, 102.0))
 				dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
 			else:
 				var hz: float = GRID_HORIZONTAL_Z[randi() % GRID_HORIZONTAL_Z.size()]
-				probe = Vector3(randf_range(-80.0, 76.0), 0.0, hz)
+				probe = Vector3(clampf(origin.x + randf_range(-max_dist, max_dist), -80.0, 76.0), 0.0, hz)
 				dir = Vector3(1.0, 0.0, 0.0) if randf() < 0.5 else Vector3(-1.0, 0.0, 0.0)
 			var dist: float = probe.distance_to(origin)
 			if dist < min_dist or dist > max_dist:
@@ -153,17 +157,45 @@ func _vehicle_near(pos: Vector3, radius: float) -> bool:
 			return true
 	return false
 
+func _near_count() -> int:
+	var n: int = 0
+	for car in traffic_cars:
+		if is_instance_valid(car) and car.global_position.distance_to(player.global_position) <= NEAR_RADIUS:
+			n += 1
+	return n
+
 func _update_traffic() -> void:
-	# Аввал шаҳр зуд пур шавад (2-то ҳар 0.5с), баъд якто-якто.
-	# Паҳншавӣ бо фосилаи 16 м таъмин аст — тӯда намешаванд.
-	var burst: int = 2 if traffic_cars.size() < max_traffic - 2 else 1
+	# Рафтуомади авто: аввал зуд пур мешавад, мошини дуршуда ба назди
+	# бозингар аз нав пайдо мешавад — роҳ ҳеҷ гоҳ холӣ намемонад.
+	if _near_count() < NEAR_TARGET:
+		for car in traffic_cars.duplicate():
+			if is_instance_valid(car) and not car.is_controlled and car.global_position.distance_to(player.global_position) > 110.0:
+				traffic_cars.erase(car)
+				car.queue_free()
+	var burst: int = 8 if traffic_cars.size() < NEAR_TARGET else 2
 	for i in range(burst):
 		_spawn_one_traffic_car()
 
 func _spawn_one_traffic_car() -> void:
 	if traffic_cars.size() >= max_traffic:
 		return
-	var spot: Dictionary = _find_spawn_point(spawn_min_distance, spawn_max_distance)
+	var near: bool = _near_count() < NEAR_TARGET
+	var spot: Dictionary = {}
+	# Хиёбони марказӣ ҳамеша сермошин: ҳадди ақал 6 мошин назди бозингар
+	var avenue: int = 0
+	for c in traffic_cars:
+		if is_instance_valid(c) and absf(c.global_position.x - 26.0) < 6.0 and absf(c.global_position.z - player.global_position.z) < 65.0:
+			avenue += 1
+	if avenue < 6 and absf(player.global_position.x) < 120.0:
+		var offsets: Array[float] = [-52.0, -38.0, -24.0, 24.0, 38.0, 52.0, -62.0, 62.0]
+		offsets.shuffle()
+		for off in offsets:
+			var probe := Vector3(26.0, 0.0, clampf(player.global_position.z + off, -112.0, 100.0))
+			if not _vehicle_near(probe, 13.0):
+				spot = {"pos": probe, "dir": Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)}
+				break
+	if spot.is_empty():
+		spot = _find_spawn_point(spawn_min_distance, spawn_max_distance) if near else _find_spawn_point(45.0, 120.0)
 	if spot.is_empty():
 		return
 	var car: VehicleController = VehicleControllerScript.new()
@@ -171,6 +203,9 @@ func _spawn_one_traffic_car() -> void:
 	car.model_resource_path = TRAFFIC_MODELS[randi() % TRAFFIC_MODELS.size()]
 	car.ai_traffic_enabled = true
 	car.traffic_speed_target = randf_range(8.5, 11.0) # 31-40 км/соат, шаҳрӣ
+	if randf() < 0.18:
+		car.is_red_runner = true # ҷинояткор: тез, аз сурх мегузарад
+		car.traffic_speed_target = randf_range(12.5, 14.5)
 	_place_vehicle(car, spot)
 	car.set_npc_driver(true)
 	traffic_cars.append(car)
@@ -183,6 +218,34 @@ func _place_vehicle(car: VehicleController, spot: Dictionary) -> void:
 	var right: Vector3 = Vector3(-dir.z, 0.0, dir.x)
 	car.global_position = (spot["pos"] as Vector3) + right * 1.75 + Vector3.UP * 0.7
 	car.rotation.y = atan2(dir.x, dir.z)
+
+var red_police: Array[PoliceCar] = []
+func _update_red_runner_police() -> void:
+	# Кадоме дар сурх наистод — милитсия таъқиб карда ҷарима мекунад
+	for p in red_police.duplicate():
+		if not is_instance_valid(p) or (p.chase_vehicle == null and p.global_position.distance_to(player.global_position) > 160.0):
+			if is_instance_valid(p):
+				p.queue_free()
+			red_police.erase(p)
+	for car in traffic_cars:
+		if not is_instance_valid(car) or not car.ran_red_light or car.fined_for_red:
+			continue
+		var already: bool = false
+		for p in red_police:
+			if is_instance_valid(p) and p.chase_vehicle == car:
+				already = true
+		if already or red_police.size() >= 3:
+			continue
+		var police: PoliceCar = PoliceCarScript.new()
+		police.name = "RedPolice_%d" % randi()
+		police.model_resource_path = "res://Gameplay/Vehicles/black-car.glb"
+		get_parent().add_child(police)
+		var back: Vector3 = -car.global_transform.basis.z
+		back.y = 0.0
+		police.global_position = car.global_position + back.normalized() * 28.0 + Vector3.UP * 0.7
+		police.rotation.y = car.rotation.y
+		police.chase_vehicle = car
+		red_police.append(police)
 
 func _update_wanted_response() -> void:
 	var wanted: int = player.wanted_level

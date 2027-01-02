@@ -88,6 +88,9 @@ var job_light_timer: float = 0.0
 var race_targets: Array[Vector3] = []
 var traffic_waypoint: Vector3 = Vector3.ZERO # Нуқтаи навбатии роҳ (waypoint) барои трафик
 var traffic_turn_sign: float = 0.0 # Самти гардиш дар чорроҳа: +1 чап, -1 рост, 0 рост
+var is_red_runner: bool = false # Ҷинояткор: баъзан аз сурх мегузарад
+var ran_red_light: bool = false # Милитсия таъқиб мекунад
+var fined_for_red: bool = false
 var race_index: int = 0
 var race_speed: float = 24.0
 var race_stuck_timer: float = 0.0
@@ -296,6 +299,9 @@ func _red_light_ahead() -> bool:
 		# Сурх 10с: пеши хати ист меистад; аллакай ба чорроҳа даромада бошад
 		# (ahead хурд) дар мобайн намеистад. Зард 5с: дур бошӣ ист, наздик гузар.
 		if ahead > 6.0 and ahead < 30.0 and side < 5.0 and (light_state == "red" or ahead > 14.0):
+			if is_red_runner and light_state == "red":
+				ran_red_light = true # аз сурх гузашт — милитсия мегирад
+				return false
 			return true
 	return false
 

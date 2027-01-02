@@ -14,6 +14,7 @@ var red_lens_mesh: MeshInstance3D
 var blue_lens_mesh: MeshInstance3D
 
 var target_player: PlayerController
+var chase_vehicle: VehicleController # Мошини ҷинояткор (сурхро гузашт)
 var arrest_distance: float = 3.8
 var ram_damage: float = 25.0
 
@@ -119,6 +120,40 @@ func _physics_process(delta: float) -> void:
 	_update_beacons(delta)
 
 func _process_police_ai(delta: float) -> void:
+	if chase_vehicle != null and is_instance_valid(chase_vehicle) and not chase_vehicle.fined_for_red:
+		set_siren(true)
+		var dist: float = global_position.distance_to(chase_vehicle.global_position)
+		var local_t: Vector3 = to_local(chase_vehicle.global_position)
+		steering = move_toward(steering, clampf(local_t.x * 0.18, -steering_limit, steering_limit), 3.0 * delta)
+		var fdot: float = global_transform.basis.z.dot((chase_vehicle.global_position - global_position).normalized())
+		engine_force = engine_power * 1.1 if fdot > -0.2 else -reverse_power * 0.7
+		brake = 0.0
+		if dist < 9.0:
+			# Гирифт: мошин меистад, ҷарима 300 сомонӣ
+			chase_vehicle.fined_for_red = true
+			chase_vehicle.ran_red_light = false
+			chase_vehicle.ai_traffic_enabled = false
+			chase_vehicle.engine_force = 0.0
+			chase_vehicle.brake = chase_vehicle.brake_power * 2.0
+			var lab := Label3D.new()
+			lab.text = "ҶАРИМА 300 СОМОНӢ"
+			lab.font_size = 96
+			lab.modulate = Color(1.0, 0.85, 0.2)
+			lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			lab.position = Vector3(0.0, 3.2, 0.0)
+			chase_vehicle.add_child(lab)
+			var caught: VehicleController = chase_vehicle
+			get_tree().create_timer(6.0).timeout.connect(func() -> void:
+				if is_instance_valid(lab):
+					lab.queue_free()
+				if is_instance_valid(caught):
+					caught.ai_traffic_enabled = true
+					caught.is_red_runner = false
+					caught.fined_for_red = false
+			)
+			chase_vehicle = null
+			set_siren(false)
+		return
 	if target_player == null or not is_instance_valid(target_player):
 		target_player = get_tree().get_first_node_in_group("player") as PlayerController
 
