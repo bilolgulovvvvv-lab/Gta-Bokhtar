@@ -168,7 +168,7 @@ func _label(text: String, pos: Vector3, font: int, color: Color) -> void:
 	lab.modulate = color
 	lab.outline_size = 12
 	lab.position = pos
-	lab.visibility_range_end = 420.0
+	lab.visibility_range_end = 10.0 # танҳо наздик
 	add_child(lab)
 
 func _multimesh(xforms: Array[Transform3D], color: Color, mname: String) -> void:

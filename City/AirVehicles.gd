@@ -103,5 +103,5 @@ func _label(text: String, pos: Vector3) -> void:
 	lab.outline_size = 12
 	lab.position = pos
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lab.visibility_range_end = 420.0
+	lab.visibility_range_end = 10.0 # танҳо наздик
 	add_child(lab)

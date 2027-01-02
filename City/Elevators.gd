@@ -25,6 +25,24 @@ var _title: Label
 var _active: int = -1
 var _player: Node3D
 
+var _hint_cd: float = 0.0
+
+# Навиштаҷот доимӣ нест: танҳо назди лифт (4 м) нишон медиҳад
+func _process(delta: float) -> void:
+	_hint_cd -= delta
+	if _hint_cd > 0.0 or _panel.visible:
+		return
+	var p: Node3D = get_tree().get_first_node_in_group("player") as Node3D
+	if p == null:
+		return
+	for c in cabins:
+		var holder: Node3D = c["holder"]
+		var door_pos: Vector3 = holder.to_global(Vector3(0.0, FLOOR_H[c["floor"]], 1.0))
+		if p.global_position.distance_to(door_pos) < 4.0:
+			_hint("🛗 ЛИФТ — USE пахш кун")
+			_hint_cd = 4.0
+			return
+
 func _ready() -> void:
 	for i in range(SHAFTS.size()):
 		_build_shaft(i, SHAFTS[i][0], SHAFTS[i][1], SHAFTS[i][2])
@@ -102,13 +120,13 @@ func _build_shaft(idx: int, base: Vector3, rot_y: float, title: String) -> void:
 	cabin.add_child(body)
 	var lab := Label3D.new()
 	lab.text = title
-	lab.font_size = 72
-	lab.pixel_size = 0.006
+	lab.font_size = 48
+	lab.pixel_size = 0.0035
 	lab.modulate = Color(0.55, 0.9, 1.0)
 	lab.outline_size = 10
 	lab.position = Vector3(0.0, 3.6, 1.0)
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lab.visibility_range_end = 180.0
+	lab.visibility_range_end = 7.0 # танҳо назди лифт
 	holder.add_child(lab)
 	cabins.append({"node": cabin, "door": door, "floor": 0, "busy": false,
 		"base": base, "rot": rot_y, "holder": holder})
@@ -171,7 +189,7 @@ func _apt_door(parent: Node3D, pos: Vector3, rot_y: float, target: Vector3, titl
 	lab.outline_size = 8
 	lab.position = pos + Vector3(0.0, 2.8, 0.0)
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lab.visibility_range_end = 60.0
+	lab.visibility_range_end = 6.0 # танҳо назди дар
 	parent.add_child(lab)
 
 func _build_ui() -> void:

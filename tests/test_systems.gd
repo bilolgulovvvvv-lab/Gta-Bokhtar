@@ -153,5 +153,7 @@ func _init() -> void:
 	check(elv.contains("glass_elevator.glb") and elv.contains("FLOOR_H"), "glass elevator glb floors")
 	check(elv.contains("travel_to") and elv.contains("SPEED"), "elevator fast floor travel select")
 	check(city.contains("ElevatorsScript"), "elevators connected")
+	check(elv.contains("visibility_range_end = 7.0") and elv.contains("USE пахш кун"), "elevator writing only near elevator")
+	check(apt.contains("visibility_range_end = 7.0") and air.contains("visibility_range_end = 10.0") and mil.contains("visibility_range_end = 10.0"), "floating labels only near interactable")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
