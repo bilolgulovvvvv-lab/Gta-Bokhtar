@@ -172,5 +172,11 @@ func _init() -> void:
 	check(menu.contains("graphics_quality") and menu.contains("quality_option"), "main settings graphics quality saved")
 	check(src("res://UI/MobileControls/MobileControls.gd").contains("pause_quality_option"), "pause settings graphics quality live")
 	check(src("res://project.godot").contains("shadows/directional_shadow/size=2048"), "project default shadow medium 2048")
+	# Графикаи хубтарин: асфалти тар/хушк, офтоби гарм, абри 3-қабата, aniso 8
+	check(city.contains("func set_wetness") and city.contains("_wet_mats"), "wet dry asphalt pbr")
+	check(src("res://City/DayNightCycle.gd").contains("set_wetness") and src("res://City/DayNightCycle.gd").contains("Color(1.0, 0.93, 0.80)"), "rain wets road warm sun")
+	check(src("res://City/Sky/RealisticSky.gdshader").contains("uv * 6.1"), "sky clouds third octave")
+	check(src("res://project.godot").contains("anisotropic_filtering_level=8"), "anisotropic 8 sharp road texture")
+	check(city.contains("Ранги бозича -> реали"), "toy colors converted realistic everywhere")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

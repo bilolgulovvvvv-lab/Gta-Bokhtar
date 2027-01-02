@@ -20,6 +20,7 @@ void sky() {
 	// зери уфуқ: ранги хокистарии шаҳр/замин
 	col = mix(col, ground_color, smoothstep(0.0, -0.08, h));
 
+	col = mix(col, sky_horizon_color, (1.0 - smoothstep(0.0, 0.10, abs(h))) * 0.35); // haze дар уфуқ
 	// офтоб: диск + нури гирду атроф
 	float sun_amount = 0.0;
 	vec3 sun_col = vec3(1.0);
@@ -27,7 +28,7 @@ void sky() {
 		float sd = dot(d, LIGHT0_DIRECTION);
 		sun_col = LIGHT0_COLOR;
 		float disk = smoothstep(0.99955, 0.99975, sd);
-		float halo = pow(max(sd, 0.0), 180.0) * 0.55 + pow(max(sd, 0.0), 8.0) * 0.12;
+		float halo = pow(max(sd, 0.0), 180.0) * 0.55 + pow(max(sd, 0.0), 24.0) * 0.22 + pow(max(sd, 0.0), 4.0) * 0.08;
 		sun_amount = disk * 18.0 + halo;
 		col += sun_col * sun_amount * LIGHT0_ENERGY;
 	}
@@ -36,9 +37,9 @@ void sky() {
 	if (h > 0.0 && !AT_CUBEMAP_PASS) {
 		vec2 uv = d.xz / (h + 0.12) * 0.22;
 		uv += vec2(TIME * cloud_speed, TIME * cloud_speed * 0.4);
-		float n = texture(cloud_noise, uv).r * 0.65 + texture(cloud_noise, uv * 2.7 + 0.31).r * 0.35;
+		float n = texture(cloud_noise, uv).r * 0.55 + texture(cloud_noise, uv * 2.7 + 0.31).r * 0.30 + texture(cloud_noise, uv * 6.1 + 0.73).r * 0.15;
 		float c = smoothstep(1.0 - cloud_coverage, 1.0 - cloud_coverage + 0.28, n);
-		c *= smoothstep(0.0, 0.18, h); // дар уфуқ абр ба haze омехта мешавад
+		c *= smoothstep(0.0, 0.14, h); // дар уфуқ абр ба haze омехта мешавад
 		float edge = clamp((n - (1.0 - cloud_coverage)) * 2.2, 0.0, 1.0);
 		vec3 ccol = mix(vec3(1.0) * cloud_brightness, cloud_shade * cloud_brightness, edge);
 		col = mix(col, ccol, c * 0.92);

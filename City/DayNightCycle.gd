@@ -24,6 +24,7 @@ var is_night: bool = false
 var rain_particles: GPUParticles3D
 var weather_change_timer: float = 0.0
 var lamp_relocate_timer: float = 0.0
+var wetness: float = 0.0 # асфалти тар: боронда зиёд, баъд оҳиста хушк
 const MAX_STREET_LIGHTS: int = 14
 
 func _ready() -> void:
@@ -136,6 +137,15 @@ func _process(delta: float) -> void:
 
 	_update_sun_and_sky()
 	_update_weather(delta)
+	# Таршавии роҳ: борон ~25с тар мекунад, хушкшавӣ ~90с
+	var wet_target: float = 1.0 if is_raining else 0.0
+	var wet_rate: float = delta / 25.0 if is_raining else delta / 90.0
+	var new_wet: float = move_toward(wetness, wet_target, wet_rate)
+	if absf(new_wet - wetness) > 0.02 or (new_wet == wet_target and wetness != wet_target):
+		wetness = new_wet
+		var world: Node = get_tree().get_first_node_in_group("city_world")
+		if world != null and world.has_method("set_wetness"):
+			world.call("set_wetness", wetness)
 
 	# Борони намоён бозигарро пайравӣ мекунад
 	if rain_particles != null and is_raining:
@@ -179,8 +189,8 @@ func _update_sun_and_sky() -> void:
 			sun.light_color = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.45, 0.22), t)
 			sun.light_energy = lerpf(1.15, 0.2, t)
 		else:
-			sun.light_color = Color(1.0, 0.98, 0.90)
-			sun.light_energy = 1.12
+			sun.light_color = Color(1.0, 0.93, 0.80) # офтоби гарм
+			sun.light_energy = 1.18
 
 		# Идоракунии чароғҳои кӯча (Шабона равшан мешаванд)
 		var street_energy: float = 2.2 if is_night else 0.0
@@ -195,8 +205,8 @@ func _update_sun_and_sky() -> void:
 			env.ambient_light_energy = 0.22 # шаб/майдон хеле торик не
 			env.fog_light_color = Color(0.05, 0.07, 0.14)
 		else:
-			env.ambient_light_color = Color(0.74, 0.82, 0.88)
-			env.ambient_light_energy = 0.48
+			env.ambient_light_color = Color(0.72, 0.80, 0.90)
+			env.ambient_light_energy = 0.50
 			env.fog_light_color = Color(0.66, 0.76, 0.82)
 		if is_raining:
 			# Ҳавои абрнок: равшании камтар

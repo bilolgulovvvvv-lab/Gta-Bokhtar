@@ -66,6 +66,8 @@ const VEHICLE_MODELS: Array[String] = [
 var minimap_roads: Array[Vector2] = []
 var glb_building_positions: Array[Vector3] = [] # GLB ҷойи қуттиҳоро мегирад
 var _ref_mat_cache: Dictionary = {}
+var _wet_mats: Array = [] # [mat, dry_rough, dry_spec, dry_albedo] асфалт/тротуар
+var wetness: float = 0.0
 
 # МУСТАҚИМ КОПӢ аз ref_city.glb-и Geniye: материали худи mesh-и GLB
 # (Road=Asphalt, Sidewalks=Paving, Lane_lines=Road paint, Curbs=Details)
@@ -486,26 +488,26 @@ func _create_lighting() -> void:
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.84, 0.90)
-	environment.ambient_light_energy = 0.48
+	environment.ambient_light_energy = 0.50
 	# Инъикос: осмон + ReflectionProbe-и сабук (UPDATE_ONCE, бе соя) —
 	# шишаи бино ва кузови мошин атрофро инъикос мекунанд (SSAO/SSR дар Mobile нест)
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = Color(0.62, 0.78, 0.93)
-	environment.fog_depth_begin = 260.0
-	environment.fog_depth_end = 850.0
+	environment.fog_depth_begin = 320.0
+	environment.fog_depth_end = 950.0
 	# Low/Medium/High (2027-01-02): пешфарз Medium, телефони заиф гарм нашавад
 	var ultra: bool = GraphicsQualityScript.is_ultra()
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_LINEAR
-	environment.tonemap_exposure = 0.72 if ultra else 1.0
+	environment.tonemap_exposure = 0.78 if ultra else 1.0
 	environment.tonemap_white = 1.0
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.01 if ultra else 1.0
-	environment.adjustment_contrast = 1.05 if ultra else 1.0
-	environment.adjustment_saturation = 1.08 if ultra else 1.0
+	environment.adjustment_brightness = 1.02 if ultra else 1.0
+	environment.adjustment_contrast = 1.07 if ultra else 1.0
+	environment.adjustment_saturation = 1.02 if ultra else 0.98 # ранги реали, на бозича
 	environment.fog_sun_scatter = 0.25
-	environment.fog_density = 0.0012
+	environment.fog_density = 0.0009
 	# SSAO/SSR дар Mobile renderer дастгирӣ намешавад (танҳо Forward+);
 	# танҳо High, дар телефон худкор гузашта мешавад — лаг нест
 	environment.ssao_radius = 1.4
@@ -516,8 +518,8 @@ func _create_lighting() -> void:
 	environment.ssr_fade_out = 2.0
 	environment.glow_intensity = 0.35
 	environment.glow_strength = 0.9
-	environment.glow_bloom = 0.08
-	environment.glow_hdr_threshold = 0.9
+	environment.glow_bloom = 0.10
+	environment.glow_hdr_threshold = 0.85
 	GraphicsQualityScript.apply_environment(environment) # bloom/SSAO/SSR/radiance аз preset
 	world_environment.environment = environment
 	add_child(world_environment)
@@ -526,12 +528,12 @@ func _create_lighting() -> void:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
-	sun.light_energy = 1.12
-	sun.light_color = Color(1.0, 0.99, 0.96)
+	sun.light_energy = 1.18
+	sun.light_color = Color(1.0, 0.93, 0.80) # офтоби гарм мисли акси намуна
 	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
 	GraphicsQualityScript.apply_sun(sun) # андоза/қабат/масофаи соя аз preset
 	sun.light_angular_distance = 0.6
-	sun.light_specular = 0.65
+	sun.light_specular = 0.8
 	add_child(sun)
 	GraphicsQualityScript.create_probes(self)
 	print("GRAPHICS_PRESET ", GraphicsQualityScript.preset_name())
@@ -562,19 +564,32 @@ func _apply_pbr_materials() -> void:
 				continue
 			if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				continue
+			# Ранги бозича -> реали (фармони Geniye): ранги аз ҳад дурахшон/
+			# серрангро ба ранги табиӣ наздик кун; неон/лавҳаи эмиссионӣ мемонад.
+			if sm.emission_enabled == false:
+				var c: Color = sm.albedo_color
+				var mx: float = maxf(c.r, maxf(c.g, c.b))
+				var mn: float = minf(c.r, minf(c.g, c.b))
+				var sat: float = 0.0 if mx <= 0.001 else (mx - mn) / mx
+				if sat > 0.52 and mx > 0.45:
+					var lum: float = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+					var k: float = clampf((sat - 0.52) * 0.9, 0.0, 0.42)
+					sm.albedo_color = Color(lerpf(c.r, lum, k), lerpf(c.g, lum, k), lerpf(c.b, lum, k), c.a).darkened(0.05)
 			var n: String = sm.resource_name.to_lower()
 			if n.contains("glass") or n.contains("window") or n.contains("facade"):
 				sm.metallic = 0.85
-				sm.roughness = 0.12
+				sm.roughness = 0.08
 				sm.metallic_specular = 1.0
 			elif n.contains("asphalt") or n.contains("road"):
 				sm.metallic = 0.0
 				sm.roughness = 0.92
 				sm.metallic_specular = 0.15
+				_wet_mats.append([sm, 0.92, 0.15, sm.albedo_color, 0.38, 0.85])
 			elif n.contains("paving") or n.contains("sidewalk") or n.contains("concrete") or n.contains("curb"):
 				sm.metallic = 0.0
 				sm.roughness = 0.88
 				sm.metallic_specular = 0.18
+				_wet_mats.append([sm, 0.88, 0.18, sm.albedo_color, 0.45, 0.7])
 			elif n.contains("metal") or n.contains("chrome") or n.contains("steel"):
 				sm.metallic = 0.9
 				sm.roughness = 0.28
@@ -583,7 +598,19 @@ func _apply_pbr_materials() -> void:
 				sm.roughness = 0.78
 				sm.metallic_specular = 0.35
 			count += 1
-	print("PBR_MATERIALS ", count)
+	print("PBR_MATERIALS ", count, " WET_MATS ", _wet_mats.size())
+	set_wetness(wetness)
+
+# Асфалти тар/хушк (банди 4): борон -> роҳ ториктар, ҳамвортар, инъикосдор;
+# борон тамом -> оҳиста хушк мешавад. Ранги GLB дар ҳолати хушк бетағйир.
+func set_wetness(w: float) -> void:
+	wetness = clampf(w, 0.0, 1.0)
+	for entry in _wet_mats:
+		var sm := entry[0] as StandardMaterial3D
+		sm.roughness = lerpf(float(entry[1]), float(entry[4]), wetness)
+		sm.metallic_specular = lerpf(float(entry[2]), float(entry[5]), wetness)
+		var dry: Color = entry[3]
+		sm.albedo_color = Color(dry.r, dry.g, dry.b, dry.a).darkened(0.18 * wetness)
 
 func _create_test_floor() -> void:
 	var floor_body: StaticBody3D = StaticBody3D.new()
