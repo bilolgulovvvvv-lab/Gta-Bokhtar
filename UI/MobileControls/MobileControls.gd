@@ -742,7 +742,7 @@ func _build_hud() -> void:
 	_build_map_modal()
 
 	# Тугмаи таваққуф (барои телефон)
-	var pause_btn: Button = _make_button("", Color(0.08, 0.13, 0.21), Vector2(46.0, 42.0))
+	var pause_btn: Button = _make_button("II", Color(0.08, 0.13, 0.21), Vector2(46.0, 42.0), false, 16)
 	pause_btn.name = "PauseButton"
 	pause_btn.position = Vector2(266.0, 12.0)
 	pause_btn.pressed.connect(toggle_pause)
@@ -760,7 +760,7 @@ func _build_hud() -> void:
 	_add_action_button("cam", "CAM", Color(0.05, 0.07, 0.10), _on_cam_pressed)
 	_add_action_button("brake", "РУЧНИК", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
 	_add_action_button("jump", "JUMP", Color(0.05, 0.07, 0.10), _on_jump)
-	_add_action_button("crouch", "", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
+	_add_action_button("crouch", "CROUCH", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
 	_add_action_button("fire", "FIRE", Color(0.73, 0.22, 0.18), _on_fire)
 	_add_action_button("interact", "USE", Color(0.10, 0.48, 0.39), _on_interact)
 	car_icon = CarIconView.new()
