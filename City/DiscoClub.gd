@@ -194,6 +194,28 @@ func _build_exterior() -> void:
 		omni.light_energy = 1.4
 		omni.omni_range = 9.0
 		root.add_child(omni)
+	# Зебо: соябон, қолин сурх, навбати арғамчин, сутунҳои неон, прожектор
+	var canopy := _box(root, Vector3(-4.35, 3.15, 0), Vector3(2.4, 0.16, 4.6), _mat(Color(0.10, 0.05, 0.18), 0.35, 0.4))
+	canopy.rotation.z = deg_to_rad(7.0)
+	_box(root, Vector3(-5.55, 3.02, 0), Vector3(0.14, 0.14, 4.6), trim)
+	_box(root, Vector3(-5.6, 0.07, 0), Vector3(3.6, 0.06, 2.2), _mat(Color(0.55, 0.04, 0.10), 0.9))
+	for side in [-1.0, 1.0]:
+		for i in range(3):
+			_cyl(root, Vector3(-4.4 - float(i) * 1.3, 0.45, side * 1.45), 0.05, 0.9, _mat(Color(0.85, 0.70, 0.30), 0.25))
+		var rope := _box(root, Vector3(-5.7, 0.82, side * 1.45), Vector3(2.7, 0.07, 0.07), _mat(Color(0.70, 0.05, 0.25), 0.6, 0.5))
+		rope.rotation.z = deg_to_rad(4.0)
+		_box(root, Vector3(-3.30, 2.6, side * 5.9), Vector3(0.14, 5.2, 0.22), _mat(Color(0.25, 0.65, 1.0), 0.4, 2.0))
+		var spot := SpotLight3D.new()
+		spot.position = Vector3(-6.4, 0.25, side * 3.4)
+		spot.rotation_degrees = Vector3(-55.0, 90.0, 0.0)
+		spot.light_color = Color(1.0, 0.35, 0.85) if side < 0.0 else Color(0.35, 0.65, 1.0)
+		spot.light_energy = 6.0
+		spot.spot_range = 22.0
+		spot.spot_angle = 24.0
+		root.add_child(spot)
+	# Лавҳа: чаҳорчӯбаи неони дугона, ҳарф равшан (чаппа не — рӯ ба хиёбон -X)
+	_box(root, Vector3(-3.42, 5.82, 0), Vector3(0.10, 0.12, 8.8), _mat(Color(0.35, 0.80, 1.0), 0.4, 2.2))
+	_box(root, Vector3(-3.42, 4.18, 0), Vector3(0.10, 0.12, 8.8), _mat(Color(0.35, 0.80, 1.0), 0.4, 2.2))
 	_door(CLUB_POS + Vector3(-4.1, 1.35, 0), Vector3(0.6, 2.7, 2.0),
 		DOOR_IN, "DISCO CLUB  USE — баромадан", ext_pivot, -1.7)
 
@@ -265,6 +287,20 @@ func _build_interior() -> void:
 	_label(root, "EXIT / БАРОМАД", Vector3(0, 3.1, 5.9), PI, 70, Color(0.3, 1.0, 0.6))
 	_door(INSIDE_POS + Vector3(0, 1.35, 5.9), Vector3(2.0, 2.7, 0.6),
 		DOOR_OUT, "Ба кӯча баромадӣ", in_pivot, 1.7)
+	# Зебои дохил: LED-девор паси DJ, панелҳои девор, курсӣ бар, кабинаҳо
+	for ix in range(5):
+		for iy in range(3):
+			_box(root, Vector3(-7.92, 1.6 + float(iy) * 1.05, -2.4 + float(ix) * 1.2),
+				Vector3(0.10, 0.92, 1.05), _mat(PALETTE[(ix + iy) % PALETTE.size()], 0.4, 1.5))
+	for i in range(6):
+		_box(root, Vector3(-6.0 + float(i) * 2.4, 4.92, -5.95), Vector3(0.18, 0.18, 0.18), _mat(PALETTE[i % PALETTE.size()], 0.4, 2.0))
+		_box(root, Vector3(-6.0 + float(i) * 2.4, 4.92, 5.95), Vector3(0.18, 0.18, 0.18), _mat(PALETTE[(i + 3) % PALETTE.size()], 0.4, 2.0))
+	for i in range(5):
+		_cyl(root, Vector3(5.55, 0.72, -2.8 + float(i) * 1.4), 0.34, 0.10, _mat(Color(0.45, 0.10, 0.35), 0.5, 0.4))
+		_cyl(root, Vector3(5.55, 0.35, -2.8 + float(i) * 1.4), 0.06, 0.7, _mat(Color(0.8, 0.8, 0.85), 0.3))
+	for side in [-1.0, 1.0]:
+		_box(root, Vector3(2.5, 0.45, side * 5.35), Vector3(4.6, 0.9, 1.0), _mat(Color(0.30, 0.08, 0.28), 0.7, 0.3), true)
+		_box(root, Vector3(2.5, 1.05, side * 5.75), Vector3(4.6, 1.3, 0.25), _mat(Color(0.22, 0.05, 0.22), 0.7), true)
 	# Рақсандаҳо: персонажҳои GLB-и Geniye (5 намуд омехта)
 	var spots: Array[Vector3] = [
 		Vector3(-2.6, 0, -1.6), Vector3(-0.9, 0, 0.8), Vector3(0.8, 0, -1.2),

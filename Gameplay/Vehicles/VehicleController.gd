@@ -72,6 +72,8 @@ var indicator_left_mat: StandardMaterial3D
 var indicator_right_mat: StandardMaterial3D
 var indicator_timer: float = 0.0
 var headlights_manual: bool = false # тугмаи ФАРА дар HUD
+var headlights_override: int = -1 # -1 авто (шаб), 0 хомӯш, 1 фурӯзон — ФАРА шаб ҳам хомӯш карда метавонад
+var headlights_on: bool = false
 var night_check_timer: float = 0.0
 
 # Зеҳни роҳ (AI)
@@ -1178,44 +1180,75 @@ func _create_headlights() -> void:
 	taillight_mat.emission_energy_multiplier = 0.7
 	indicator_left_mat = _indicator_material()
 	indicator_right_mat = _indicator_material()
-	for x in [-0.55, 0.55]:
-		_lens(Vector3(x, 0.72, 2.06), headlight_lens_mat, "HeadlightLens")
-		_lens(Vector3(x, 0.78, -2.06), taillight_mat, "TaillightLens")
+	# Ҷойи фар аз андозаи воқеии ҳамин мошин: пеш +Z, ақиб -Z.
+	# Мошини хурд, SUV, автобус, танк — ҳар кадом фараш дар ҷойи худ.
+	var half_len: float = body_size.z * 0.5
+	var lamp_x: float = clampf(body_size.x * 0.36, 0.42, 1.05)
+	var lamp_y: float = clampf(body_size.y * 0.46, 0.55, 1.15)
+	var tail_y: float = clampf(body_size.y * 0.50, 0.58, 1.25)
+	for x in [-lamp_x, lamp_x]:
+		_lens(Vector3(x, lamp_y, half_len + 0.02), headlight_lens_mat, "HeadlightLens")
+		_lens(Vector3(x, tail_y, -half_len - 0.02), taillight_mat, "TaillightLens")
 		var light: SpotLight3D = SpotLight3D.new()
-		light.position = Vector3(x, 0.72, 2.1)
+		light.name = "HeadlightBeam"
+		light.position = Vector3(x, lamp_y, half_len + 0.06)
 		light.rotation.y = PI # SpotLight ба -Z нур мепартояд; мошин ба +Z меравад
-		light.rotation.x = deg_to_rad(-6.0)
-		light.spot_range = 26.0
-		light.spot_angle = 34.0
-		light.light_energy = 3.2
+		light.rotation.x = deg_to_rad(-6.0) # нур каме поён, ба роҳ
+		light.spot_range = 34.0
+		light.spot_angle = 38.0
+		light.spot_attenuation = 1.15
+		light.light_energy = 9.0
 		light.light_color = Color(1.0, 0.95, 0.85)
 		light.shadow_enabled = false
 		light.visible = false
 		add_child(light)
 		headlights.append(light)
-	# Поворотникҳо: пеш ва қафо, чап (+X, пеш +Z) ва рост (-X)
-	for z in [2.08, -2.08]:
-		_lens(Vector3(0.82, 0.74, z), indicator_left_mat, "IndicatorLeft")
-		_lens(Vector3(-0.82, 0.74, z), indicator_right_mat, "IndicatorRight")
+	# Поворотникҳо: пеш ва қафо, дар канори кузов
+	var ind_x: float = clampf(body_size.x * 0.5 - 0.09, 0.55, 1.25)
+	for z in [half_len + 0.03, -half_len - 0.03]:
+		_lens(Vector3(ind_x, lamp_y + 0.02, z), indicator_left_mat, "IndicatorLeft")
+		_lens(Vector3(-ind_x, lamp_y + 0.02, z), indicator_right_mat, "IndicatorRight")
+
+func _is_dark() -> bool:
+	var cycle: Node = get_tree().get_first_node_in_group("day_night")
+	if cycle == null:
+		return false
+	if bool(cycle.get("is_night")):
+		return true
+	var hour: float = float(cycle.get("current_hour"))
+	return hour >= 18.0 or hour < 7.0 # шом/саҳар ҳам фар авто фурӯзон
 
 func _update_headlights() -> void:
-	var cycle: Node = get_tree().get_first_node_in_group("day_night")
-	var night: bool = cycle != null and bool(cycle.get("is_night"))
-	var on: bool = (night or headlights_manual) and not is_destroyed
+	var dark: bool = _is_dark()
+	# Танҳо мошини рондашаванда: трафик/полис/бозигар. Истода ва витрина хомӯш.
+	var driven: bool = is_controlled or has_npc_driver or not race_targets.is_empty() or patrol_lane_x != 0.0
+	var on: bool = false
+	if not is_destroyed and not for_sale:
+		if headlights_override >= 0:
+			on = headlights_override == 1
+		else:
+			on = dark and driven
+	headlights_on = on
+	# Нур танҳо назди камера (телефон сабук); линза ҳама ҷо дурахшад
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var near_cam: bool = cam == null or global_position.distance_to(cam.global_position) < 95.0
 	for light in headlights:
-		light.visible = on
+		light.visible = on and near_cam
 	if headlight_lens_mat != null:
-		headlight_lens_mat.emission_energy_multiplier = 2.2 if on else 0.25
+		headlight_lens_mat.emission_energy_multiplier = 2.6 if on else 0.25
 	if taillight_mat != null and not brake_lights_on:
-		taillight_mat.emission_energy_multiplier = 1.1 if (night and not is_destroyed) else 0.7
+		taillight_mat.emission_energy_multiplier = 1.3 if (on or (dark and driven)) and not is_destroyed else 0.7
 
 func _update_brake_lights() -> void:
 	var on: bool = brake > 1.0 and not is_destroyed
 	if on == brake_lights_on:
 		return
 	brake_lights_on = on
-	if taillight_mat != null:
-		taillight_mat.emission_energy_multiplier = 2.0 if on else 0.7
+	if on:
+		if taillight_mat != null:
+			taillight_mat.emission_energy_multiplier = 2.6
+	else:
+		_update_headlights() # ба ҳолати шаб/рӯз бармегардад, на собит 0.7
 
 
 # ---------- Ронандаи шаҳрванд ----------
@@ -1399,6 +1432,8 @@ func race_progress_value() -> float:
 
 
 func toggle_headlights() -> bool:
-	headlights_manual = not headlights_manual
+	# ФАРА: ҳолати ҳозираро баръакс мекунад — шаб ҳам хомӯш, рӯз ҳам фурӯзон
+	headlights_override = 0 if headlights_on else 1
+	headlights_manual = headlights_override == 1
 	_update_headlights()
-	return headlights_manual
+	return headlights_on

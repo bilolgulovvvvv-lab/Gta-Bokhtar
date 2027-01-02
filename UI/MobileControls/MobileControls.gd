@@ -11,25 +11,26 @@ signal interact_requested
 const PauseCatalog: GDScript = preload("res://Gameplay/Missions/MissionCatalog.gd")
 const GlassThemeScript: GDScript = preload("res://UI/GlassTheme.gd")
 const PauseOnline: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
-const LAYOUT_PATH: String = "user://hud_layout.cfg"
+const LAYOUT_PATH: String = "user://hud_layout_v2.cfg" # ҷойҳои нави телефонӣ; кӯҳнаи бетартиб як бор тоза
 const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "steer_left", "steer_right", "gas", "pedal_brake", "cam", "lights"]
 const DEFAULT_POSITIONS: Dictionary = {
-	"joystick": Vector2(0.02, 0.76),
-	"run": Vector2(0.83, 0.50),
-	"jump": Vector2(0.925, 0.50),
-	"brake": Vector2(0.83, 0.73),
-	"interact": Vector2(0.925, 0.66),
-	"crouch": Vector2(0.83, 0.88),
-	"fire": Vector2(0.925, 0.88),
-	"weapon": Vector2(0.735, 0.88),
+	# Телефон: чап ангушти чап (ҷойстик/рул), рост ангушти рост (педал/амал)
+	"joystick": Vector2(0.015, 0.97),
+	"run": Vector2(0.845, 0.46),
+	"jump": Vector2(0.955, 0.46),
+	"brake": Vector2(0.845, 0.68),
+	"interact": Vector2(0.955, 0.68),
+	"crouch": Vector2(0.845, 0.94),
+	"fire": Vector2(0.955, 0.94),
+	"weapon": Vector2(0.735, 0.94),
 	"map": Vector2(0.02, 0.29),
-	"save": Vector2(0.02, 0.385),
-	"steer_left": Vector2(0.01, 0.96),
-	"steer_right": Vector2(0.105, 0.96),
-	"gas": Vector2(0.985, 0.80),
-	"pedal_brake": Vector2(0.985, 0.96),
-	"cam": Vector2(0.735, 0.73),
-	"lights": Vector2(0.735, 0.56),
+	"save": Vector2(0.02, 0.40),
+	"steer_left": Vector2(0.01, 0.97),
+	"steer_right": Vector2(0.12, 0.97),
+	"gas": Vector2(0.99, 0.72),
+	"pedal_brake": Vector2(0.99, 0.97),
+	"cam": Vector2(0.735, 0.68),
+	"lights": Vector2(0.80, 0.46),
 }
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
@@ -1468,7 +1469,7 @@ func _layout_controls() -> void:
 		return
 	var available: Vector2 = hud_root.size
 	var shortest_side: float = minf(available.x, available.y)
-	var button_size: float = clampf(shortest_side * 0.10, 50.0, 68.0)
+	var button_size: float = clampf(shortest_side * 0.105, 48.0, 70.0)
 	var joystick_size: float = button_size * 1.55
 
 	for key in controls:
@@ -1485,8 +1486,9 @@ func _layout_controls() -> void:
 		var scale_value: float = scales.get(key, 1.0)
 		control.size = base_size * scale_value
 		var ratio: Vector2 = positions.get(key, DEFAULT_POSITIONS.get(key, Vector2(0.5, 0.5)))
-		var max_position: Vector2 = (available - control.size).max(Vector2.ZERO)
-		control.position = Vector2(max_position.x * ratio.x, max_position.y * ratio.y)
+		var margin: float = 10.0
+		var max_position: Vector2 = (available - control.size - Vector2(margin, margin) * 2.0).max(Vector2.ZERO)
+		control.position = Vector2(margin + max_position.x * ratio.x, margin + max_position.y * ratio.y)
 		# Радиуси кунҷ = нисфи андоза, вагарна дар мобайни кнопка хати безеб мебарояд
 		if control is Button and key not in ["gas", "pedal_brake"]:
 			var corner: int = int(minf(control.size.x, control.size.y) * 0.5)
@@ -1499,13 +1501,22 @@ func _layout_controls() -> void:
 					style.corner_radius_bottom_right = corner
 
 	var stats_box: Control = hud_root.get_node_or_null("StatsBox") as Control
-	if stats_box != null:
-		stats_box.position = Vector2(maxf(available.x - 430.0, 10.0), 16.0)
+	var speed_size: float = clampf(shortest_side * 0.23, 104.0, 164.0)
 	if speedometer != null:
-		speedometer.position = Vector2(maxf(available.x - 180.0, 10.0), 12.0)
-
+		speedometer.size = Vector2(speed_size, speed_size)
+		speedometer.position = Vector2(maxf(available.x - speed_size - 12.0, 10.0), 12.0)
+	if stats_box != null:
+		var stats_w: float = clampf(available.x * 0.20, 150.0, 220.0)
+		stats_box.size = Vector2(stats_w, 130.0)
+		stats_box.position = Vector2(maxf(available.x - speed_size - stats_w - 28.0, 10.0), 12.0)
 	if radar != null:
-		radar.position = Vector2(18.0, 64.0)
+		var radar_size: float = clampf(shortest_side * 0.19, 82.0, 130.0)
+		radar.size = Vector2(radar_size, radar_size)
+		radar.position = Vector2(14.0, 14.0)
+	var pause_btn: Control = hud_root.get_node_or_null("PauseButton") as Control
+	if pause_btn != null:
+		pause_btn.size = Vector2(46.0, 42.0)
+		pause_btn.position = Vector2(14.0 + clampf(shortest_side * 0.19, 82.0, 130.0) + 10.0, 14.0)
 
 	_layout_pause()
 	var setup_y: float = clampf(available.y * 0.12, 75.0, 110.0)
