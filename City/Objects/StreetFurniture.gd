@@ -111,10 +111,32 @@ static func make_trash_bin() -> Node3D:
 	add_collision(root, Vector3(0.6, 0.9, 0.6), Vector3(0.0, 0.45, 0.0))
 	return root
 
-# Истгоҳи автобус: бом, девори шишагӣ, нишастгоҳ ва лавҳаи номи истгоҳ
+# Истгоҳи автобус: GLB-и реалии Geniye айнан (bus_stop.glb), лавҳаи тоҷикӣ
 static func make_bus_stop(stop_name: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "BusStop"
+	if ResourceLoader.exists("res://City/Objects/bus_stop.glb"):
+		var packed: PackedScene = load("res://City/Objects/bus_stop.glb")
+		if packed != null:
+			var model: Node3D = packed.instantiate()
+			model.name = "BusStopGlb"
+			# GLB bounds 1.92x1.77x1.16, марказ дар 0: баландӣ 2.6 м, поён аниқ ба замин
+			var s: float = 2.6 / 1.771
+			model.scale = Vector3.ONE * s
+			model.position = Vector3(0.0, 0.878 * s, 0.0)
+			root.add_child(model)
+			var sign_mi := box(root, Vector3(2.3, 0.32, 0.05), Vector3(0.0, 2.28, -0.92), mat("stop_sign", Color(0.95, 0.95, 0.92), 0.5))
+			sign_mi.name = "NameBoard"
+			var lbl := Label3D.new()
+			lbl.text = "АВТОБУС  •  " + stop_name
+			lbl.font_size = 48
+			lbl.pixel_size = 0.0030
+			lbl.modulate = Color(0.05, 0.2, 0.45)
+			lbl.position = Vector3(0.0, 2.28, -0.96)
+			lbl.rotation.y = PI
+			root.add_child(lbl)
+			add_collision(root, Vector3(2.8, 2.6, 0.1), Vector3(0.0, 1.3, 0.8))
+			return root
 	var frame := mat("stop_frame", Color(0.75, 0.77, 0.80), 0.35, 0.7)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.65, 0.85, 0.95, 0.28)
