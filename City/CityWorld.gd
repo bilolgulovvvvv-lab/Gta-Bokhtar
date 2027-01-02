@@ -487,25 +487,25 @@ func _create_lighting() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.78, 0.84, 0.90)
-	environment.ambient_light_energy = 0.50
+	environment.ambient_light_color = Color(0.70, 0.78, 0.88)
+	environment.ambient_light_energy = 0.38 # сояи наздик чуқуртар, тротуар сафед намесузад
 	# Инъикос: осмон + ReflectionProbe-и сабук (UPDATE_ONCE, бе соя) —
 	# шишаи бино ва кузови мошин атрофро инъикос мекунанд (SSAO/SSR дар Mobile нест)
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_light_color = Color(0.62, 0.78, 0.93)
-	environment.fog_depth_begin = 320.0
-	environment.fog_depth_end = 950.0
+	environment.fog_light_color = Color(0.58, 0.72, 0.88)
+	environment.fog_depth_begin = 240.0
+	environment.fog_depth_end = 820.0
 	# Low/Medium/High (2027-01-02): пешфарз Medium, телефони заиф гарм нашавад
 	var ultra: bool = GraphicsQualityScript.is_ultra()
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_LINEAR
-	environment.tonemap_exposure = 0.78 if ultra else 1.0
+	environment.tonemap_exposure = 0.72 if ultra else 1.0
 	environment.tonemap_white = 1.0
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.02 if ultra else 1.0
-	environment.adjustment_contrast = 1.07 if ultra else 1.0
-	environment.adjustment_saturation = 1.02 if ultra else 0.98 # ранги реали, на бозича
+	environment.adjustment_brightness = 1.0
+	environment.adjustment_contrast = 1.12 if ultra else 1.03
+	environment.adjustment_saturation = 0.96 if ultra else 0.94 # ранги реали, на бозича
 	environment.fog_sun_scatter = 0.25
 	environment.fog_density = 0.0009
 	# SSAO/SSR дар Mobile renderer дастгирӣ намешавад (танҳо Forward+);
@@ -528,7 +528,7 @@ func _create_lighting() -> void:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
-	sun.light_energy = 1.18
+	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.93, 0.80) # офтоби гарм мисли акси намуна
 	sun.shadow_enabled = bool(MainMenu.get_setting("shadows", true))
 	GraphicsQualityScript.apply_sun(sun) # андоза/қабат/масофаи соя аз preset
@@ -577,8 +577,8 @@ func _apply_pbr_materials() -> void:
 					sm.albedo_color = Color(lerpf(c.r, lum, k), lerpf(c.g, lum, k), lerpf(c.b, lum, k), c.a).darkened(0.05)
 			var n: String = sm.resource_name.to_lower()
 			if n.contains("glass") or n.contains("window") or n.contains("facade"):
-				sm.metallic = 0.85
-				sm.roughness = 0.08
+				sm.metallic = 0.9
+				sm.roughness = 0.05
 				sm.metallic_specular = 1.0
 			elif n.contains("asphalt") or n.contains("road"):
 				sm.metallic = 0.0
@@ -587,7 +587,9 @@ func _apply_pbr_materials() -> void:
 				_wet_mats.append([sm, 0.92, 0.15, sm.albedo_color, 0.38, 0.85])
 			elif n.contains("paving") or n.contains("sidewalk") or n.contains("concrete") or n.contains("curb"):
 				sm.metallic = 0.0
-				sm.roughness = 0.88
+				sm.roughness = 0.92
+				# Бетони реали: тротуари аз ҳад сафедро каме торик кун (на бозича)
+				sm.albedo_color = sm.albedo_color.darkened(0.28)
 				sm.metallic_specular = 0.18
 				_wet_mats.append([sm, 0.88, 0.18, sm.albedo_color, 0.45, 0.7])
 			elif n.contains("metal") or n.contains("chrome") or n.contains("steel"):
@@ -2430,7 +2432,7 @@ func _facade_textures(base: Color, seed_value: int) -> Dictionary:
 			img.fill_rect(Rect2i(cx, cy, 64, 64), base.lightened(rng.randf_range(-0.06, 0.06)))
 			# Пилястри амудӣ байни тирезаҳо: равшан + сояи канор
 			img.fill_rect(Rect2i(cx, cy, 7, 64), base.lightened(0.10))
-			img.fill_rect(Rect2i(cx + 7, cy, 2, 64), base.darkened(0.16))
+			img.fill_rect(Rect2i(cx + 7, cy, 2, 64), base.darkened(0.28))
 			height_img.fill_rect(Rect2i(cx, cy, 7, 64), Color(0.68, 0.68, 0.68))
 			# Тасмаи байни ошёнаҳо
 			img.fill_rect(Rect2i(cx, cy + 59, 64, 2), base.lightened(0.08))

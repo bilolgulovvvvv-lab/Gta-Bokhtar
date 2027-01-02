@@ -178,5 +178,7 @@ func _init() -> void:
 	check(src("res://City/Sky/RealisticSky.gdshader").contains("uv * 6.1"), "sky clouds third octave")
 	check(src("res://project.godot").contains("anisotropic_filtering_level=8"), "anisotropic 8 sharp road texture")
 	check(city.contains("Ранги бозича -> реали"), "toy colors converted realistic everywhere")
+	check(city.contains("ambient_light_energy = 0.38") and city.contains("adjustment_saturation = 0.96"), "real colors deeper near shadows no washed sidewalk")
+	check(city.contains("Бетони реали") and city.contains("darkened(0.28)"), "sidewalk concrete realistic not white toy")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
