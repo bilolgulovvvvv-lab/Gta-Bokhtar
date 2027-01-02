@@ -106,11 +106,11 @@ func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 			var probe: Vector3
 			var dir: Vector3
 			var roll: float = randf()
-			if roll < 0.38:
+			if roll < 0.55:
 				# Хиёбони марказӣ x=26 — аз ҳама серодам, ҳарду самт
 				probe = Vector3(26.0, 0.0, randf_range(-118.0, 102.0))
 				dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
-			elif roll < 0.72:
+			elif roll < 0.82:
 				var vx: float = GRID_VERTICAL_X[randi() % GRID_VERTICAL_X.size()]
 				probe = Vector3(vx, 0.0, randf_range(-118.0, 102.0))
 				dir = Vector3(0.0, 0.0, 1.0) if randf() < 0.5 else Vector3(0.0, 0.0, -1.0)
@@ -132,7 +132,7 @@ func _find_spawn_point(min_dist: float, max_dist: float) -> Dictionary:
 			if _vehicle_near(probe, 16.0):
 				continue
 			var ground_y: float = WorldUtil.ground_height(world, probe, origin.y)
-			return {"pos": Vector3(probe.x, ground_y, probe.z), "dir": dir}
+			return {"pos": Vector3(probe.x, maxf(ground_y, 0.0), probe.z), "dir": dir}
 		return {}
 	# Берун аз шабака (Дубай ва ғ.): probe-и кӯҳна
 	for attempt in range(80):
