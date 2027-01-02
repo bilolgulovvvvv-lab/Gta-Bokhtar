@@ -76,6 +76,7 @@ var fire_cooldown_timer: float = 0.0
 var fire_queued: bool = false
 var interaction_queued: bool = false
 var current_vehicle: VehicleController
+var last_ground_y: float = 0.1
 var gunshot_sound_player: AudioStreamPlayer3D
 var crime_cooldown_timer: float = 0.0
 var respawn_position: Vector3 = Vector3(0.0, 1.5, 8.0)
@@ -250,9 +251,29 @@ func _physics_process(delta: float) -> void:
 	update_camera()
 	update_animation()
 	move_and_slide()
+	_keep_off_vehicles()
 	_update_footsteps(delta)
 	if global_position.y < FALL_LIMIT_Y:
 		_teleport_to(respawn_position)
+
+# Бозигар ҳеҷ гоҳ дар болои мошин (бом/капот) ё дохили кузов намеистад
+func _keep_off_vehicles() -> void:
+	for node in get_tree().get_nodes_in_group("drivable"):
+		if not (node is Node3D):
+			continue
+		var car := node as Node3D
+		var local: Vector3 = car.to_local(global_position)
+		var size: Vector3 = car.get("body_size") if "body_size" in car else Vector3(1.8, 1.45, 4.2)
+		if absf(local.x) < size.x * 0.5 + 0.35 and absf(local.z) < size.z * 0.5 + 0.35 \
+				and local.y > -0.6 and local.y < size.y + 0.6:
+			var side: float = 1.0 if local.x >= 0.0 else -1.0
+			var out_pos: Vector3 = car.global_position + car.global_transform.basis.x.normalized() * side * (size.x * 0.5 + 0.75)
+			out_pos.y = last_ground_y
+			global_position = out_pos
+			velocity.y = minf(velocity.y, 0.0)
+			return
+	if is_on_floor() and global_position.y < 2.0:
+		last_ground_y = global_position.y
 
 # ---------- Функсияҳои худи Player ----------
 

@@ -24,6 +24,7 @@ var chat_partner: Pedestrian = null
 var chat_cooldown: float = 0.0
 var chat_phrase_timer: float = 0.0
 var chat_bubble: Label3D = null
+var last_ground_y: float = 0.1
 const CHAT_PHRASES: Array[String] = [
 	"Салом! Чӣ ҳол дорӣ?", "Бозор имрӯз пур одам аст",
 	"Бохтар зебо шудааст", "Мошинҳо зиёд шуданд",
@@ -233,6 +234,27 @@ func _physics_process(delta: float) -> void:
 			if away.length() > 0.01 and away.length() < 2.2:
 				velocity += away.normalized() * 1.6
 	move_and_slide()
+	_keep_off_vehicles()
+
+# Одам ҳеҷ гоҳ дар болои мошин (бом/капот) ё дохили кузов намеистад:
+# мошин ба ӯ расид — ба паҳлӯи мошин, ба замин бароварда мешавад.
+func _keep_off_vehicles() -> void:
+	for node in get_tree().get_nodes_in_group("drivable"):
+		if not (node is Node3D):
+			continue
+		var car := node as Node3D
+		var local: Vector3 = car.to_local(global_position)
+		var size: Vector3 = car.get("body_size") if "body_size" in car else Vector3(1.8, 1.45, 4.2)
+		if absf(local.x) < size.x * 0.5 + 0.35 and absf(local.z) < size.z * 0.5 + 0.35 \
+				and local.y > -0.6 and local.y < size.y + 0.6:
+			var side: float = 1.0 if local.x >= 0.0 else -1.0
+			var out_pos: Vector3 = car.global_position + car.global_transform.basis.x.normalized() * side * (size.x * 0.5 + 0.75)
+			out_pos.y = last_ground_y
+			global_position = out_pos
+			velocity.y = minf(velocity.y, 0.0)
+			return
+	if is_on_floor() and global_position.y < 2.0:
+		last_ground_y = global_position.y
 
 func _try_start_chat() -> bool:
 	if chat_cooldown > 0.0 or randf() > 0.55:

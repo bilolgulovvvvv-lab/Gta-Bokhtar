@@ -25,6 +25,7 @@ var patrol_target: Vector3 = Vector3.ZERO
 var patrol_timer: float = 0.0
 var shoot_timer: float = 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var last_ground_y: float = 0.1
 
 var model: Node3D
 var anim_player: AnimationPlayer
@@ -119,6 +120,7 @@ func _physics_process(delta: float) -> void:
 	if is_police and is_instance_valid(target_player):
 		_process_police_officer(delta)
 		move_and_slide()
+		_keep_off_vehicles()
 		return
 
 	if is_instance_valid(target_player):
@@ -139,6 +141,26 @@ func _physics_process(delta: float) -> void:
 			_process_attack(delta)
 
 	move_and_slide()
+	_keep_off_vehicles()
+
+# Одам ҳеҷ гоҳ дар болои мошин ё дохили кузов намеистад
+func _keep_off_vehicles() -> void:
+	for node in get_tree().get_nodes_in_group("drivable"):
+		if not (node is Node3D):
+			continue
+		var car := node as Node3D
+		var local: Vector3 = car.to_local(global_position)
+		var size: Vector3 = car.get("body_size") if "body_size" in car else Vector3(1.8, 1.45, 4.2)
+		if absf(local.x) < size.x * 0.5 + 0.35 and absf(local.z) < size.z * 0.5 + 0.35 \
+				and local.y > -0.6 and local.y < size.y + 0.6:
+			var side: float = 1.0 if local.x >= 0.0 else -1.0
+			var out_pos: Vector3 = car.global_position + car.global_transform.basis.x.normalized() * side * (size.x * 0.5 + 0.75)
+			out_pos.y = last_ground_y
+			global_position = out_pos
+			velocity.y = minf(velocity.y, 0.0)
+			return
+	if is_on_floor() and global_position.y < 2.0:
+		last_ground_y = global_position.y
 
 func _process_patrol(delta: float) -> void:
 	patrol_timer -= delta

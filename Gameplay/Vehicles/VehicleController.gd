@@ -79,6 +79,8 @@ var road_check_timer: float = 0.0
 # Ронандаи шаҳрванд (мисли GTA IV): мошин бе ронанда худ ба худ намеронад
 var has_npc_driver: bool = false
 var npc_driver_model: Node3D
+# Андозаи воқеии кузов (барои нишасти ронанда ва ҷудо кардани одамон аз мошин)
+var body_size: Vector3 = Vector3(1.8, 1.45, 4.2)
 var driver_bailed: bool = false
 # Мошинҳои корӣ: "taxi" ё "ambulance"
 var job_type: String = ""
@@ -791,6 +793,7 @@ func _normalize_model(model: Node3D, loaded: Node3D) -> void:
 		else:
 			target_len = 4.6
 	var factor: float = clampf(target_len / length, 0.01, 200.0)
+	body_size = Vector3(minf(bounds.size.x, bounds.size.z) * factor, bounds.size.y * factor, target_len)
 	var center: Vector3 = bounds.get_center()
 	var target_center: Vector3 = Vector3(0.0, 0.05 + bounds.size.y * factor * 0.5, 0.0)
 	var origin: Vector3 = loaded.position
@@ -1232,9 +1235,13 @@ func set_npc_driver(enabled: bool) -> void:
 			var node: Node3D = npc_driver_model.get_node_or_null(leg) as Node3D
 			if node != null:
 				node.visible = false
-		npc_driver_model.scale = Vector3.ONE * 0.92
-		# Пеши мошин +Z, ронанда дар тарафи чап (+X)
-		npc_driver_model.position = Vector3(0.38, -0.40, -0.15)
+		# Ронанда нишаста дар дохил: сари ӯ аз бом ҳеҷ гоҳ намебарояд.
+		# Баландӣ аз андозаи воқеии ҳамин мошин гирифта мешавад.
+		var driver_scale: float = 0.84
+		var head_top: float = clampf(body_size.y - 0.16, 1.02, 1.55)
+		npc_driver_model.scale = Vector3.ONE * driver_scale
+		# Пеши мошин +Z, ронанда дар тарафи чап (+X), дар ҷойи нишаст
+		npc_driver_model.position = Vector3(0.38, head_top - 1.75 * driver_scale, -0.25)
 		npc_driver_model.rotation.y = PI
 		add_child(npc_driver_model)
 	elif not enabled and npc_driver_model != null:
