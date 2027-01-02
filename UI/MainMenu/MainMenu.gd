@@ -78,6 +78,7 @@ func _ready() -> void:
 	_apply_responsive.call_deferred()
 	GlassThemeScript.apply.call_deferred(self)
 	add_child(preload("res://UI/PromoGate.gd").new())
+	_check_pwa_update()
 
 func _setup_audio() -> void:
 	click_audio = AudioStreamPlayer.new()
@@ -778,3 +779,9 @@ func _on_about_pressed() -> void:
 
 func _on_exit_pressed() -> void:
 	get_tree().quit()
+
+
+# Web PWA: як бор скачат — баъд offline; версияи нав бошад, нав мешавад
+func _check_pwa_update() -> void:
+	if OS.has_feature("web") and JavaScriptBridge.pwa_needs_update():
+		JavaScriptBridge.pwa_update()
