@@ -34,8 +34,10 @@ const STREET_WIRES_PATH: String = "res://City/StreetWires.gd" # файл ҳан�
 const ApartmentDistrictScript: GDScript = preload("res://City/ApartmentDistrict.gd")
 const MilitaryTransportScript: GDScript = preload("res://City/MilitaryTransport.gd")
 const ApartmentInteriorsScript: GDScript = preload("res://City/ApartmentInteriors.gd")
+const ShopInteriorScript: GDScript = preload("res://City/ShopInterior.gd")
 const AirVehiclesScript: GDScript = preload("res://City/AirVehicles.gd")
 const ElevatorsScript: GDScript = preload("res://City/Elevators.gd")
+const STREET_LAMP_PATH: String = "res://City/StreetLampGlb.gd"
 const GraphicsQualityScript: GDScript = preload("res://City/GraphicsQuality.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
@@ -203,9 +205,17 @@ func _ready() -> void:
 	var interiors: Node3D = ApartmentInteriorsScript.new()
 	interiors.name = "ApartmentInteriors"
 	add_child(interiors)
+	# Мағозаи либоси GLB-и Geniye (дарунӣ айнан, дар бо USE)
+	var shop_interior: Node3D = ShopInteriorScript.new()
+	shop_interior.name = "ShopInterior"
+	add_child(shop_interior)
 	var elevators: Node3D = ElevatorsScript.new()
 	elevators.name = "Elevators"
 	add_child(elevators)
+	# Чароғи кӯчаи GLB-и Geniye (double-arm, айнан копӣ)
+	if ResourceLoader.exists(STREET_LAMP_PATH):
+		var street_lamps: Node3D = (load(STREET_LAMP_PATH) as GDScript).new()
+		add_child(street_lamps)
 	var air: Node3D = AirVehiclesScript.new()
 	air.name = "AirVehicles"
 	add_child(air)
