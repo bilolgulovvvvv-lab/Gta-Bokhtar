@@ -43,6 +43,9 @@ func _add_line(a: Vector3, b: Vector3, along_x: bool) -> void:
 	for i in range(count + 1):
 		var t: float = float(i) / float(count)
 		var pos: Vector3 = a.lerp(b, t)
+		if _on_cross_road(pos, along_x): # сутун дар роҳ набошад
+			prev = []
+			continue
 		_poles.append(pos)
 		_pole_along_x.append(along_x)
 		# 3 нуқтаи пайвасти сим дар чорчӯба (кӯндаланг ба кӯча)
@@ -137,3 +140,18 @@ func _build_multimeshes() -> void:
 	wire_inst.visibility_range_end = 320.0
 	wire_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wire_inst)
+
+
+func _on_cross_road(pos: Vector3, along_x: bool) -> bool:
+	if along_x:
+		for vx in [-86.0, -30.0, 26.0, 82.0]:
+			if absf(pos.x - vx) < 4.6:
+				return true
+	else:
+		for hz in [-124.0, -88.0, -52.0, -16.0, 12.0, 48.0, 84.0, 108.0]:
+			if absf(pos.z - hz) < 4.6 and pos.x < 200.0:
+				return true
+		for gz in [-56.0, 0.0, 56.0]:
+			if absf(pos.z - gz) < 8.0 and pos.x > 200.0:
+				return true
+	return false

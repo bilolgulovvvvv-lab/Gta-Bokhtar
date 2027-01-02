@@ -72,6 +72,19 @@ func _ready() -> void:
 	print("ALL_PALMS old_trees_hidden ", replaced, " palms_total ", palms)
 
 func _add_palm_spot(positions: Array[Vector3], pos: Vector3) -> void:
+	# Палма дар роҳ набошад (Geniye): асфалти шабака + Дубай
+	for vx in [-86.0, -30.0, 26.0, 82.0]:
+		if absf(pos.x - vx) < 4.2 and pos.z > -128.0 and pos.z < 112.0:
+			return
+	for hz in [-124.0, -88.0, -52.0, -16.0, 12.0, 48.0, 84.0, 108.0]:
+		if absf(pos.z - hz) < 4.2 and pos.x > -90.0 and pos.x < 86.0:
+			return
+	for gx in [564.0, 620.0, 676.0]:
+		if absf(pos.x - gx) < 7.6 and absf(pos.z) < 92.0:
+			return
+	for gz in [-56.0, 0.0, 56.0]:
+		if absf(pos.z - gz) < 7.6 and absf(pos.x - 620.0) < 92.0:
+			return
 	# Пеши дари DISCO CLUB (37.5,-33.6) ва дари дигарро набанд
 	if Vector2(pos.x - 37.5, pos.z + 33.6).length() < 7.0:
 		return

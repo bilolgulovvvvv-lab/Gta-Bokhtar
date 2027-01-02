@@ -2,6 +2,7 @@ extends Control
 class_name MainMenu
 
 const OnlineManagerScript: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
+const GlassThemeScript: GDScript = preload("res://UI/GlassTheme.gd")
 
 # GTA-BOKHTAR
 # UI/MainMenu/MainMenu.gd
@@ -75,6 +76,7 @@ func _ready() -> void:
 	_build_ui()
 	get_viewport().size_changed.connect(_apply_responsive)
 	_apply_responsive.call_deferred()
+	GlassThemeScript.apply.call_deferred(self)
 
 func _setup_audio() -> void:
 	click_audio = AudioStreamPlayer.new()

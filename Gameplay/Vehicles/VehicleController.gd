@@ -68,6 +68,7 @@ var headlights: Array[SpotLight3D] = []
 var headlight_lens_mat: StandardMaterial3D
 var taillight_mat: StandardMaterial3D
 var brake_lights_on: bool = false
+var headlights_manual: bool = false # тугмаи ФАРА дар HUD
 var night_check_timer: float = 0.0
 
 # Зеҳни роҳ (AI)
@@ -1140,10 +1141,11 @@ func _create_headlights() -> void:
 func _update_headlights() -> void:
 	var cycle: Node = get_tree().get_first_node_in_group("day_night")
 	var night: bool = cycle != null and bool(cycle.get("is_night"))
+	var on: bool = (night or headlights_manual) and not is_destroyed
 	for light in headlights:
-		light.visible = night and not is_destroyed
+		light.visible = on
 	if headlight_lens_mat != null:
-		headlight_lens_mat.emission_energy_multiplier = 2.2 if (night and not is_destroyed) else 0.25
+		headlight_lens_mat.emission_energy_multiplier = 2.2 if on else 0.25
 	if taillight_mat != null and not brake_lights_on:
 		taillight_mat.emission_energy_multiplier = 1.1 if (night and not is_destroyed) else 0.7
 
@@ -1325,3 +1327,9 @@ func race_progress_value() -> float:
 		return float(race_targets.size()) * 10000.0
 	var target: Vector3 = race_targets[race_index]
 	return float(race_index) * 10000.0 - global_position.distance_to(target)
+
+
+func toggle_headlights() -> bool:
+	headlights_manual = not headlights_manual
+	_update_headlights()
+	return headlights_manual

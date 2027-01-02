@@ -127,6 +127,9 @@ func _too_close(p: Vector3, dist: float) -> bool:
 
 # face_dir: самте, ки рӯи объект (-Z) ба он нигоҳ кунад
 func _place(node: Node3D, pos: Vector3, face_dir: Vector3, key: String, spacing: float = 1.2) -> void:
+	if WorldUtil.is_road(get_world_3d(), Vector3(pos.x, 2.0, pos.z)): # дар роҳ чизе набошад
+		node.free()
+		return
 	if _too_close(pos, spacing):
 		node.free()
 		return

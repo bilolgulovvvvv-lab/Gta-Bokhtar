@@ -9,9 +9,10 @@ signal fire_requested
 signal interact_requested
 
 const PauseCatalog: GDScript = preload("res://Gameplay/Missions/MissionCatalog.gd")
+const GlassThemeScript: GDScript = preload("res://UI/GlassTheme.gd")
 const PauseOnline: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
 const LAYOUT_PATH: String = "user://hud_layout.cfg"
-const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "steer_left", "steer_right", "gas", "pedal_brake", "cam"]
+const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "steer_left", "steer_right", "gas", "pedal_brake", "cam", "lights"]
 const DEFAULT_POSITIONS: Dictionary = {
 	"joystick": Vector2(0.02, 0.76),
 	"run": Vector2(0.83, 0.50),
@@ -28,6 +29,7 @@ const DEFAULT_POSITIONS: Dictionary = {
 	"gas": Vector2(0.985, 0.80),
 	"pedal_brake": Vector2(0.985, 0.96),
 	"cam": Vector2(0.735, 0.73),
+	"lights": Vector2(0.735, 0.56),
 }
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
@@ -384,6 +386,7 @@ func _ready() -> void:
 	add_to_group("mobile_hud")
 	_load_layout()
 	_build_hud()
+	GlassThemeScript.apply.call_deferred(self)
 	_build_fps_label()
 	_find_player()
 
@@ -480,7 +483,7 @@ func _process(delta: float) -> void:
 		for key in ["run", "jump", "crouch", "fire", "weapon", "joystick"]:
 			if controls.has(key):
 				(controls[key] as Control).visible = not driving
-		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake", "cam"]:
+		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake", "cam", "lights"]:
 			if controls.has(key):
 				(controls[key] as Control).visible = driving
 		if speedometer != null:
@@ -724,8 +727,11 @@ func _build_hud() -> void:
 	# Ронандагӣ мисли акси намуна: гардиш поён-чап, педалҳо поён-рост
 	_add_drive_button("steer_left", "‹", false, func() -> void: steer_left_held = true, func() -> void: steer_left_held = false)
 	_add_drive_button("steer_right", "›", false, func() -> void: steer_right_held = true, func() -> void: steer_right_held = false)
-	_add_drive_button("gas", "∧\n∧", true, func() -> void: gas_held = true, func() -> void: gas_held = false)
-	_add_drive_button("pedal_brake", "∨\n∨", true, func() -> void: pedal_brake_held = true, func() -> void: pedal_brake_held = false)
+	_add_drive_button("gas", "▲\nГАЗ", true, func() -> void: gas_held = true, func() -> void: gas_held = false)
+	_add_drive_button("pedal_brake", "▼\nТОРМОЗ", true, func() -> void: pedal_brake_held = true, func() -> void: pedal_brake_held = false)
+	_add_drive_button("lights", "☀ ФАРА", false, func() -> void:
+		if is_instance_valid(player) and player.current_vehicle != null:
+			player.current_vehicle.toggle_headlights(), func() -> void: pass)
 
 	shop_prompt_button = _make_button("🛒 ВОРИД ШУДАН БА ДӮКОН [E]", Color(0.12, 0.52, 0.38), Vector2(340.0, 44.0))
 	shop_prompt_button.name = "ShopPromptButton"

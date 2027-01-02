@@ -238,6 +238,7 @@ func _ready() -> void:
 		_create_test_floor()
 	_scan_minimap_roads(map_loaded)
 	call_deferred("_apply_pbr_materials")
+	call_deferred("_clear_roads")
 
 # Миникарта: роҳҳоро баъди сохта шудани ҳама чиз (хиёбони марказӣ ҳам)
 # скан мекунем, вагарна хиёбон дар харита дида намешавад.
@@ -488,24 +489,24 @@ func _create_lighting() -> void:
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.70, 0.78, 0.88)
-	environment.ambient_light_energy = 0.38 # сояи наздик чуқуртар, тротуар сафед намесузад
+	environment.ambient_light_energy = 0.30 # GTA dark: соя чуқур, рӯз равшан мемонад
 	# Инъикос: осмон + ReflectionProbe-и сабук (UPDATE_ONCE, бе соя) —
 	# шишаи бино ва кузови мошин атрофро инъикос мекунанд (SSAO/SSR дар Mobile нест)
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_light_color = Color(0.58, 0.72, 0.88)
+	environment.fog_light_color = Color(0.48, 0.62, 0.78)
 	environment.fog_depth_begin = 240.0
 	environment.fog_depth_end = 820.0
 	# Low/Medium/High (2027-01-02): пешфарз Medium, телефони заиф гарм нашавад
 	var ultra: bool = GraphicsQualityScript.is_ultra()
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES if ultra else Environment.TONE_MAPPER_LINEAR
-	environment.tonemap_exposure = 0.72 if ultra else 1.0
+	environment.tonemap_exposure = 0.62 if ultra else 0.90 # камтар dark, мисли GTA
 	environment.tonemap_white = 1.0
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.0
-	environment.adjustment_contrast = 1.12 if ultra else 1.03
-	environment.adjustment_saturation = 0.96 if ultra else 0.94 # ранги реали, на бозича
+	environment.adjustment_brightness = 0.96
+	environment.adjustment_contrast = 1.18 if ultra else 1.08
+	environment.adjustment_saturation = 0.92 if ultra else 0.90 # ранги реали, на бозича
 	environment.fog_sun_scatter = 0.25
 	environment.fog_density = 0.0009
 	# SSAO/SSR дар Mobile renderer дастгирӣ намешавад (танҳо Forward+);
@@ -847,7 +848,7 @@ func _create_trees(map_loaded: bool) -> void:
 		var tz: float = -122.0
 		while tz <= 104.0:
 			var near_zebra: bool = false
-			for zz in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
+			for zz in GRID_HORIZONTAL_Z:
 				if absf(tz - zz) < 5.0:
 					near_zebra = true
 			# Дарахт пеши дари DISCO CLUB (37.5,-33.6) набошад
@@ -885,7 +886,7 @@ func _create_trees(map_loaded: bool) -> void:
 		var bz: float = -124.0
 		while bz <= 106.0:
 			var near_zebra2: bool = false
-			for zz2 in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
+			for zz2 in GRID_HORIZONTAL_Z:
 				if absf(bz - zz2) < 3.4:
 					near_zebra2 = true
 			if not near_zebra2:
@@ -1744,6 +1745,14 @@ func _create_ref_street_copy(map_loaded: bool) -> void:
 			var z2: float = -110.0
 			var flip: float = 1.0
 			while z2 < 104.0:
+				var on_cross := false
+				for hz3 in GRID_HORIZONTAL_Z:
+					if absf(z2 - hz3) < 5.0:
+						on_cross = true
+				if on_cross: # дар роҳ чароғ набошад (Geniye)
+					flip = -flip
+					z2 += 28.0
+					continue
 				var li := lamp_src.duplicate() as MeshInstance3D
 				li.name = "RefLamp%d" % lamps
 				li.transform = Transform3D.IDENTITY
@@ -1951,7 +1960,7 @@ func _create_street_lamps_and_markings(map_loaded: bool) -> void:
 		cl.material_override = spec2[1]
 		cl.position = Vector3(spec2[0], 0.12, -10.0)
 		add_child(cl)
-	for zz in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
+	for zz in GRID_HORIZONTAL_Z:
 		var sx2: float = 23.0
 		while sx2 < 29.4:
 			var zst := MeshInstance3D.new()
@@ -2720,3 +2729,39 @@ func _create_box_city(map_loaded: bool) -> void:
 		total_details += detail_tf.size()
 		placed += 1
 	print("BOXCITY ", placed, " DETAILS ", total_details)
+
+
+# Дар роҳ танҳо мошин ва одам (Geniye 2027-01-02): сутун/лавҳа/дарахт/
+# чароғ/парчам/боллард дар асфалт бошад — гирифта мешавад. Ҳама роҳҳо.
+func _on_asphalt(p: Vector3) -> bool:
+	for vx in GRID_VERTICAL_X:
+		if absf(p.x - vx) < 3.6 and p.z > -128.0 and p.z < 112.0:
+			return true
+	for hz in GRID_HORIZONTAL_Z:
+		if absf(p.z - hz) < 3.6 and p.x > -90.0 and p.x < 86.0:
+			return true
+	for gx in [564.0, 620.0, 676.0]: # Дубай
+		if absf(p.x - gx) < 7.2 and absf(p.z) < 92.0:
+			return true
+	for gz in [-56.0, 0.0, 56.0]:
+		if absf(p.z - gz) < 7.2 and absf(p.x - 620.0) < 92.0:
+			return true
+	return false
+
+func _clear_roads() -> void:
+	for i in range(8):
+		await get_tree().physics_frame
+	var removed := 0
+	var prefixes := ["RefLamp", "RefTree", "AvenueTree", "AvenueBollard", "AvenuePlanter", "TajikFlag", "Sign", "Bench", "TrashBin", "BusStop", "InfoBoard", "CrabStand", "DubaiCrab"]
+	for n in find_children("*", "Node3D", true, false):
+		var node := n as Node3D
+		var hit := false
+		for pre in prefixes:
+			if node.name.begins_with(pre):
+				hit = true
+		if hit and node.visible and _on_asphalt(node.global_position):
+			node.visible = false
+			for c in node.find_children("*", "CollisionShape3D", true, false):
+				(c as CollisionShape3D).disabled = true
+			removed += 1
+	print("ROAD_CLEAR removed_on_asphalt ", removed)
