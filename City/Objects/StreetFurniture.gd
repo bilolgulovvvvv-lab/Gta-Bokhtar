@@ -62,6 +62,23 @@ static func add_collision(root: Node3D, size: Vector3, center: Vector3) -> void:
 static func make_bench() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Bench"
+	# Нишастгоҳи реалии GLB-и Geniye (park-bench): айнан худи модел,
+	# рангу текстурааш бетағйир. Андозаи GLB 1.90x1.19x0.93, марказ дар
+	# мобайн, пушт дар -Z; масштаб 0.8 ва гардиш PI то пеш -Z шавад ва
+	# поён аниқ ба замин (y=0) бирасад.
+	var bench_path := "res://City/Objects/park_bench.glb"
+	if ResourceLoader.exists(bench_path):
+		var packed := load(bench_path) as PackedScene
+		if packed != null:
+			var model := packed.instantiate() as Node3D
+			if model != null:
+				model.name = "ParkBenchGLB"
+				model.scale = Vector3.ONE * 0.8
+				model.rotation.y = PI
+				model.position.y = 0.597 * 0.8
+				root.add_child(model)
+				add_collision(root, Vector3(1.52, 0.95, 0.74), Vector3(0.0, 0.48, 0.0))
+				return root
 	var wood := mat("wood", Color(0.40, 0.29, 0.19), 0.65)
 	var iron := mat("iron", Color(0.08, 0.08, 0.09), 0.45, 0.6)
 	for i in range(3):
