@@ -35,6 +35,7 @@ const ApartmentDistrictScript: GDScript = preload("res://City/ApartmentDistrict.
 const MilitaryTransportScript: GDScript = preload("res://City/MilitaryTransport.gd")
 const ApartmentInteriorsScript: GDScript = preload("res://City/ApartmentInteriors.gd")
 const AirVehiclesScript: GDScript = preload("res://City/AirVehicles.gd")
+const ElevatorsScript: GDScript = preload("res://City/Elevators.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
@@ -200,6 +201,9 @@ func _ready() -> void:
 	var interiors: Node3D = ApartmentInteriorsScript.new()
 	interiors.name = "ApartmentInteriors"
 	add_child(interiors)
+	var elevators: Node3D = ElevatorsScript.new()
+	elevators.name = "Elevators"
+	add_child(elevators)
 	var air: Node3D = AirVehiclesScript.new()
 	air.name = "AirVehicles"
 	add_child(air)
