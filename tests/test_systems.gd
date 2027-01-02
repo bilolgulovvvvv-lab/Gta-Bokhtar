@@ -92,6 +92,7 @@ func _init() -> void:
 	check(real_glb.contains("ALL_PALMS") and real_glb.contains("MultiMesh"), "all trees replaced with palm multimesh")
 	check(real_glb.contains("RefTree") and real_glb.contains("AvenueTree"), "old cartoon trees hidden everywhere")
 	check(real_glb.count("StalinApartment") >= 1 and real_glb.contains("601.0"), "stalin building corners avenue ends dubai")
+	check(real_glb.contains("TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC"), "palm glb textures sharp not pixelated")
 	# Brickell Miami: манораҳои GLB дар марказ ва Дубай
 	var brickell := src("res://City/BrickellCity.gd")
 	check(brickell.contains("brickell.glb") and brickell.contains("BRICKELL total"), "brickell glb towers centre and dubai")

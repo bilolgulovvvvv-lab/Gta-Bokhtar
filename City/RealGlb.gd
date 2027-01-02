@@ -8,6 +8,16 @@ const PALM := "res://City/Objects/coconut_palm.glb"
 const APARTMENT := "res://City/Buildings/stalin_apartment.glb"
 const CRAB := "res://City/Objects/crab_stand.glb"
 
+# Текстураи GLB пикселӣ нашавад: ранг/материал бетағйир, танҳо
+# филтри аниқ (mipmap + anisotropic) — барги палма аз дур тоза.
+func _sharpen(mesh: Mesh) -> void:
+	if mesh == null:
+		return
+	for s in range(mesh.get_surface_count()):
+		var mat := mesh.surface_get_material(s) as BaseMaterial3D
+		if mat != null:
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
 func _ready() -> void:
 	# RefTree-ҳо баъди 1 physics frame сохта мешаванд — интизор шав
 	for i in range(3):
@@ -112,6 +122,7 @@ func _place_palms_multimesh(positions: Array[Vector3]) -> int:
 		if mi.mesh == null:
 			continue
 		var rel: Transform3D = (template as Node3D).global_transform.affine_inverse() * mi.global_transform
+		_sharpen(mi.mesh)
 		parts.append([mi.mesh, rel])
 		var box: AABB = rel * mi.get_aabb()
 		aabb = box if not have else aabb.merge(box)
@@ -178,6 +189,7 @@ func _place(path: String, node_name: String, pos: Vector3, rot_y: float, sc: flo
 	for node in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:
+			_sharpen(mi.mesh)
 			var rel: Transform3D = holder.global_transform.affine_inverse() * mi.global_transform
 			var box: AABB = rel * mi.get_aabb()
 			aabb = box if not have else aabb.merge(box)
