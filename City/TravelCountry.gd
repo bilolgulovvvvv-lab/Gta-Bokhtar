@@ -142,8 +142,8 @@ func _booth(pos: Vector3, target: Vector3, country: String) -> void:
 	shape.position.y = 1.5
 	b.add_child(shape)
 	add_child(b)
-	_box(b, Vector3(0, 1.1, 0), Vector3(3.2, 2.2, 1.0), _mat(Color(0.08, 0.35, 0.55), 0.4), false)
-	_box(b, Vector3(0, 2.35, 0), Vector3(3.6, 0.3, 1.4), _mat(Color(0.95, 0.75, 0.15), 0.4, 0.8), false)
+	# Кассаи қуттӣ нобуд: кабинаи шишагии GLB-и Geniye
+	_glb_shell(b, "res://City/Objects/glass_elevator.glb", Vector3(0, 1.5, 0), Vector3(3.2, 3.0, 2.4), 0.0)
 
 
 func _glb_shell(parent: Node3D, path: String, centre: Vector3, target: Vector3, rot_y: float) -> bool:
@@ -167,20 +167,20 @@ func _glb_shell(parent: Node3D, path: String, centre: Vector3, target: Vector3, 
 	if not have:
 		holder.queue_free()
 		return false
-	var sc := Vector3(target.x / aabb.size.x, target.y / aabb.size.y, target.z / aabb.size.z)
-	if absf(sin(rot_y)) > 0.5:
-		sc = Vector3(target.z / aabb.size.x, target.y / aabb.size.y, target.x / aabb.size.z)
-	holder.scale = sc
+	# БЕЗЕБ НОБУД: кашиш (stretch) нест — масштаби якхела, GLB айнан
+	var fp := Vector2(aabb.size.z, aabb.size.x) if absf(sin(rot_y)) > 0.5 else Vector2(aabb.size.x, aabb.size.z)
+	var s: float = minf(minf(target.x / maxf(fp.x, 0.01), target.z / maxf(fp.y, 0.01)), target.y / maxf(aabb.size.y, 0.01))
+	holder.scale = Vector3.ONE * s
 	holder.rotation.y = rot_y
 	var c: Vector3 = aabb.get_center()
-	var off := Vector3(c.x * sc.x, aabb.position.y * sc.y, c.z * sc.z).rotated(Vector3.UP, rot_y)
+	var off := Vector3(c.x * s, aabb.position.y * s, c.z * s).rotated(Vector3.UP, rot_y)
 	holder.position = Vector3(centre.x - off.x, centre.y - target.y * 0.5 - off.y, centre.z - off.z)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var col := BoxShape3D.new()
-	col.size = target
+	col.size = Vector3(fp.x * s, aabb.size.y * s, fp.y * s)
 	shape.shape = col
-	shape.position = centre
+	shape.position = Vector3(centre.x, centre.y - target.y * 0.5 + col.size.y * 0.5, centre.z)
 	body.add_child(shape)
 	parent.add_child(body)
 	return true
@@ -192,30 +192,16 @@ func _build_airport(pos: Vector3, title: String, ticket: String, target: Vector3
 	# Сангфарш + терминал (поён ба замин), шиша, бом
 	_box(root, Vector3(0, 0.06, 6), Vector3(46, 0.12, 34), _mat(Color(0.42, 0.42, 0.44), 0.95))
 	# ҚУТТӢ НОБУД: терминал бинои GLB-и Geniye (сталинӣ) аст
-	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(0, 4.0, 12), Vector3(30, 8, 10), 0.0):
-		_box(root, Vector3(0, 4.0, 12), Vector3(30, 8, 10), _mat(Color(0.75, 0.78, 0.82), 0.7), true)
-	_label(root, title, Vector3(0, 9.6, 6.6), 0.0, 150, Color(1, 0.85, 0.2))
+	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(0, 8.0, 12), Vector3(30, 16, 14), 0.0):
+		_box(root, Vector3(0, 8.0, 12), Vector3(30, 16, 14), _mat(Color(0.75, 0.78, 0.82), 0.7), true)
+	_label(root, title, Vector3(0, 17.2, 6.6), 0.0, 150, Color(1, 0.85, 0.2))
 	_booth(pos + Vector3(0, 0, 4.6), target, country)
 	# Роҳи давиш + хатҳо + ҳавопаймо
 	_box(root, Vector3(0, 0.08, -16), Vector3(60, 0.16, 12), _mat(Color(0.10, 0.10, 0.12), 0.95))
 	for i in range(-4, 5):
 		_box(root, Vector3(float(i) * 6.0, 0.18, -16), Vector3(3, 0.04, 0.5), _mat(Color(1, 1, 1)))
-	var plane := Node3D.new()
-	plane.position = Vector3(19, 1.6, -16)
-	plane.scale = Vector3.ONE * 0.75
-	plane.rotation.y = PI / 2.0
-	root.add_child(plane)
-	var fus := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 1.1
-	cm.bottom_radius = 1.1
-	cm.height = 16.0
-	fus.mesh = cm
-	fus.material_override = _mat(Color(0.92, 0.94, 0.97), 0.3)
-	fus.rotation.x = PI / 2.0
-	plane.add_child(fus)
-	_box(plane, Vector3(0, 0.2, 0), Vector3(13, 0.18, 2.4), _mat(Color(0.10, 0.35, 0.75), 0.4))
-	_box(plane, Vector3(0, 1.8, -7.4), Vector3(0.18, 3.0, 2.0), _mat(Color(0.85, 0.15, 0.20), 0.4))
+	# Самолёти қуттӣ нобуд: business jet-и GLB-и Geniye айнан
+	_glb_shell(root, "res://Gameplay/Vehicles/New7/business_jet.glb", Vector3(19, 2.2, -16), Vector3(17.0, 4.4, 15.0), PI * 0.5)
 
 func _glb_building(pos: Vector3, rot_y: float, idx: int, h_scale: float) -> void:
 	var path: String = GLBS[idx % GLBS.size()]

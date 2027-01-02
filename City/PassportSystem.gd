@@ -263,20 +263,20 @@ func _glb_shell(parent: Node3D, path: String, centre: Vector3, target: Vector3, 
 	if not have:
 		holder.queue_free()
 		return false
-	var sc := Vector3(target.x / aabb.size.x, target.y / aabb.size.y, target.z / aabb.size.z)
-	if absf(sin(rot_y)) > 0.5:
-		sc = Vector3(target.z / aabb.size.x, target.y / aabb.size.y, target.x / aabb.size.z)
-	holder.scale = sc
+	# БЕЗЕБ НОБУД: кашиш (stretch) нест — масштаби якхела, GLB айнан
+	var fp := Vector2(aabb.size.z, aabb.size.x) if absf(sin(rot_y)) > 0.5 else Vector2(aabb.size.x, aabb.size.z)
+	var s: float = minf(minf(target.x / maxf(fp.x, 0.01), target.z / maxf(fp.y, 0.01)), target.y / maxf(aabb.size.y, 0.01))
+	holder.scale = Vector3.ONE * s
 	holder.rotation.y = rot_y
 	var c: Vector3 = aabb.get_center()
-	var off := Vector3(c.x * sc.x, aabb.position.y * sc.y, c.z * sc.z).rotated(Vector3.UP, rot_y)
+	var off := Vector3(c.x * s, aabb.position.y * s, c.z * s).rotated(Vector3.UP, rot_y)
 	holder.position = Vector3(centre.x - off.x, centre.y - target.y * 0.5 - off.y, centre.z - off.z)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var col := BoxShape3D.new()
-	col.size = target
+	col.size = Vector3(fp.x * s, aabb.size.y * s, fp.y * s)
 	shape.shape = col
-	shape.position = centre
+	shape.position = Vector3(centre.x, centre.y - target.y * 0.5 + col.size.y * 0.5, centre.z)
 	body.add_child(shape)
 	parent.add_child(body)
 	return true
@@ -290,7 +290,7 @@ func _build_office(pos: Vector3, title: String, hint: String) -> void:
 	# ҚУТТӢ НОБУД: идора бинои GLB-и Geniye аст
 	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(-4.0, 6.0, 0), Vector3(9, 12, 14), PI * 0.5):
 		_box(root, Vector3(-4.0, 6.0, 0), Vector3(9, 12, 14), _mat(Color(0.82, 0.78, 0.68), 0.8), true)
-	_box(root, Vector3(0.56, 1.5, 0), Vector3(0.2, 3.0, 2.2), _mat(Color(0.10, 0.22, 0.45), 0.4))
+	_box(root, Vector3(-0.95, 1.5, 0), Vector3(0.2, 3.0, 2.2), _mat(Color(0.10, 0.22, 0.45), 0.4))
 	_label(root, title, Vector3(1.2, 10.6, 0), 120, Color(1, 0.85, 0.2))
 	var booth := OfficeBooth.new()
 	booth.name = "PassportOffice"

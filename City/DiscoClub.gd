@@ -142,20 +142,20 @@ func _glb_shell(parent: Node3D, path: String, centre: Vector3, target: Vector3, 
 	if not have:
 		holder.queue_free()
 		return false
-	var sc := Vector3(target.x / aabb.size.x, target.y / aabb.size.y, target.z / aabb.size.z)
-	if absf(sin(rot_y)) > 0.5:
-		sc = Vector3(target.z / aabb.size.x, target.y / aabb.size.y, target.x / aabb.size.z)
-	holder.scale = sc
+	# БЕЗЕБ НОБУД: кашиш (stretch) нест — масштаби якхела, GLB айнан
+	var fp := Vector2(aabb.size.z, aabb.size.x) if absf(sin(rot_y)) > 0.5 else Vector2(aabb.size.x, aabb.size.z)
+	var s: float = minf(minf(target.x / maxf(fp.x, 0.01), target.z / maxf(fp.y, 0.01)), target.y / maxf(aabb.size.y, 0.01))
+	holder.scale = Vector3.ONE * s
 	holder.rotation.y = rot_y
 	var c: Vector3 = aabb.get_center()
-	var off := Vector3(c.x * sc.x, aabb.position.y * sc.y, c.z * sc.z).rotated(Vector3.UP, rot_y)
+	var off := Vector3(c.x * s, aabb.position.y * s, c.z * s).rotated(Vector3.UP, rot_y)
 	holder.position = Vector3(centre.x - off.x, centre.y - target.y * 0.5 - off.y, centre.z - off.z)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var col := BoxShape3D.new()
-	col.size = target
+	col.size = Vector3(fp.x * s, aabb.size.y * s, fp.y * s)
 	shape.shape = col
-	shape.position = centre
+	shape.position = Vector3(centre.x, centre.y - target.y * 0.5 + col.size.y * 0.5, centre.z)
 	body.add_child(shape)
 	parent.add_child(body)
 	return true
@@ -167,31 +167,25 @@ func _build_exterior() -> void:
 	var wall := _mat(Color(0.16, 0.10, 0.28), 0.85)
 	var trim := _mat(Color(0.85, 0.15, 0.55), 0.4, 1.6)
 	# ҚУТТӢ НОБУД: бинои GLB-и Geniye, поён ба замин, фасад ба хиёбон
-	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(0, 3.5, 0), Vector3(8.0, 7.0, 12.6), -PI * 0.5):
-		_box(root, Vector3(0, 3.5, 0), Vector3(8.0, 7.0, 12.6), wall, true)
-	_box(root, Vector3(-4.05, 5.9, 0), Vector3(0.15, 0.35, 12.6), trim)
-	_box(root, Vector3(-4.05, 0.25, 0), Vector3(0.15, 0.5, 12.6), _mat(Color(0.25, 0.22, 0.30)))
+	if not _glb_shell(root, "res://City/Buildings/stalin_apartment.glb", Vector3(0, 8.0, 0), Vector3(8.0, 16.0, 12.6), -PI * 0.5):
+		_box(root, Vector3(0, 8.0, 0), Vector3(8.0, 16.0, 12.6), wall, true)
+	_box(root, Vector3(-3.22, 6.4, 0), Vector3(0.15, 0.35, 12.6), trim)
+	_box(root, Vector3(-3.22, 0.25, 0), Vector3(0.15, 0.5, 12.6), _mat(Color(0.25, 0.22, 0.30)))
 	# Сангфарш пеши фасад (дар роҳ не)
 	_box(root, Vector3(-5.2, 0.05, 0), Vector3(2.6, 0.1, 13.0), _mat(Color(0.55, 0.53, 0.50), 0.95))
-	# Тирезаҳои неонӣ
-	for i in range(4):
-		var z: float = -4.7 + float(i) * 3.1
-		if absf(z) < 1.6:
-			continue
-		_box(root, Vector3(-4.06, 3.4, z), Vector3(0.1, 2.2, 1.8),
-			_mat(PALETTE[i % PALETTE.size()], 0.25, 1.1))
+	# Тирезаи ҳамвори неонӣ нобуд: тирезаи худи GLB мемонад
 	# Дар: шишаи торик дар петля, пӯшида + чорчӯбаи неон
-	var ext_pivot := _door_panel(root, Vector3(-4.06, 1.35, -0.95),
+	var ext_pivot := _door_panel(root, Vector3(-3.22, 1.35, -0.95),
 		Vector3(0, 0, 0.95), Vector3(0.12, 2.7, 1.9), _mat(Color(0.08, 0.12, 0.22), 0.2, 0.35))
-	_box(root, Vector3(-4.10, 2.85, 0), Vector3(0.12, 0.18, 2.2), trim)
-	_box(root, Vector3(-4.10, 1.35, -1.05), Vector3(0.12, 2.9, 0.18), trim)
-	_box(root, Vector3(-4.10, 1.35, 1.05), Vector3(0.12, 2.9, 0.18), trim)
+	_box(root, Vector3(-3.26, 2.85, 0), Vector3(0.12, 0.18, 2.2), trim)
+	_box(root, Vector3(-3.26, 1.35, -1.05), Vector3(0.12, 2.9, 0.18), trim)
+	_box(root, Vector3(-3.26, 1.35, 1.05), Vector3(0.12, 2.9, 0.18), trim)
 	_box(root, Vector3(-4.7, 0.09, 0), Vector3(1.4, 0.18, 2.6), _mat(Color(0.45, 0.43, 0.42), 0.95), true)
 	# Лавҳаи неон
 	_sign_mat = _mat(Color(1.0, 0.25, 0.75), 0.4, 2.2)
-	_box(root, Vector3(-4.15, 5.0, 0), Vector3(0.18, 1.5, 8.6), _mat(Color(0.05, 0.03, 0.10)))
-	_label(root, "DISCO CLUB", Vector3(-4.32, 5.0, 0), -PI * 0.5, 150, Color(1.0, 0.35, 0.85))
-	_label(root, "18+", Vector3(-4.32, 3.55, 2.6), -PI * 0.5, 90, Color(1.0, 0.85, 0.25))
+	_box(root, Vector3(-3.28, 5.0, 0), Vector3(0.18, 1.5, 8.6), _mat(Color(0.05, 0.03, 0.10)))
+	_label(root, "DISCO CLUB", Vector3(-3.45, 5.0, 0), -PI * 0.5, 150, Color(1.0, 0.35, 0.85))
+	_label(root, "18+", Vector3(-3.45, 3.55, 2.6), -PI * 0.5, 90, Color(1.0, 0.85, 0.25))
 	# Чароғҳои неон пеши дар
 	for side in [-1.0, 1.0]:
 		var omni := OmniLight3D.new()

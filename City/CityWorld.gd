@@ -1198,7 +1198,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 					if absf(bz - cz) < 10.0:
 						near_cross = true
 				if not near_cross:
-					rows.append([Vector3(bx, 0.0, bz), -side * PI * 0.5, street_x == 26.0 and bz > -72.0 and bz < 32.0])
+					rows.append([Vector3(bx, 0.0, bz), -side * PI * 0.5, street_x == 26.0 and bz > -72.0 and bz < 32.0, "modern" if street_x >= 82.0 else "local"]) # МАҲАЛЛАҲО ҶУДО: марказ маҳаллӣ, шарқ муосир
 				bz += 13.2
 	# Кӯчаҳои кундаланг
 	for cz2 in [-88.0, -52.0, -16.0, 12.0, 48.0, 84.0]:
@@ -1211,7 +1211,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 					if absf(bx2 - vx) < 15.0:
 						near_vert = true
 				if not near_vert:
-					rows.append([Vector3(bx2, 0.0, bz2), 0.0 if side2 < 0.0 else PI, false])
+					rows.append([Vector3(bx2, 0.0, bz2), 0.0 if side2 < 0.0 else PI, false, "modern" if bx2 > 56.0 else "local"])
 				bx2 += 13.2
 	var placed: int = 0
 	for spec in rows:
@@ -1252,7 +1252,8 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		if true:
 			var holder := Node3D.new()
 			holder.name = "GlbBuilding%d" % placed
-			var scene_spec: Array = scenes[0] if placed % 5 < 3 else scenes[1 + (placed / 5) % (scenes.size() - 1)]
+			var district: String = String(spec[3]) if spec.size() > 3 else "local"
+			var scene_spec: Array = scenes[0] if district == "local" else scenes[1 + placed % (scenes.size() - 1)] # маҳаллӣ=сталинӣ, муосир=манораи шишагӣ
 			var is_tower_row: bool = bool(scene_spec[1])
 			var inst: Node = (scene_spec[0] as PackedScene).instantiate()
 			holder.add_child(inst)
@@ -1320,7 +1321,7 @@ func _create_glb_buildings(map_loaded: bool) -> void:
 		strip.material_override = _ground_material(_sidewalk_texture(), 3.0, 0.92, 0.0, 0.35)
 		strip.position = Vector3(strip_x, 0.045, -10.0)
 		add_child(strip)
-	print("GLB_BUILDINGS total ", placed, " UGLY_ORANGE_BOX_REMOVED citybits=0 replaced=", placed)
+	print("GLB_BUILDINGS total ", placed, " UGLY_ORANGE_BOX_REMOVED citybits=0 DISTRICTS local_centre+modern_east replaced=", placed)
 
 var _side_window_mat: StandardMaterial3D = null
 
@@ -1490,8 +1491,9 @@ func _create_ref_downtown(map_loaded: bool) -> void:
 		if aabb.size.y < 1.0 or aabb.size.x < 1.0:
 			continue
 		var foot: float = 19.0 if is_tower else 16.0
-		var sxz: float = foot / maxf(aabb.size.x, aabb.size.z)
-		var sy: float = target_h / aabb.size.y
+		# БЕЗЕБ НОБУД: ошёна кашида нест — масштаби якхела
+		var sxz: float = minf(foot / maxf(aabb.size.x, aabb.size.z), target_h / aabb.size.y)
+		var sy: float = sxz
 		var holder := Node3D.new()
 		holder.name = "RefDowntown%d" % placed
 		holder.position = Vector3(centre.x, gy + 0.10, centre.z)
@@ -1508,9 +1510,9 @@ func _create_ref_downtown(map_loaded: bool) -> void:
 		var body := StaticBody3D.new()
 		var shape := CollisionShape3D.new()
 		var col := BoxShape3D.new()
-		col.size = Vector3(aabb.size.x * sxz, target_h, aabb.size.z * sxz)
+		col.size = Vector3(aabb.size.x * sxz, aabb.size.y * sy, aabb.size.z * sxz)
 		shape.shape = col
-		shape.position = Vector3(0, target_h * 0.5, 0)
+		shape.position = Vector3(0, aabb.size.y * sy * 0.5, 0)
 		body.add_child(shape)
 		holder.add_child(body)
 		# Сангфарш атрофи бино: квартал пур, алаф нест

@@ -111,8 +111,8 @@ func _build_multimeshes() -> void:
 	add_child(arm_inst)
 	# Симҳо: ҳар сегмент як силиндри борик
 	var wire_mesh := CylinderMesh.new()
-	wire_mesh.top_radius = 0.04
-	wire_mesh.bottom_radius = 0.04
+	wire_mesh.top_radius = 0.016
+	wire_mesh.bottom_radius = 0.016
 	wire_mesh.height = 1.0
 	wire_mesh.radial_segments = 5
 	var wire_mm := MultiMesh.new()
@@ -133,7 +133,7 @@ func _build_multimeshes() -> void:
 	var wire_inst := MultiMeshInstance3D.new()
 	wire_inst.name = "Wires"
 	wire_inst.multimesh = wire_mm
-	wire_inst.material_override = _material(Color(0.08, 0.08, 0.09), 0.6)
+	wire_inst.material_override = _material(Color(0.22, 0.22, 0.24), 0.6)
 	wire_inst.visibility_range_end = 320.0
 	wire_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wire_inst)

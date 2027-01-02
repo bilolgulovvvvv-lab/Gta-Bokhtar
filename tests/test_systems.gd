@@ -155,5 +155,11 @@ func _init() -> void:
 	check(city.contains("ElevatorsScript"), "elevators connected")
 	check(elv.contains("visibility_range_end = 7.0") and elv.contains("USE пахш кун"), "elevator writing only near elevator")
 	check(apt.contains("visibility_range_end = 7.0") and air.contains("visibility_range_end = 10.0") and mil.contains("visibility_range_end = 10.0"), "floating labels only near interactable")
+	# Бинои безеб нобуд: GLB кашида (stretch) нест, самолёт/касса қуттӣ нест
+	check(disco.contains("масштаби якхела") and travel.contains("масштаби якхела") and src("res://City/PassportSystem.gd").contains("масштаби якхела"), "ugly stretched glb buildings destroyed")
+	check(city.contains("ошёна кашида нест"), "downtown floors not stretched")
+	check(travel.contains("business_jet.glb") and not travel.contains("CylinderMesh"), "box plane destroyed glb jet")
+	check(travel.contains("glass_elevator.glb"), "box ticket booth destroyed glass glb")
+	check(city.contains("МАҲАЛЛАҲО ҶУДО") and city.contains("local_centre+modern_east"), "districts local centre modern east")
 	print("FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
