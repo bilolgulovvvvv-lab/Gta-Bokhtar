@@ -82,7 +82,7 @@ func _build_shaft(idx: int, base: Vector3, rot_y: float, title: String) -> void:
 		_slab(holder, Vector3(0.0, y - 0.08, 1.55), Vector3(2.2, 0.16, 1.6))
 		if f > 0:
 			_apt_door(holder, Vector3(-1.35, y, 1.55), PI * 0.5,
-				INTERIORS[(idx + f) % 2], "КВАРТИРА • ЭТАЖ %d" % (f + 1))
+				INTERIORS[(idx + f) % 2], "ХОНА • ОШЁНАИ %d" % (f + 1))
 	# Кабина: GLB айнан, миқёс 1.35 (1.28×3.1 м), поён ба фарш
 	var cabin := Node3D.new()
 	cabin.name = "ElevatorCabin%d" % idx
@@ -179,6 +179,29 @@ func _apt_door(parent: Node3D, pos: Vector3, rot_y: float, target: Vector3, titl
 	mat.roughness = 0.6
 	panel.material_override = mat
 	pivot.add_child(panel)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.75, 0.76, 0.78)
+	steel.metallic = 0.85
+	steel.roughness = 0.3
+	var handle := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.025
+	hm.bottom_radius = 0.025
+	hm.height = 0.32
+	handle.mesh = hm
+	handle.rotation.z = PI * 0.5
+	handle.position = Vector3(0.93, 1.05, 0.10)
+	handle.material_override = steel
+	handle.visibility_range_end = 200.0
+	pivot.add_child(handle)
+	var kick := MeshInstance3D.new()
+	var km := BoxMesh.new()
+	km.size = Vector3(0.96, 0.2, 0.02)
+	kick.mesh = km
+	kick.position = Vector3(0.55, 0.13, 0.06)
+	kick.material_override = steel
+	kick.visibility_range_end = 200.0
+	pivot.add_child(kick)
 	body.set("panel_pivot", pivot)
 	parent.add_child(body)
 	var lab := Label3D.new()

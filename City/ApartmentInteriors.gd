@@ -19,9 +19,9 @@ func _ready() -> void:
 	_build_apartment(VILLA_POS, VILLA_LIVING, JAPANESE_BEDROOM)
 	# Дарҳои даромад дар фасади хиёбон (дар тротуар/роҳ не)
 	_door(Vector3(15.0, 0.0, -20.0), PI * 0.5, LOFT_POS + Vector3(-4.0, 0.2, 3.0),
-		"КВАРТИРА • LOFT", 8000, " Квартираи LOFT — хонаи бехатар")
+		"ХОНАИ LOFT", 8000, " Хонаи LOFT — хонаи бехатар")
 	_door(Vector3(37.0, 0.0, 44.0), -PI * 0.5, VILLA_POS + Vector3(-4.0, 0.2, 3.0),
-		"КВАРТИРА • VILLA", 15000, " Квартираи VILLA — хонаи бехатар")
+		"ХОНАИ VILLA", 15000, " Хонаи VILLA — хонаи бехатар")
 	# Дарҳои баромад дарун
 	_door(LOFT_POS + Vector3(-8.6, 0.0, 3.0), PI * 0.5, Vector3(16.6, 0.2, -20.0),
 		"БАРОМАД", 0, "Бохтар")
@@ -108,6 +108,50 @@ func _door(pos: Vector3, rot_y: float, target: Vector3, title: String, price: in
 	panel.material_override = mat
 	panel.visibility_range_end = 200.0
 	pivot.add_child(panel)
+	# Чорчӯба + даста + лавҳача: дар ҳамвор/холӣ набошад
+	var frame_mat := StandardMaterial3D.new()
+	frame_mat.albedo_color = Color(0.16, 0.11, 0.07)
+	frame_mat.roughness = 0.55
+	for fx in [-0.66, 0.66]:
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.12, 2.56, 0.16)
+		post.mesh = pm
+		post.position = Vector3(fx, 1.28, 0.0)
+		post.material_override = frame_mat
+		post.visibility_range_end = 200.0
+		body.add_child(post)
+	var lintel := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(1.44, 0.14, 0.16)
+	lintel.mesh = lm
+	lintel.position = Vector3(0.0, 2.52, 0.0)
+	lintel.material_override = frame_mat
+	lintel.visibility_range_end = 200.0
+	body.add_child(lintel)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.75, 0.76, 0.78)
+	steel.metallic = 0.85
+	steel.roughness = 0.3
+	var handle := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.025
+	hm.bottom_radius = 0.025
+	hm.height = 0.34
+	handle.mesh = hm
+	handle.rotation.z = PI * 0.5
+	handle.position = Vector3(1.0, 1.05, 0.10)
+	handle.material_override = steel
+	handle.visibility_range_end = 200.0
+	pivot.add_child(handle)
+	var kick := MeshInstance3D.new()
+	var km := BoxMesh.new()
+	km.size = Vector3(1.05, 0.22, 0.02)
+	kick.mesh = km
+	kick.position = Vector3(0.6, 0.14, 0.06)
+	kick.material_override = steel
+	kick.visibility_range_end = 200.0
+	pivot.add_child(kick)
 	body.set("panel_pivot", pivot)
 	add_child(body)
 	var lab := Label3D.new()
