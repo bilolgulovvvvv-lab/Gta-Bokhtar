@@ -112,13 +112,13 @@ func _door(pos: Vector3, rot_y: float, target: Vector3, title: String, price: in
 	add_child(body)
 	var lab := Label3D.new()
 	lab.text = title + ((" — %d смн" % price) if price > 0 else "")
-	lab.font_size = 96
-	lab.pixel_size = 0.008
+	lab.font_size = 96 if price > 0 else 48
+	lab.pixel_size = 0.008 if price > 0 else 0.004
 	lab.modulate = Color(0.95, 0.85, 0.35)
 	lab.outline_size = 10
 	lab.position = pos + Vector3(0.0, 3.0, 0.0)
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lab.visibility_range_end = 160.0
+	lab.visibility_range_end = 160.0 if price > 0 else 30.0
 	add_child(lab)
 
 func _solid(pos: Vector3, size: Vector3) -> void:
