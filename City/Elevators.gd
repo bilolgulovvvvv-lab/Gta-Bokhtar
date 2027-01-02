@@ -6,6 +6,7 @@ extends Node3D
 
 const CabinScript: GDScript = preload("res://City/ElevatorCabin.gd")
 const DoorScript: GDScript = preload("res://City/ApartmentDoor.gd")
+const DoorVisual: GDScript = preload("res://City/DoorVisual.gd")
 const CABIN_GLB := "res://City/Objects/glass_elevator.glb"
 const FLOOR_H := [0.0, 3.2, 6.4, 9.6, 12.8]
 const SPEED := 7.0 # м/с — тез
@@ -166,42 +167,7 @@ func _apt_door(parent: Node3D, pos: Vector3, rot_y: float, target: Vector3, titl
 	col.shape = shape
 	col.position = Vector3(0.0, 1.25, 0.0)
 	body.add_child(col)
-	var pivot := Node3D.new()
-	pivot.position = Vector3(-0.55, 0.0, 0.0)
-	body.add_child(pivot)
-	var panel := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.1, 2.3, 0.09)
-	panel.mesh = mesh
-	panel.position = Vector3(0.55, 1.15, 0.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.32, 0.2, 0.12)
-	mat.roughness = 0.6
-	panel.material_override = mat
-	pivot.add_child(panel)
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.75, 0.76, 0.78)
-	steel.metallic = 0.85
-	steel.roughness = 0.3
-	var handle := MeshInstance3D.new()
-	var hm := CylinderMesh.new()
-	hm.top_radius = 0.025
-	hm.bottom_radius = 0.025
-	hm.height = 0.32
-	handle.mesh = hm
-	handle.rotation.z = PI * 0.5
-	handle.position = Vector3(0.93, 1.05, 0.10)
-	handle.material_override = steel
-	handle.visibility_range_end = 200.0
-	pivot.add_child(handle)
-	var kick := MeshInstance3D.new()
-	var km := BoxMesh.new()
-	km.size = Vector3(0.96, 0.2, 0.02)
-	kick.mesh = km
-	kick.position = Vector3(0.55, 0.13, 0.06)
-	kick.material_override = steel
-	kick.visibility_range_end = 200.0
-	pivot.add_child(kick)
+	var pivot: Node3D = DoorVisual.build(body, 1.1, 2.3, false)
 	body.set("panel_pivot", pivot)
 	parent.add_child(body)
 	var lab := Label3D.new()
