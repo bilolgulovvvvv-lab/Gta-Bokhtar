@@ -255,6 +255,41 @@ func buy_gun_item(item_id: int) -> bool:
 				player.set_weapon(PlayerController.WeaponType.SHOTGUN)
 				_save_progress()
 				return true
+		4: # SNIPER GLB
+			if player.cash >= 1800:
+				player.cash -= 1800
+				player.add_ammo(PlayerController.WeaponType.SNIPER, 20)
+				player.set_weapon(PlayerController.WeaponType.SNIPER)
+				_save_progress()
+				return true
+		5: # ENERGY_SHOTGUN GLB
+			if player.cash >= 1400:
+				player.cash -= 1400
+				player.add_ammo(PlayerController.WeaponType.ENERGY_SHOTGUN, 24)
+				player.set_weapon(PlayerController.WeaponType.ENERGY_SHOTGUN)
+				_save_progress()
+				return true
+		6: # FREEZE_GUN GLB
+			if player.cash >= 1200:
+				player.cash -= 1200
+				player.add_ammo(PlayerController.WeaponType.FREEZE_GUN, 40)
+				player.set_weapon(PlayerController.WeaponType.FREEZE_GUN)
+				_save_progress()
+				return true
+		7: # RAIL_GUN GLB
+			if player.cash >= 3000:
+				player.cash -= 3000
+				player.add_ammo(PlayerController.WeaponType.RAIL_GUN, 12)
+				player.set_weapon(PlayerController.WeaponType.RAIL_GUN)
+				_save_progress()
+				return true
+		8: # ROTARY_GUN GLB
+			if player.cash >= 2500:
+				player.cash -= 2500
+				player.add_ammo(PlayerController.WeaponType.ROTARY_GUN, 300)
+				player.set_weapon(PlayerController.WeaponType.ROTARY_GUN)
+				_save_progress()
+				return true
 		3: # Бронежилет 100% ($200)
 			if player.cash >= 200:
 				player.cash -= 200

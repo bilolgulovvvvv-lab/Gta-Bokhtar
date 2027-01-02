@@ -713,7 +713,22 @@ func _normalize_model(model: Node3D, loaded: Node3D) -> void:
 	if length <= 0.001:
 		return
 	var target_len: float = 4.2
-	if model_resource_path.contains("Cars10/"):
+	if model_resource_path.contains("Military10/"):
+		# Андозаи ҳақиқӣ: автобус 10.5, поезд 13, танк 8/6, ракета 9, самолёт 14
+		if model_resource_path.contains("bus.glb"): target_len = 10.5
+		elif model_resource_path.contains("train.glb"): target_len = 13.0
+		elif model_resource_path.contains("tank_heavy"): target_len = 8.0
+		elif model_resource_path.contains("tank_light"): target_len = 6.0
+		elif model_resource_path.contains("rocket"): target_len = 9.0
+		elif model_resource_path.contains("fighter"): target_len = 14.0
+		mass = 5200.0 if target_len > 9.0 else 4200.0
+	elif model_resource_path.contains("New7/"):
+		# Canard fighter 15, business jet 14, вертолёт 12 м
+		if model_resource_path.contains("canard"): target_len = 15.0
+		elif model_resource_path.contains("business_jet"): target_len = 14.0
+		elif model_resource_path.contains("helicopter"): target_len = 12.0
+		mass = 4200.0
+	elif model_resource_path.contains("Cars10/"):
 		# Дарозии реалии ҳар намуд (лимузин дароз, хэтчбек кӯтоҳ)
 		if model_resource_path.contains("limousine"):
 			target_len = 5.6
@@ -729,6 +744,34 @@ func _normalize_model(model: Node3D, loaded: Node3D) -> void:
 	var origin: Vector3 = loaded.position
 	loaded.scale = loaded.scale * factor
 	loaded.position = target_center - (center - origin) * factor
+	if model_resource_path.contains("Military10/") or model_resource_path.contains("New7/"):
+		# Коллизия/чарх ба андозаи калон, чархи процедуралӣ пинҳон (дубора не)
+		var col := get_node_or_null("ChassisCollision") as CollisionShape3D
+		if col != null and col.shape is BoxShape3D:
+			(col.shape as BoxShape3D).size = Vector3(2.5, 1.4, target_len * 0.92)
+			col.position.y = 1.1
+		var wi := 0
+		for child in get_children():
+			if child is VehicleWheel3D:
+				var w := child as VehicleWheel3D
+				w.position = Vector3(signf(w.position.x) * 1.05, 0.55, signf(w.position.z) * target_len * 0.34)
+				w.wheel_radius = 0.55
+				for sub in w.get_children():
+					if sub is MeshInstance3D:
+						(sub as MeshInstance3D).visible = false
+				wi += 1
+		for node in loaded.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			mi.visibility_range_end = 420.0
+			# Mesh-и Collision-и GLB (сабзи шаффоф) пинҳон — безеб мекунад
+			if mi.name.to_lower().contains("collision"):
+				mi.visible = false
+			elif mi.mesh != null:
+				for si in range(mi.mesh.get_surface_count()):
+					var m: Material = mi.mesh.surface_get_material(si)
+					if m != null and m.resource_name == "Collision":
+						mi.visible = false
+		print("MILITARY10 model=", model_resource_path, " len=", target_len)
 	if model_resource_path.contains("Cars10/"):
 		# Чарх/рули худи GLB мемонад ва ҳаракат мекунад; чархи
 		# процедуралӣ пинҳон — дубора намешавад, чарх сиёҳ аст
@@ -780,8 +823,8 @@ func _sanitize_loaded_meshes(node: Node) -> void:
 		var mesh_instance: MeshInstance3D = child as MeshInstance3D
 		# Чархи худи моделро пинҳон мекунем: чархи сиёҳи мо мемонад, дубора намешавад
 		var lower_name: String = mesh_instance.name.to_lower() if mesh_instance != null else ""
-		if model_resource_path.contains("Cars10/"):
-			continue # ранги аслӣ, чарх ва рул мемонанд
+		if model_resource_path.contains("Cars10/") or model_resource_path.contains("Military10/"):
+			continue # ранги аслӣ GLB мемонад (копӣ, аз нав ранг не)
 		if lower_name.contains("wheel") or lower_name.contains("tyre") or lower_name.contains("tire"):
 			mesh_instance.visible = false
 			continue

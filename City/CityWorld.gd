@@ -32,6 +32,9 @@ const BrickellCityScript: GDScript = preload("res://City/BrickellCity.gd")
 const TowersStreetScript: GDScript = preload("res://City/TowersStreet.gd")
 const STREET_WIRES_PATH: String = "res://City/StreetWires.gd" # файл ҳанӯз дар репо нест — бе он бозӣ кор мекунад
 const ApartmentDistrictScript: GDScript = preload("res://City/ApartmentDistrict.gd")
+const MilitaryTransportScript: GDScript = preload("res://City/MilitaryTransport.gd")
+const ApartmentInteriorsScript: GDScript = preload("res://City/ApartmentInteriors.gd")
+const AirVehiclesScript: GDScript = preload("res://City/AirVehicles.gd")
 const CameraRigScript: GDScript = preload("res://Gameplay/Camera/CameraRig.gd")
 const VEHICLE_MODELS: Array[String] = [
 	"res://Gameplay/Vehicles/realistic-modern-car.glb",
@@ -189,6 +192,17 @@ func _ready() -> void:
 	# Биноҳои кӯҳна нобуд шуданд (фармони Geniye 2026-12-31):
 	# қуттиҳои процедуралӣ (BoxCity) ва DushanbeBuilding дигар сохта
 	# намешаванд — ҷойи онҳоро қаторҳои GLB-и Geniye мегиранд.
+	# Автобус/поезд/танк/ракета/самолёти GLB-и Geniye + базаи ҳарбӣ
+	var military: Node3D = MilitaryTransportScript.new()
+	military.name = "MilitaryTransport"
+	add_child(military)
+	# Квартираҳои GLB (дарунӣ) + canard/jet/вертолёт (Geniye)
+	var interiors: Node3D = ApartmentInteriorsScript.new()
+	interiors.name = "ApartmentInteriors"
+	add_child(interiors)
+	var air: Node3D = AirVehiclesScript.new()
+	air.name = "AirVehicles"
+	add_child(air)
 	_create_vehicles(map_loaded)
 	_create_pedestrians(map_loaded)
 	_create_enemies(map_loaded)

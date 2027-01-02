@@ -55,7 +55,43 @@ static func create_humanoid(
 			attach.name = "PistolAttach"
 			attach.bone_name = "Bip01 R Hand"
 			skeleton.add_child(attach)
-			attach.add_child(_create_pistol_mesh())
+			if is_player:
+				# Силоҳҳои GLB-и Geniye дар дасти рост (айнан копӣ)
+				var weapons := Node3D.new()
+				weapons.name = "Weapons"
+				attach.add_child(weapons)
+				var pistol := _create_pistol_mesh()
+				pistol.name = "Pistol"
+				weapons.add_child(pistol)
+				var glb_weapons := {
+					"EnergyShotgun": "res://Gameplay/Weapons/energy_shotgun.glb",
+					"SniperRifle": "res://Gameplay/Weapons/sniper_rifle.glb",
+					"FreezeGun": "res://Gameplay/Weapons/freeze_gun.glb",
+					"RailGun": "res://Gameplay/Weapons/rail_gun.glb",
+					"RotaryGun": "res://Gameplay/Weapons/rotary_gun.glb",
+				}
+				for wname in glb_weapons:
+					var wpath: String = glb_weapons[wname]
+					if ResourceLoader.exists(wpath):
+						var wpacked: PackedScene = load(wpath)
+						if wpacked != null:
+							var wnode: Node3D = wpacked.instantiate() as Node3D
+							wnode.name = wname
+							wnode.visible = false
+							wnode.scale = Vector3.ONE * 1.25
+							for wm in wnode.find_children("*", "MeshInstance3D", true, false):
+								var wmi := wm as MeshInstance3D
+								if wmi.name.to_lower().contains("collision"):
+									wmi.visible = false
+								elif wmi.mesh != null:
+									for si in range(wmi.mesh.get_surface_count()):
+										var mm: Material = wmi.mesh.surface_get_material(si)
+										if mm != null and mm.resource_name == "Collision":
+											wmi.visible = false
+							weapons.add_child(wnode)
+				print("GLB_WEAPONS in hand=", weapons.get_child_count())
+			else:
+				attach.add_child(_create_pistol_mesh())
 		# Занҳо: ҳар сеюм одами ғайри бозигар — мӯйи дароз + юбкаи ранга.
 		# GLB-и зан нест, аз ҳамин rig вариант месозем (ғайриошкор).
 		if not is_player and not has_pistol and (force_woman or _character_counter % 3 == 0):

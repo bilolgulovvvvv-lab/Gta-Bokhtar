@@ -11,7 +11,7 @@ signal interact_requested
 const PauseCatalog: GDScript = preload("res://Gameplay/Missions/MissionCatalog.gd")
 const PauseOnline: GDScript = preload("res://Gameplay/Online/OnlineManager.gd")
 const LAYOUT_PATH: String = "user://hud_layout.cfg"
-const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "steer_left", "steer_right", "gas", "pedal_brake"]
+const CONTROL_KEYS: Array[String] = ["joystick", "run", "jump", "crouch", "fire", "interact", "brake", "weapon", "map", "save", "steer_left", "steer_right", "gas", "pedal_brake", "cam"]
 const DEFAULT_POSITIONS: Dictionary = {
 	"joystick": Vector2(0.02, 0.76),
 	"run": Vector2(0.83, 0.50),
@@ -27,6 +27,7 @@ const DEFAULT_POSITIONS: Dictionary = {
 	"steer_right": Vector2(0.105, 0.96),
 	"gas": Vector2(0.985, 0.80),
 	"pedal_brake": Vector2(0.985, 0.96),
+	"cam": Vector2(0.735, 0.73),
 }
 const BUTTON_SIZE: Vector2 = Vector2(88.0, 88.0)
 const JOYSTICK_SIZE: Vector2 = Vector2(150.0, 150.0)
@@ -451,6 +452,11 @@ func _process(delta: float) -> void:
 				PlayerController.WeaponType.PISTOL: w_name = "Пистолет"
 				PlayerController.WeaponType.AK47: w_name = "AK-47"
 				PlayerController.WeaponType.SHOTGUN: w_name = "Дробовик"
+				PlayerController.WeaponType.SNIPER: w_name = "Снайпер"
+				PlayerController.WeaponType.ENERGY_SHOTGUN: w_name = "Энерго-дробовик"
+				PlayerController.WeaponType.FREEZE_GUN: w_name = "Яхкунанда"
+				PlayerController.WeaponType.RAIL_GUN: w_name = "Рельсотрон"
+				PlayerController.WeaponType.ROTARY_GUN: w_name = "Ротари"
 			ammo_label.text = "%s: %d" % [w_name, player.ammo]
 		if health_bar != null:
 			health_bar.value = player.health
@@ -473,7 +479,7 @@ func _process(delta: float) -> void:
 		for key in ["run", "jump", "crouch", "fire", "weapon", "joystick"]:
 			if controls.has(key):
 				(controls[key] as Control).visible = not driving
-		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake"]:
+		for key in ["brake", "steer_left", "steer_right", "gas", "pedal_brake", "cam"]:
 			if controls.has(key):
 				(controls[key] as Control).visible = driving
 		if speedometer != null:
@@ -705,6 +711,7 @@ func _build_hud() -> void:
 
 	# Action Buttons
 	_add_action_button("run", "RUN", Color(0.05, 0.07, 0.10), _on_run_down, _on_run_up)
+	_add_action_button("cam", "CAM", Color(0.05, 0.07, 0.10), _on_cam_pressed)
 	_add_action_button("brake", "РУЧНИК", Color(0.62, 0.22, 0.16), _on_brake_down, _on_brake_up)
 	_add_action_button("jump", "JUMP", Color(0.05, 0.07, 0.10), _on_jump)
 	_add_action_button("crouch", "CROUCH", Color(0.05, 0.07, 0.10), _on_crouch_down, _on_crouch_up)
@@ -977,6 +984,11 @@ func open_shop() -> void:
 		_add_shop_item_btn("🪖 Автомати AK-47 бо 90 тир — 750 смн", func(): if sm: sm.buy_gun_item(1))
 		_add_shop_item_btn("💥 Дробовик бо 25 тир — 450 смн", func(): if sm: sm.buy_gun_item(2))
 		_add_shop_item_btn("🛡️ Бронежилети нав (100% Armor) — 200 смн", func(): if sm: sm.buy_gun_item(3))
+		_add_shop_item_btn("🎯 Снайпер GLB — 1800 смн", func(): if sm: sm.buy_gun_item(4))
+		_add_shop_item_btn("⚡ Энерго-дробовик GLB — 1400 смн", func(): if sm: sm.buy_gun_item(5))
+		_add_shop_item_btn("❄️ Яхкунанда GLB — 1200 смн", func(): if sm: sm.buy_gun_item(6))
+		_add_shop_item_btn("🔆 Рельсотрон GLB — 3000 смн", func(): if sm: sm.buy_gun_item(7))
+		_add_shop_item_btn("💥 Ротари-пулемёт GLB — 2500 смн", func(): if sm: sm.buy_gun_item(8))
 	elif active_shop_type == 1: # PAY_N_SPRAY
 		_add_shop_item_btn("🚗 Таъмир, рангкунӣ ва тоза кардани ситораҳо — 150 смн", func(): if sm: sm.buy_garage_service())
 	elif active_shop_type == 2: # FOOD_CHAIKHANA
@@ -1526,6 +1538,10 @@ func _on_run_down() -> void:
 func _on_run_up() -> void:
 	if is_instance_valid(player):
 		player.set_mobile_run_pressed(false)
+
+func _on_cam_pressed() -> void:
+	if is_instance_valid(player) and is_instance_valid(player.current_vehicle):
+		player.current_vehicle.toggle_interior_cam()
 
 func _on_brake_down() -> void:
 	if is_instance_valid(player):

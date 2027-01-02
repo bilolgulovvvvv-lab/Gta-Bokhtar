@@ -19,7 +19,7 @@ signal arrested
 @export var acceleration: float = 12.0
 @export var friction: float = 14.0
 @export var rotation_speed: float = 12.0
-enum WeaponType { FISTS, PISTOL, AK47, SHOTGUN }
+enum WeaponType { FISTS, PISTOL, AK47, SHOTGUN, SNIPER, ENERGY_SHOTGUN, FREEZE_GUN, RAIL_GUN, ROTARY_GUN }
 
 @export var mouse_sensitivity: float = 0.0028
 @export var touch_sensitivity: float = 0.0045
@@ -52,7 +52,12 @@ var weapon_ammo: Dictionary = {
 	WeaponType.FISTS: 999,
 	WeaponType.PISTOL: 60,
 	WeaponType.AK47: 180,
-	WeaponType.SHOTGUN: 30
+	WeaponType.SHOTGUN: 30,
+	WeaponType.SNIPER: 20,
+	WeaponType.ENERGY_SHOTGUN: 24,
+	WeaponType.FREEZE_GUN: 40,
+	WeaponType.RAIL_GUN: 12,
+	WeaponType.ROTARY_GUN: 300
 }
 var ammo: int:
 	get:
@@ -141,6 +146,16 @@ func set_weapon(type: WeaponType) -> void:
 			fire_cooldown = 0.10
 		WeaponType.SHOTGUN:
 			fire_cooldown = 0.75
+		WeaponType.SNIPER:
+			fire_cooldown = 1.1
+		WeaponType.ENERGY_SHOTGUN:
+			fire_cooldown = 0.65
+		WeaponType.FREEZE_GUN:
+			fire_cooldown = 0.3
+		WeaponType.RAIL_GUN:
+			fire_cooldown = 1.4
+		WeaponType.ROTARY_GUN:
+			fire_cooldown = 0.07
 
 	if model != null:
 		var weapons_node: Node = model.find_child("Weapons", true, false)
@@ -151,13 +166,20 @@ func set_weapon(type: WeaponType) -> void:
 			if pistol_node != null: pistol_node.visible = (current_weapon == WeaponType.PISTOL)
 			if ak_node != null: ak_node.visible = (current_weapon == WeaponType.AK47)
 			if shot_node != null: shot_node.visible = (current_weapon == WeaponType.SHOTGUN)
+			var glb_names := {WeaponType.SNIPER: "SniperRifle", WeaponType.ENERGY_SHOTGUN: "EnergyShotgun", WeaponType.FREEZE_GUN: "FreezeGun", WeaponType.RAIL_GUN: "RailGun", WeaponType.ROTARY_GUN: "RotaryGun"}
+			for wt in glb_names:
+				var wn: Node3D = weapons_node.get_node_or_null(glb_names[wt]) as Node3D
+				if wn != null: wn.visible = (current_weapon == wt)
+	var cam := _get_player_camera()
+	if cam != null:
+		cam.fov = 32.0 if current_weapon == WeaponType.SNIPER else 70.0
 
 func add_ammo(type: WeaponType, count: int) -> void:
 	if weapon_ammo.has(type):
 		weapon_ammo[type] += count
 
 func cycle_weapon() -> void:
-	var next_type: int = (int(current_weapon) + 1) % 4
+	var next_type: int = (int(current_weapon) + 1) % 9
 	set_weapon(WeaponType.values()[next_type])
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -179,6 +201,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_weapon(WeaponType.AK47)
 		elif event.keycode == KEY_4:
 			set_weapon(WeaponType.SHOTGUN)
+		elif event.keycode == KEY_5:
+			set_weapon(WeaponType.SNIPER)
+		elif event.keycode == KEY_6:
+			set_weapon(WeaponType.ENERGY_SHOTGUN)
+		elif event.keycode == KEY_7:
+			set_weapon(WeaponType.FREEZE_GUN)
+		elif event.keycode == KEY_8:
+			set_weapon(WeaponType.RAIL_GUN)
+		elif event.keycode == KEY_9:
+			set_weapon(WeaponType.ROTARY_GUN)
 		elif event.keycode == KEY_Q:
 			cycle_weapon()
 
@@ -409,13 +441,18 @@ func _fire_in_camera_direction() -> void:
 	if camera == null:
 		return
 
-	var pellets_count: int = 6 if current_weapon == WeaponType.SHOTGUN else 1
+	var pellets_count: int = 8 if current_weapon == WeaponType.ENERGY_SHOTGUN else (6 if current_weapon == WeaponType.SHOTGUN else 1)
 	var damage: float = 35.0
 	match current_weapon:
 		WeaponType.FISTS: damage = 22.0
 		WeaponType.PISTOL: damage = 35.0
 		WeaponType.AK47: damage = 28.0
-		WeaponType.SHOTGUN: damage = 16.0 # 16 x 6 pellets = 96 max damage!
+		WeaponType.SHOTGUN: damage = 16.0
+		WeaponType.SNIPER: damage = 150.0
+		WeaponType.ENERGY_SHOTGUN: damage = 18.0
+		WeaponType.FREEZE_GUN: damage = 12.0
+		WeaponType.RAIL_GUN: damage = 220.0
+		WeaponType.ROTARY_GUN: damage = 14.0
 
 	var hit_enemy: bool = false
 	var hit_pedestrian: bool = false
@@ -436,6 +473,8 @@ func _fire_in_camera_direction() -> void:
 		var target: Object = hit.get("collider") as Object
 		if target != null and target.has_method("take_damage"):
 			target.call("take_damage", damage)
+			if current_weapon == WeaponType.FREEZE_GUN and target is Node:
+				(target as Node).set_meta("frozen_until", Time.get_ticks_msec() + 3000)
 			hit_enemy = true
 			if target is Pedestrian:
 				hit_pedestrian = true
